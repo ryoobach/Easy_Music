@@ -64,3 +64,9 @@
  .about-health-style .about-icon{width:68px;height:68px}
  .about-health-style .about-app-info h2{font-size:23px}
 }
+
+/* Android에서도 명확히 닫을 수 있도록 앱 정보 카드에 닫기 버튼 제공 */
+.modal-card{position:relative;padding-right:52px}
+.about-close{position:absolute;top:10px;right:12px;width:34px;height:34px;border:0;border-radius:50%;background:#eef1ef;color:#183326;font-size:25px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.about-close:focus-visible{outline:2px solid #183326;outline-offset:2px}
+@media(max-width:420px){.modal-card{padding-right:48px}}
