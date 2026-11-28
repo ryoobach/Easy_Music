@@ -1,0 +1,6 @@
+{
+  "appId": "com.ryoo.easymusic",
+  "appName": "Easy Music",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
