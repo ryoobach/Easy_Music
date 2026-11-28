@@ -185,12 +185,32 @@ $("startTime").addEventListener("change", () => { timelineAnchor = null; markRan
 $("endTime").addEventListener("change", () => { timelineAnchor = null; markRange(); });
 buildTimeline();
 
+function randomSettings() {
+  return Object.fromEntries(["languages", "decades", "bpm", "vocals", "genres"].map(key => [key, $("random-" + key).getAttribute("aria-pressed") === "true"]));
+}
+function applyRandomSettings(settings = {}) {
+  ["languages", "decades", "bpm", "vocals", "genres"].forEach(key => {
+    const button = $("random-" + key);
+    const active = Boolean(settings[key]);
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+}
+document.querySelectorAll(".random-toggle").forEach(button => {
+  button.addEventListener("click", () => {
+    const active = button.getAttribute("aria-pressed") !== "true";
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+});
+
 function collect() {
   const min = Number($("minBpm").querySelector(".active")?.textContent || 80);
   const max = Number($("maxBpm").querySelector(".active")?.textContent || 130);
   if (min > max) throw new Error("최저 BPM은 최고 BPM보다 클 수 없습니다.");
   return {
     mode,
+    random: randomSettings(),
     time: mode === "all" ? "하루 종일" : $("startTime").value + "–" + $("endTime").value,
     languages: selectedValues("languages"),
     decades: selectedValues("decades"),
@@ -203,6 +223,8 @@ function collect() {
 function summary(p) {
   const tags = [...p.languages, ...p.decades, ...p.vocals, ...p.genres];
   tags.push("BPM " + p.minBpm + "–" + p.maxBpm);
+  const randomLabels = { languages: "언어", decades: "연대", bpm: "BPM", vocals: "보컬", genres: "장르" };
+  Object.keys(randomLabels).filter(key => p.random?.[key]).forEach(key => tags.push(randomLabels[key] + " 랜덤"));
   return tags.join(" · ") || "취향 조건 없음";
 }
 function renderList() {
@@ -310,6 +332,7 @@ $("contextMenu").addEventListener("click", event => {
 });
 function fillForm(p) {
   setMode(p.mode);
+  applyRandomSettings(p.random || {});
   renderAllChips(p);
   renderBpm("minBpm", bpmMin, p.minBpm);
   renderBpm("maxBpm", bpmMax, p.maxBpm);
@@ -322,6 +345,7 @@ function fillForm(p) {
 }
 function resetForm() {
   editingId = null;
+  applyRandomSettings();
   renderAllChips();
   renderBpm("minBpm", bpmMin, 80);
   renderBpm("maxBpm", bpmMax, 130);
