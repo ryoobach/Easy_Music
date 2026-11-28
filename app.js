@@ -151,14 +151,21 @@ function markRange() {
   });
 }
 function buildTimeline() {
+  const hours = $("timelineHours");
   const el = $("timeline");
+  hours.replaceChildren();
   el.replaceChildren();
+  for (let hour = 0; hour < 24; hour++) {
+    const label = document.createElement("span");
+    label.textContent = String(hour).padStart(2, "0");
+    hours.append(label);
+  }
   for (let i = 0; i < 48; i++) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "slot";
-    b.title = slotTime(i);
-    b.textContent = i % 2 === 0 ? String(i / 2).padStart(2, "0") : "·";
+    b.title = slotTime(i) + "부터 30분";
+    b.setAttribute("aria-label", slotTime(i) + "부터 30분 선택");
     b.addEventListener("click", () => {
       if (timelineAnchor === null) {
         timelineAnchor = i;
