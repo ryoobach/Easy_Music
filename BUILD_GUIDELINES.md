@@ -39,3 +39,5 @@
 - Run `node --check app.js` and JSON parsing for `manifest.json`.
 - Package the complete PWA, including the icon, into a versioned ZIP artifact.
 - Store actionable failure details in `feedback.md`.
+
+- Each non-time filter (language, release decade, BPM range, vocal style, and genre) has its own independent “랜덤” toggle beside its heading. When enabled, selected multi-choice values form a random candidate pool; BPM randomization selects tracks randomly within the chosen minimum/maximum range. Save each toggle with its preset and restore it when editing. Time selection itself has no random toggle.
