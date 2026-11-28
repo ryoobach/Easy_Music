@@ -104,7 +104,11 @@ function renderChips(id, selected = []) {
 function renderAllChips(selected = {}) {
   Object.keys(defaults).forEach(id => renderChips(id, selected[id] || []));
 }
-function syncBpmLabels() {\n  $("maxBpmValue").textContent = $("maxBpm").querySelector(".active")?.textContent || "130";\n  $("minBpmValue").textContent = $("minBpm").querySelector(".active")?.textContent || "80";\n}\nfunction renderBpm(id, options, selected) {
+function syncBpmLabels() {
+  $("maxBpmValue").textContent = $("maxBpm").querySelector(".active")?.textContent || "130";
+  $("minBpmValue").textContent = $("minBpm").querySelector(".active")?.textContent || "80";
+}
+function renderBpm(id, options, selected) {
   const el = $(id);
   el.replaceChildren();
   options.forEach(value => {
@@ -302,7 +306,8 @@ $("contextMenu").addEventListener("click", event => {
       renderChips(category, selected);
       renderList();
     } else if (action === "delete") {
-      if (!confirm("직접 추가한 항목 '" + value + "'을(를) 삭제할까요?\n저장된 편성에서도 이 항목이 제거됩니다.")) return;
+      if (!confirm("직접 추가한 항목 '" + value + "'을(를) 삭제할까요?
+저장된 편성에서도 이 항목이 제거됩니다.")) return;
       const selected = selectedValues(category).filter(v => v !== value);
       state.choices[category] = state.choices[category].filter(v => v !== value);
       state.customChoices[category] = state.customChoices[category].filter(v => v !== value);
