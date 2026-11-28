@@ -1,0 +1,33 @@
+name: Easy Music Build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate application files
+        run: |
+          test -s index.html
+          test -s styles.css
+          test -s app.js
+          test -s assets/icon.svg
+          node --check app.js
+          python -m json.tool manifest.json > /dev/null
+      - name: Package web app
+        run: |
+          mkdir -p dist
+          cp index.html styles.css app.js manifest.json dist/
+          mkdir -p dist/assets
+          cp assets/icon.svg dist/assets/
+          cd dist
+          zip -r ../Easy_Music_v1.00_web.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Easy_Music_v1.00_web
+          path: Easy_Music_v1.00_web.zip
+          if-no-files-found: error
