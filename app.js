@@ -51,26 +51,35 @@ function renderChips(id, selected = []) {
       b.classList.toggle("active");
       b.setAttribute("aria-pressed", String(b.classList.contains("active")));
     });
-    wrap.append(b);
     if (custom) {
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "remove-custom";
-      remove.textContent = "×";
-      remove.title = value + " 삭제";
-      remove.setAttribute("aria-label", value + " 삭제");
-      remove.addEventListener("click", event => {
-        event.stopPropagation();
-        if (!confirm("직접 추가한 항목 '" + value + "'을(를) 삭제할까요?\n저장된 편성에서도 이 항목이 제거됩니다.")) return;
-        state.choices[id] = state.choices[id].filter(v => v !== value);
-        state.customChoices[id] = state.customChoices[id].filter(v => v !== value);
-        state.presets.forEach(p => { if (Array.isArray(p[id])) p[id] = p[id].filter(v => v !== value); });
-        saveState();
-        renderChips(id, selectedValues(id).filter(v => v !== value));
-        renderList();
+      let choicePressTimer = null;
+      let choiceLongPressed = false;
+      b.addEventListener("pointerdown", event => {
+        choiceLongPressed = false;
+        clearTimeout(choicePressTimer);
+        choicePressTimer = setTimeout(() => {
+          choiceLongPressed = true;
+          openChoiceMenu(event, id, value);
+        }, 550);
       });
-      wrap.append(remove);
+      ["pointerup", "pointerleave", "pointercancel"].forEach(type =>
+        b.addEventListener(type, () => clearTimeout(choicePressTimer))
+      );
+      b.addEventListener("contextmenu", event => {
+        event.preventDefault();
+        choiceLongPressed = true;
+        openChoiceMenu(event, id, value);
+      });
+      b.addEventListener("click", event => {
+        if (choiceLongPressed) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          choiceLongPressed = false;
+        }
+      }, true);
+      b.title = "길게 눌러 수정 또는 삭제";
     }
+    wrap.append(b);
     el.append(wrap);
   });
   const add = document.createElement("button");
@@ -81,12 +90,14 @@ function renderChips(id, selected = []) {
     const value = prompt("추가할 항목을 입력하세요.");
     const clean = value?.trim();
     if (!clean) return;
-    if (!state.choices[id].includes(clean)) {
-      state.choices[id].push(clean);
-      state.customChoices[id].push(clean);
-      saveState();
-      renderChips(id, [...selectedValues(id), clean]);
+    if (state.choices[id].includes(clean)) {
+      alert("이미 등록된 항목입니다.");
+      return;
     }
+    state.choices[id].push(clean);
+    state.customChoices[id].push(clean);
+    saveState();
+    renderChips(id, [...selectedValues(id), clean]);
   });
   el.append(add);
 }
@@ -221,24 +232,65 @@ function renderList() {
     list.append(row);
   });
 }
-function openMenu(event, id) {
-  activePresetId = id;
+let menuTarget = { type: "preset" };
+function positionContextMenu(event) {
   const menu = $("contextMenu");
   const x = event.clientX || window.innerWidth / 2;
   const y = event.clientY || window.innerHeight / 2;
-  menu.style.left = Math.max(8, Math.min(x, window.innerWidth - 120)) + "px";
-  menu.style.top = Math.max(8, Math.min(y, window.innerHeight - 100)) + "px";
+  menu.style.left = Math.max(8, Math.min(x, window.innerWidth - 140)) + "px";
+  menu.style.top = Math.max(8, Math.min(y, window.innerHeight - 110)) + "px";
   menu.classList.remove("hidden");
+}
+function openMenu(event, id) {
+  menuTarget = { type: "preset", id };
+  positionContextMenu(event);
+}
+function openChoiceMenu(event, category, value) {
+  menuTarget = { type: "choice", category, value };
+  positionContextMenu(event);
 }
 $("contextMenu").addEventListener("click", event => {
   const action = event.target.dataset.action;
   if (!action) return;
   $("contextMenu").classList.add("hidden");
-  const preset = state.presets.find(p => p.id === activePresetId);
+  if (menuTarget.type === "choice") {
+    const { category, value } = menuTarget;
+    if (action === "edit") {
+      const next = prompt("항목 이름을 수정하세요.", value);
+      const clean = next?.trim();
+      if (!clean || clean === value) return;
+      if (state.choices[category].includes(clean)) {
+        alert("이미 등록된 항목입니다.");
+        return;
+      }
+      state.choices[category] = state.choices[category].map(v => v === value ? clean : v);
+      state.customChoices[category] = state.customChoices[category].map(v => v === value ? clean : v);
+      state.presets.forEach(p => {
+        if (Array.isArray(p[category])) p[category] = p[category].map(v => v === value ? clean : v);
+      });
+      const selected = selectedValues(category).map(v => v === value ? clean : v);
+      saveState();
+      renderChips(category, selected);
+      renderList();
+    } else if (action === "delete") {
+      if (!confirm("직접 추가한 항목 '" + value + "'을(를) 삭제할까요?\n저장된 편성에서도 이 항목이 제거됩니다.")) return;
+      const selected = selectedValues(category).filter(v => v !== value);
+      state.choices[category] = state.choices[category].filter(v => v !== value);
+      state.customChoices[category] = state.customChoices[category].filter(v => v !== value);
+      state.presets.forEach(p => {
+        if (Array.isArray(p[category])) p[category] = p[category].filter(v => v !== value);
+      });
+      saveState();
+      renderChips(category, selected);
+      renderList();
+    }
+    return;
+  }
+  const preset = state.presets.find(p => p.id === menuTarget.id);
   if (!preset) return;
   if (action === "delete") {
     if (confirm("이 편성 항목을 삭제할까요?")) {
-      state.presets = state.presets.filter(p => p.id !== activePresetId);
+      state.presets = state.presets.filter(p => p.id !== menuTarget.id);
       saveState();
       renderList();
     }
