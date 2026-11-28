@@ -244,12 +244,17 @@ function renderList() {
     time.textContent = p.time || "하루 종일";
     detail.append(name, description);
     row.append(detail, time);
+    let didLongPress = false;
     row.addEventListener("pointerdown", event => {
-      clearTimeout(longPressTimer);
-      longPressTimer = setTimeout(() => openMenu(event, p.id), 550);
+      didLongPress = false; clearTimeout(longPressTimer);
+      longPressTimer = setTimeout(() => { didLongPress = true; openMenu(event, p.id); }, 550);
     });
-    ["pointerup", "pointerleave", "pointercancel"].forEach(type => row.addEventListener(type, () => clearTimeout(longPressTimer)));
-    row.addEventListener("contextmenu", event => { event.preventDefault(); openMenu(event, p.id); });
+    row.addEventListener("pointerup", event => {
+      clearTimeout(longPressTimer);
+      if (!didLongPress) openPresetPlaylist(p.id);
+    });
+    ["pointerleave", "pointercancel"].forEach(type => row.addEventListener(type, () => clearTimeout(longPressTimer)));
+    row.addEventListener("contextmenu", event => { event.preventDefault(); didLongPress = true; openMenu(event, p.id); });
     list.append(row);
   });
 }

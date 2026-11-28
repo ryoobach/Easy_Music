@@ -35,15 +35,17 @@
     <button id="addPreset" class="primary wide">＋ 리스트에 추가</button>
   </section>
   <section class="panel saved-panel"><div class="section-heading"><div><h2>내 음악 편성표</h2><p>항목을 길게 누르면 수정하거나 삭제할 수 있습니다.</p></div><span id="presetCount" class="count">0개</span></div><div id="presetList" class="preset-list"></div></section>
-  <section class="panel player-panel">
-    <div class="section-heading"><div><h2>음악 재생</h2><p>YouTube 영상 주소를 불러온 뒤 재생하거나 재생 목록에 저장하세요.</p></div></div>
-    <div class="player-input-row"><input id="youtubeUrl" type="url" inputmode="url" placeholder="YouTube 음악 주소를 붙여넣으세요" aria-label="YouTube 음악 주소"><button id="loadYoutube" class="primary">불러오기</button></div>
-    <p id="playerMessage" class="hint" role="status">① YouTube 주소 입력 → ② 불러오기 → ③ 재생 버튼을 누르세요.</p>
-    <div id="youtubePlayerWrap" class="youtube-player-wrap hidden"><div id="youtubePlayer"></div></div>
-    <div class="player-controls"><button id="playYoutube" type="button" disabled>▶ 재생</button><button id="pauseYoutube" type="button" disabled>Ⅱ 일시정지</button><button id="stopYoutube" type="button" disabled>■ 정지</button><button id="addYoutube" type="button" disabled>＋ 목록에 추가</button></div>
-    <div class="queue-heading"><strong>재생 목록</strong><span id="queueCount" class="count">0곡</span></div><div id="youtubeQueue" class="youtube-queue"><p class="empty">아직 추가된 곡이 없습니다.</p></div>
-  </section>
-  <section class="panel listening"><div><p class="eyebrow">YOUR MUSIC PLAYER</p><h2>나만의 음악 방송</h2><p>불러온 YouTube 곡은 화면에서 바로 들을 수 있습니다. 재생 목록에 추가한 곡은 다음에도 다시 선택해 재생할 수 있습니다.</p></div><div class="play-symbol">♫</div></section>
+  <input id="youtubeUrl" class="hidden" type="url" aria-label="YouTube 영상 주소">
+  <p id="playerMessage" class="visually-hidden" role="status"></p>
+  <div id="youtubePlayerWrap" class="youtube-player-wrap hidden"><div id="youtubePlayer"></div></div>
+  <div id="playlistModal" class="playlist-modal hidden" role="dialog" aria-modal="true" aria-labelledby="playlistTitle">
+    <section class="playlist-card">
+      <button id="playlistClose" class="playlist-close" type="button" aria-label="목록 닫기">×</button>
+      <div class="playlist-heading"><div><h2 id="playlistTitle">노래 목록</h2><p>노래를 눌러 재생하고 드래그해 순서를 바꾸세요.</p></div><span id="queueCount" class="count">0곡</span></div>
+      <div id="youtubeQueue" class="youtube-queue"><p class="empty">아직 노래가 없습니다.</p></div>
+      <div class="playlist-footer"><button id="playPauseToggle" class="play-pause-toggle" type="button" aria-label="재생">▶</button><span>재생 / 일시정지</span></div>
+    </section>
+  </div>
 </main>
 <footer>Ryoo Jaesang &amp; 최피디</footer>
 <div id="aboutModal" class="modal"><div class="modal-card">
