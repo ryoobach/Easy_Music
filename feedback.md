@@ -33,3 +33,14 @@
 - Version: 1.00 (initial implementation version; do not increment unless the build succeeds).
 - Artifact: pending.
 - Failure details: to be appended after the CI result is inspected.
+
+
+### CI result — 2026-11-28
+- Status: **SUCCESS**
+- Workflow run: [46156967235](https://github.com/ryoobach/Easy_Music/actions/runs/46156967235)
+- Commit: `a1b503a0465acfca7f5b02b004ffa0fe721afd72`
+- Validation: passed (`node --check app.js`, manifest JSON validation, required-file checks)
+- Packaging: passed; ZIP artifact uploaded successfully.
+- Artifact: `Easy_Music_v1.00_web` (ID `15268171467`)
+- SHA-256: `891ffa278fefabc8cbc361c2e8133f5ae06103aac8f9a44327d9021c291c3f97`
+- Failed steps: none.
