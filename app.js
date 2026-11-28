@@ -14,10 +14,11 @@ function loadState() {
     const saved = JSON.parse(localStorage.getItem("easyMusic.state") || "{}");
     return {
       presets: Array.isArray(saved.presets) ? saved.presets : [],
+      customChoices: Object.fromEntries(Object.keys(defaults).map(k => [k, Array.isArray(saved.customChoices?.[k]) ? [...new Set(saved.customChoices[k].filter(v => !defaults[k].includes(v)))] : (Array.isArray(saved.choices?.[k]) ? saved.choices[k].filter(v => !defaults[k].includes(v)) : [])])),
       choices: Object.fromEntries(Object.keys(defaults).map(k => [k, Array.isArray(saved.choices?.[k]) ? [...new Set([...defaults[k], ...saved.choices[k]])] : [...defaults[k]]]))
     };
   } catch {
-    return { presets: [], choices: structuredClone(defaults) };
+    return { presets: [], customChoices: Object.fromEntries(Object.keys(defaults).map(k => [k, []])), choices: structuredClone(defaults) };
   }
 }
 const state = loadState();
@@ -37,6 +38,9 @@ function renderChips(id, selected = []) {
   const el = $(id);
   el.replaceChildren();
   state.choices[id].forEach(value => {
+    const custom = state.customChoices[id].includes(value);
+    const wrap = document.createElement("span");
+    wrap.className = custom ? "custom-chip-wrap" : "chip-wrap";
     const b = document.createElement("button");
     b.type = "button";
     b.className = "chip" + (selected.includes(value) ? " active" : "");
@@ -47,7 +51,27 @@ function renderChips(id, selected = []) {
       b.classList.toggle("active");
       b.setAttribute("aria-pressed", String(b.classList.contains("active")));
     });
-    el.append(b);
+    wrap.append(b);
+    if (custom) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "remove-custom";
+      remove.textContent = "×";
+      remove.title = value + " 삭제";
+      remove.setAttribute("aria-label", value + " 삭제");
+      remove.addEventListener("click", event => {
+        event.stopPropagation();
+        if (!confirm("직접 추가한 항목 '" + value + "'을(를) 삭제할까요?\n저장된 편성에서도 이 항목이 제거됩니다.")) return;
+        state.choices[id] = state.choices[id].filter(v => v !== value);
+        state.customChoices[id] = state.customChoices[id].filter(v => v !== value);
+        state.presets.forEach(p => { if (Array.isArray(p[id])) p[id] = p[id].filter(v => v !== value); });
+        saveState();
+        renderChips(id, selectedValues(id).filter(v => v !== value));
+        renderList();
+      });
+      wrap.append(remove);
+    }
+    el.append(wrap);
   });
   const add = document.createElement("button");
   add.type = "button";
@@ -59,6 +83,7 @@ function renderChips(id, selected = []) {
     if (!clean) return;
     if (!state.choices[id].includes(clean)) {
       state.choices[id].push(clean);
+      state.customChoices[id].push(clean);
       saveState();
       renderChips(id, [...selectedValues(id), clean]);
     }
