@@ -26,24 +26,24 @@
       <div id="timelineHours" class="timeline-hours" aria-hidden="true"></div><div id="timeline" class="timeline" aria-label="하루 48개 30분 선택 구간"></div><div class="timeline-legend"><span>00</span><span>06</span><span>12</span><span>18</span><span>24시</span></div>
     </div>
     <div class="fields">
-      <div class="field"><div class="field-heading"><span class="field-title">언어</span><button type="button" id="random-languages" class="random-toggle" aria-pressed="false">랜덤</button></div><div id="languages" class="chips"></div></div>
-      <div class="field"><div class="field-heading"><span class="field-title">발표 연대</span><button type="button" id="random-decades" class="random-toggle" aria-pressed="false">랜덤</button></div><div id="decades" class="chips"></div></div>
-      <div class="field"><div class="field-heading"><span class="field-title">BPM 범위</span><button type="button" id="random-bpm" class="random-toggle" aria-pressed="false">랜덤</button></div><div class="bpm-grid"><div class="bpm-row"><small>최고 BPM <strong id="maxBpmValue">130</strong></small><div id="maxBpm" class="chips compact"></div></div><div class="bpm-row"><small>최저 BPM <strong id="minBpmValue">80</strong></small><div id="minBpm" class="chips compact"></div></div></div></div>
-      <div class="field"><div class="field-heading"><span class="field-title">보컬 형태</span><button type="button" id="random-vocals" class="random-toggle" aria-pressed="false">랜덤</button></div><div id="vocals" class="chips"></div></div>
-      <div class="field"><div class="field-heading"><span class="field-title">장르</span><button type="button" id="random-genres" class="random-toggle" aria-pressed="false">랜덤</button></div><div id="genres" class="chips"></div></div>
+      <div class="field"><div class="field-body"><button type="button" id="random-languages" class="random-toggle" aria-pressed="false">랜덤</button><div id="languages" class="chips"></div></div></div>
+      <div class="field"><div class="field-body"><button type="button" id="random-decades" class="random-toggle" aria-pressed="false">랜덤</button><div id="decades" class="chips"></div></div></div>
+      <div class="field"><div class="field-body"><button type="button" id="random-bpm" class="random-toggle" aria-pressed="false">랜덤</button><div class="bpm-grid"><div class="bpm-row"><small>최고 BPM <strong id="maxBpmValue">130</strong></small><div id="maxBpm" class="chips compact"></div></div><div class="bpm-row"><small>최저 BPM <strong id="minBpmValue">80</strong></small><div id="minBpm" class="chips compact"></div></div></div></div>
+      <div class="field"><div class="field-body"><button type="button" id="random-vocals" class="random-toggle" aria-pressed="false">랜덤</button><div id="vocals" class="chips"></div></div></div>
+      <div class="field"><div class="field-body"><button type="button" id="random-genres" class="random-toggle" aria-pressed="false">랜덤</button><div id="genres" class="chips"></div></div></div>
     </div>
     <button id="addPreset" class="primary wide">＋ 리스트에 추가</button>
   </section>
   <section class="panel saved-panel"><div class="section-heading"><div><h2>내 음악 편성표</h2><p>항목을 길게 누르면 수정하거나 삭제할 수 있습니다.</p></div><span id="presetCount" class="count">0개</span></div><div id="presetList" class="preset-list"></div></section>
   <section class="panel player-panel">
-    <div class="section-heading"><div><h2>음악 재생</h2><p>YouTube 음악 주소를 붙여넣고 재생하세요.</p></div></div>
-    <div class="player-input-row"><input id="youtubeUrl" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube 음악 주소"><button id="loadYoutube" class="primary">불러오기</button></div>
-    <p id="playerMessage" class="hint" role="status">곡 주소를 입력한 뒤 불러오기를 누르면 재생할 수 있습니다.</p>
+    <div class="section-heading"><div><h2>음악 재생</h2><p>YouTube 영상 주소를 불러온 뒤 재생하거나 재생 목록에 저장하세요.</p></div></div>
+    <div class="player-input-row"><input id="youtubeUrl" type="url" inputmode="url" placeholder="YouTube 음악 주소를 붙여넣으세요" aria-label="YouTube 음악 주소"><button id="loadYoutube" class="primary">불러오기</button></div>
+    <p id="playerMessage" class="hint" role="status">① YouTube 주소 입력 → ② 불러오기 → ③ 재생 버튼을 누르세요.</p>
     <div id="youtubePlayerWrap" class="youtube-player-wrap hidden"><div id="youtubePlayer"></div></div>
     <div class="player-controls"><button id="playYoutube" type="button" disabled>▶ 재생</button><button id="pauseYoutube" type="button" disabled>Ⅱ 일시정지</button><button id="stopYoutube" type="button" disabled>■ 정지</button><button id="addYoutube" type="button" disabled>＋ 목록에 추가</button></div>
     <div class="queue-heading"><strong>재생 목록</strong><span id="queueCount" class="count">0곡</span></div><div id="youtubeQueue" class="youtube-queue"><p class="empty">아직 추가된 곡이 없습니다.</p></div>
   </section>
-  <section class="panel listening"><div><p class="eyebrow">NOW PLAYING · 다음 단계</p><h2>나만의 음악 방송</h2><p>현재 버전은 음악 취향과 시간대별 편성 설정을 저장합니다. YouTube 검색 및 공식 플레이어 연결은 다음 개발 단계입니다.</p></div><div class="play-symbol">♫</div></section>
+  <section class="panel listening"><div><p class="eyebrow">YOUR MUSIC PLAYER</p><h2>나만의 음악 방송</h2><p>불러온 YouTube 곡은 화면에서 바로 들을 수 있습니다. 재생 목록에 추가한 곡은 다음에도 다시 선택해 재생할 수 있습니다.</p></div><div class="play-symbol">♫</div></section>
 </main>
 <footer>Ryoo Jaesang &amp; 최피디</footer>
 <div id="aboutModal" class="modal"><div class="modal-card">
@@ -52,7 +52,7 @@
     <img class="about-icon" src="assets/icon.svg" alt="Easy Music 앱 아이콘">
     <div class="about-app-info">
       <h2>Easy Music</h2>
-      <p class="version">버전 1.00</p>
+      <p class="version">버전 1.01</p>
       <p class="development-date">개발일 2026.11.29</p>
       <p class="creator-line"><img class="creator-brand-icon" src="assets/our-icon.png" alt="최피디 JS 아이콘">Ryoo Jaesang &amp; 최피디</p>
     </div>
