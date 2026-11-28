@@ -70,3 +70,7 @@
 .about-close{position:absolute;top:10px;right:12px;width:34px;height:34px;border:0;border-radius:50%;background:#eef1ef;color:#183326;font-size:25px;line-height:1;cursor:pointer;display:grid;place-items:center}
 .about-close:focus-visible{outline:2px solid #183326;outline-offset:2px}
 @media(max-width:420px){.modal-card{padding-right:48px}}
+
+/* 앱 정보 창의 제작자 표식: 공식 JS 아이콘을 이름 옆에 표시 */
+.about-health-style .creator-line{display:flex;align-items:center;gap:7px}
+.about-health-style .creator-brand-icon{width:24px;height:24px;display:inline-block;flex:none;object-fit:contain;border-radius:50%;background:#101126;padding:2px}
