@@ -134,3 +134,6 @@
   .about-health-style .about-app-info h2{font-size:20px}
   .about-health-style .about-app-info .creator-line{font-size:11px}
 }
+
+/* Keep hidden overlays hidden: .modal must not override .hidden */
+.modal.hidden,.context-menu.hidden,.youtube-player-wrap.hidden{display:none!important}
