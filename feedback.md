@@ -54,3 +54,8 @@
 ### Workflow syntax correction
 - The first icon-update commit accidentally left a trailing brace at the end of the workflow YAML, so GitHub rejected the workflow before creating jobs (runs 46158890943 and 46158908531; zero jobs were scheduled).
 - Removed the stray brace. This was a workflow-file syntax issue, separate from the Android SDK package-list correction above.
+
+### Android SDK package argument format refinement
+- The retry on run [46158947629](https://github.com/ryoobach/Easy_Music/actions/runs/46158947629) confirmed the action's `packages` input is a space-separated list (its documented default is `tools platform-tools`), not comma-separated.
+- Changed the value to `platform-tools platforms;android-35 build-tools;35.0.0` so sdkmanager receives three separate package arguments.
+- Android build remains unverified until a subsequent APK artifact is uploaded.
