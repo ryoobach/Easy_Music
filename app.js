@@ -327,18 +327,20 @@ $("contextMenu").addEventListener("click", event => {
     $("addPreset").scrollIntoView({ behavior: "smooth", block: "center" });
   }
 });
-function legacySlotsFromTime(time) {\n  if (!time || !time.includes("–")) return [];\n  const [start,end]=time.split("–"), a=timeSlot(start), b=timeSlot(end), out=[];\n  for(let i=0;i<48;i++){const inside=a===b?false:a<b?i>=a&&i<b:i>=a||i<b;if(inside)out.push(i)}\n  return out;\n}\nfunction fillForm(p) {
+function legacySlotsFromTime(time) {
+  if (!time || !time.includes("–")) return [];
+  const [start,end]=time.split("–"), a=timeSlot(start), b=timeSlot(end), out=[];
+  for(let i=0;i<48;i++){const inside=a===b?false:a<b?i>=a&&i<b:i>=a||i<b;if(inside)out.push(i)}
+  return out;
+}
+function fillForm(p) {
   setMode(p.mode);
   applyRandomSettings(p.random || {});
   renderAllChips(p);
   renderBpm("minBpm", bpmMin, p.minBpm);
   renderBpm("maxBpm", bpmMax, p.maxBpm);
-  if (p.mode === "scheduled") {
-    const [start, end] = p.time.split("–");
-    $("startTime").value = start;
-    $("endTime").value = end;
-    markRange();
-  }
+  selectedSlots = new Set(Array.isArray(p.slots) ? p.slots : legacySlotsFromTime(p.time));
+  markRange();
 }
 function resetForm() {
   editingId = null;
