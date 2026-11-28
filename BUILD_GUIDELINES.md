@@ -1,43 +1,49 @@
-# Easy Music Build Guidelines
+# Easy Music 빌드 및 개발 지침
 
-## Project identity
-- Repository: `ryoobach/Easy_Music`
-- Product name on every platform: `Easy Music`
-- Keep the existing repository, Android application ID, and application data identity; do not create a replacement project.
+## 1. 프로젝트 기본 정보
+- 저장소: `ryoobach/Easy_Music`
+- 모든 플랫폼의 앱 이름: `Easy Music`
+- 기존 저장소, Android 앱 ID, 앱 데이터 식별자를 유지한다. 새 프로젝트로 대체하지 않는다.
+- Android 앱 ID는 `com.ryoo.easymusic`으로 고정한다.
 
-## Required workflow
-1. Read this file and `feedback.md` before every implementation/build.
-2. Implement and build in GitHub Actions; do not ask the user to edit source code locally.
-3. Record user feedback, implementation decisions, test results, and build failures in `feedback.md`.
-4. Keep build output and app-visible version values consistent.
-5. Increase the version only after a successful build. Failed attempts do not consume a version number.
-6. Preserve existing user settings and saved music presets when updating the app. Do not clear browser local storage during upgrades.
-7. Keep the Easy Music music-orbit mark in the app header and About window. Use the ChatGPT-knot symbol containing “JS” as the Android launcher icon, Windows executable icon, and the ChoiPD creator mark in About.
-8. Show the About dialog on every app launch with the Easy Music app icon, app name, version, development date, and both creator identities/icons.
-9. Credit line must be exactly: `Ryoo Jaesang & 최피디`. Do not use “공동제작”.
-10. Keep the UI Korean-first, responsive, and easy to operate on mobile and desktop.
+## 2. 필수 작업 절차
+1. 모든 수정 및 빌드 작업 전에 이 파일과 `feedback.md`를 먼저 읽는다.
+2. 소스 수정과 빌드는 GitHub Actions에서 진행한다. 사용자에게 로컬에서 직접 코드를 수정하도록 요구하지 않는다.
+3. 사용자 피드백, 구현 결정, 시험 결과, 빌드 실패 원인과 해결 방법을 `feedback.md`에 기록한다.
+4. 앱 화면에 표시되는 버전과 빌드 산출물의 버전을 일치시킨다.
+5. 빌드가 성공한 경우에만 버전을 0.01 올린다. 실패한 빌드는 버전 증가로 계산하지 않는다.
+6. 업데이트 시 기존 사용자 설정과 저장된 음악 편성을 보존한다. 업그레이드 과정에서 브라우저 localStorage를 초기화하지 않는다.
+7. 앱 내부 상단과 앱 정보 창에는 Easy Music의 음악 궤도 로고를 사용한다. Android 런처와 Windows 실행 파일 아이콘, 앱 정보 창의 최피디 제작자 표식에는 'JS'가 들어간 ChatGPT 매듭 아이콘을 사용한다.
+8. 앱을 실행할 때마다 앱 정보 창을 표시한다. 앱 정보 창에는 Easy Music 로고, 앱 이름, 버전, 개발일, 두 제작자의 이름과 아이콘을 표시한다.
+9. 제작자 표기는 반드시 `Ryoo Jaesang & 최피디`로 한다. '공동제작'이라는 표현은 사용하지 않는다.
+10. 사용자 인터페이스는 한국어를 기본으로 하고, 모바일과 데스크톱에서 모두 편리하게 사용할 수 있도록 반응형으로 구성한다.
 
-## Product behavior agreed with the user
-- A default “하루 종일” music preset is the baseline.
-- Additional presets may apply to a selected time range; the default preset resumes outside those ranges.
-- Time selection uses a seamless 24-hour ruler with larger, separate hour labels and no visible gaps between segments; the 48 underlying half-hour segments remain independently selectable.
-- Language, release decade, vocal style, and genre are multi-select filters with an “추가” option. Long-pressing a user-added option opens a submenu with “수정” and “삭제”; do not show a permanent × delete button. Built-in options are protected.
-- BPM uses two horizontal button rows stacked vertically: maximum BPM on the top row, minimum BPM on the bottom row. The minimum must never exceed the maximum.
-- “리스트에 추가” stores the current selection in the list below the form.
-- List entries have no permanent edit/delete buttons. Long-press opens a small menu with “수정” and “삭제”; deletion requires confirmation.
-- Do not claim YouTube playback or recommendations are implemented until they are actually connected and tested.
+## 3. 사용자와 합의한 음악 편성 기능
+- '하루 종일' 편성을 기본 음악으로 사용한다.
+- 추가 편성은 지정한 시간에만 적용하고, 지정 시간이 아닌 구간에는 기본 편성으로 돌아간다.
+- 시간 선택은 24시간 연속 시간표로 표시한다. 시간 숫자는 별도의 큰 글씨로 표시하고, 시간 구간 사이에는 불필요한 간격을 두지 않는다. 실제 선택 단위는 30분씩 총 48개로 유지한다.
+- 언어, 발표 연대, 보컬 형태, 장르는 여러 항목을 선택할 수 있으며 '추가' 기능을 제공한다.
+- 사용자가 직접 추가한 항목은 약 550ms 길게 누르거나 마우스 오른쪽 버튼을 눌렀을 때 '수정'과 '삭제' 메뉴를 표시한다. 항목 옆에 상시 삭제 버튼을 두지 않는다. 기본 제공 항목은 보호한다.
+- '추가' 기능이 있는 모든 사용자 추가 항목은 수정과 삭제가 가능해야 한다.
+- BPM은 두 줄로 배치한다. 윗줄은 최고 BPM, 아랫줄은 최저 BPM이다. 최저 BPM이 최고 BPM보다 커지지 않도록 제한한다.
+- '리스트에 추가' 버튼으로 현재 설정을 아래 편성 목록에 저장한다.
+- 저장된 편성 목록의 항목도 길게 눌렀을 때 '수정'과 '삭제' 메뉴를 표시한다. 삭제 전에는 확인을 받는다. 상시 수정/삭제 버튼은 두지 않는다.
+- 시간을 제외한 모든 선택 항목에는 각각 독립적인 '랜덤' 설정을 둔다. 현재 항목뿐 아니라 향후 추가되는 선택 항목에도 동일한 원칙을 적용한다.
+- 랜덤 설정은 해당 편성에 저장하고, 편성을 수정할 때 기존 설정을 복원한다. 다중 선택 항목은 선택한 값들을 무작위 후보군으로 사용하며, BPM은 지정한 최저~최고 범위 안에서 무작위 선택하도록 설계한다.
+- 실제 곡 검색, 랜덤 곡 선택, 재생 기능은 서비스와 플레이어를 연결하고 실제 동작을 확인하기 전까지 구현 완료라고 안내하지 않는다.
 
-## Supported native platforms
-- Android: build an installable APK with Capacitor; keep application ID `com.ryoo.easymusic` stable and app label `Easy Music`.
-- Windows x64: package a portable x64 ZIP containing the Electron desktop application; window title, product name, and app identity are all `Easy Music`.
-- The native Android and Windows icons are generated from `assets/our-icon.svg` (ChatGPT knot + JS). The in-app header and About hero retain `assets/icon.svg` (Easy Music music-orbit mark). Show the JS mark next to 최피디 in the About creator row.
-- Build Android and Windows x64 independently in GitHub Actions and upload separate versioned artifacts.
+## 4. 지원 플랫폼 및 아이콘
+- Android: Capacitor를 이용해 설치 가능한 APK를 만든다. 앱 ID `com.ryoo.easymusic`을 계속 유지하고 앱 이름은 `Easy Music`으로 표시한다.
+- Windows x64: Electron 기반 포터블 x64 ZIP을 만든다. 창 제목, 제품 이름, 앱 이름을 모두 `Easy Music`으로 통일한다.
+- 네이티브 Android 및 Windows 아이콘은 동일한 `assets/our-icon.svg`(ChatGPT 매듭 + JS)에서 생성한다.
+- 앱 내부 상단과 앱 정보 창의 대표 이미지는 `assets/icon.svg`(Easy Music 음악 궤도 로고)를 유지한다.
+- 앱 정보 창의 최피디 제작자 표시 옆에는 JS 아이콘을 사용한다.
+- Android와 Windows x64는 GitHub Actions에서 각각 독립적으로 빌드하고, 버전이 표시된 별도 산출물로 업로드한다.
 
-## Build validation
-- Validate HTML/CSS/JavaScript/manifest before packaging.
-- Run `node --check app.js` and JSON parsing for `manifest.json`.
-- Prepare the Android launcher icon and Windows ICO from the same approved JS SVG.
-- Package the complete application into versioned artifacts.
-- Store actionable failure details in `feedback.md`.
-
-- Each non-time filter (language, release decade, BPM range, vocal style, and genre) has its own independent “랜덤” toggle beside its heading. When enabled, selected multi-choice values form a random candidate pool; BPM randomization selects tracks randomly within the chosen minimum/maximum range. Save each toggle with its preset and restore it when editing. Time selection itself has no random toggle.
+## 5. 빌드 검증
+- 패키징 전에 HTML, CSS, JavaScript, manifest 파일을 검증한다.
+- `node --check app.js`와 `manifest.json` JSON 파싱을 실행한다.
+- Android 런처 아이콘 PNG와 Windows ICO가 동일한 승인 JS SVG에서 생성되는지 확인한다.
+- 앱에 필요한 파일 전체가 포함된 버전별 설치 파일 또는 패키지를 만든다.
+- 빌드 실패 시 실패 단계와 재현 가능한 원인, 수정 내용을 `feedback.md`에 기록한다.
+- GitHub Actions의 성공 상태와 실제 산출물 업로드를 확인하기 전에는 빌드 성공이라고 보고하지 않는다.
