@@ -12,3 +12,6 @@
 .random-toggle{border:1px solid #55577e;background:#222440;color:#c8c9df;border-radius:8px;padding:5px 13px;font-size:12px;font-weight:700;cursor:pointer}
 .random-toggle.active{background:linear-gradient(100deg,#51448d,#7463dc);border-color:#a58bff;color:#fff;box-shadow:0 0 0 1px #a58bff55}
 .random-toggle:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+/* ChoiPD's shared knot + JS brand mark in the About creator row */
+.creator-brand-icon{width:27px;height:27px;display:block;flex:none;border-radius:50%;object-fit:contain;background:#101126;border:1px solid #a58bff;padding:2px}
