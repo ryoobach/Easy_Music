@@ -410,7 +410,7 @@ showAbout();
 /* YouTube official IFrame Player API and playlist popup */
 const YT_QUEUE_KEY="easyMusic.youtubeQueue";
 const PRESET_QUEUES_KEY="easyMusic.presetQueues";
-let youtubeQueue=[],currentQueueIndex=-1,youtubePlayer=null,youtubeApiReady=false,pendingVideoId=null,currentVideoId=null,activePlaylistPresetId=null,playerIsPlaying=false,queuePressTimer=null,queueLongPressed=false,draggedQueueIndex=-1;
+let youtubeQueue=[],currentQueueIndex=-1,youtubePlayer=null,youtubeApiReady=false,pendingVideoId=null,pendingAutoPlay=false,currentVideoId=null,activePlaylistPresetId=null,playerIsPlaying=false,queuePressTimer=null,queueLongPressed=false,draggedQueueIndex=-1;
 let presetQueues={};
 function loadYoutubeQueue(){try{const v=JSON.parse(localStorage.getItem(YT_QUEUE_KEY)||"[]");return Array.isArray(v)?v.filter(x=>x&&/^[A-Za-z0-9_-]{11}$/.test(x.id)):[]}catch{return[]}}
 function saveYoutubeQueue(){localStorage.setItem(YT_QUEUE_KEY,JSON.stringify(youtubeQueue))}
@@ -420,10 +420,10 @@ function extractYoutubeId(raw){try{const u=new URL(raw.trim());if(!["youtube.com
 function playerMessage(v){$("playerMessage").textContent=v}
 function ensureYoutubeApi(){if(window.YT&&window.YT.Player){youtubeApiReady=true;createYoutubePlayer();return}if(document.getElementById("youtube-iframe-api"))return;const s=document.createElement("script");s.id="youtube-iframe-api";s.src="https://www.youtube.com/iframe_api";document.head.append(s)}
 window.onYouTubeIframeAPIReady=()=>{youtubeApiReady=true;createYoutubePlayer()};
-function createYoutubePlayer(){if(!youtubeApiReady||!pendingVideoId||youtubePlayer)return;const id=pendingVideoId;pendingVideoId=null;$("youtubePlayerWrap").classList.remove("hidden");youtubePlayer=new YT.Player("youtubePlayer",{width:"100%",height:"100%",videoId:id,playerVars:{playsinline:1,rel:0,controls:1,fs:1},events:{onReady:()=>{playerMessage("영상이 준비됐습니다. 아래 음표 버튼으로 재생하세요.")},onStateChange:e=>{if(e.data===YT.PlayerState.ENDED){playerIsPlaying=false;syncPlayToggle();advanceQueue()}else if(e.data===YT.PlayerState.PLAYING){playerIsPlaying=true;syncPlayToggle();playerMessage("재생 중")}else if(e.data===YT.PlayerState.PAUSED){playerIsPlaying=false;syncPlayToggle();playerMessage("일시정지")}},onError:e=>{playerIsPlaying=false;syncPlayToggle();playerMessage("이 동영상은 재생할 수 없습니다. 다른 곡을 선택해 주세요. (오류 "+e.data+")")}}})}
-function startYoutubeVideo(id,autoPlay=false){currentVideoId=id;$("youtubePlayerWrap").classList.remove("hidden");if(youtubePlayer&&youtubePlayer.loadVideoById){if(autoPlay)youtubePlayer.loadVideoById(id);else youtubePlayer.cueVideoById(id);return}pendingVideoId=id;ensureYoutubeApi()}
+function createYoutubePlayer(){if(!youtubeApiReady||!pendingVideoId||youtubePlayer)return;const id=pendingVideoId;pendingVideoId=null;$("youtubePlayerWrap").classList.remove("hidden");youtubePlayer=new YT.Player("youtubePlayer",{width:"100%",height:"100%",videoId:id,playerVars:{playsinline:1,rel:0,controls:1,fs:1},events:{onReady:()=>{if(pendingAutoPlay){pendingAutoPlay=false;youtubePlayer.playVideo()}else playerMessage("영상이 준비됐습니다. 아래 음표 버튼으로 재생하세요.")},onStateChange:e=>{if(e.data===YT.PlayerState.ENDED){playerIsPlaying=false;syncPlayToggle();advanceQueue()}else if(e.data===YT.PlayerState.PLAYING){playerIsPlaying=true;syncPlayToggle();playerMessage("재생 중")}else if(e.data===YT.PlayerState.PAUSED){playerIsPlaying=false;syncPlayToggle();playerMessage("일시정지")}},onError:e=>{playerIsPlaying=false;syncPlayToggle();playerMessage("이 동영상은 재생할 수 없습니다. 다른 곡을 선택해 주세요. (오류 "+e.data+")")}}})}
+function startYoutubeVideo(id,autoPlay=false){currentVideoId=id;pendingAutoPlay=Boolean(autoPlay);$("youtubePlayerWrap").classList.remove("hidden");if(youtubePlayer&&youtubePlayer.loadVideoById){if(autoPlay)youtubePlayer.loadVideoById(id);else youtubePlayer.cueVideoById(id);return}pendingVideoId=id;ensureYoutubeApi()}
 function syncPlayToggle(){const b=$("playPauseToggle");if(!b)return;b.textContent=playerIsPlaying?"Ⅱ":"▶";b.setAttribute("aria-label",playerIsPlaying?"일시정지":"재생");b.title=playerIsPlaying?"일시정지":"재생"}
-const SEARCH_INSTANCES=["https://inv.nadeko.net","https://invidious.nerdvpn.de","https://yt.chocolatemoo53.com","https://invidious.tiekoetter.com"];
+const SEARCH_INSTANCES=["https://invidious.nerdvpn.de","https://yt.chocolatemoo53.com","https://invidious.tiekoetter.com","https://inv.nadeko.net"];
 function buildPresetSearchQuery(p){
   const parts=[];
   const add=(arr)=>{if(Array.isArray(arr)&&arr.length)parts.push(arr.join(" "))};
@@ -436,12 +436,12 @@ async function searchPresetSongs(p){
   const query=buildPresetSearchQuery(p),errors=[];
   for(const base of SEARCH_INSTANCES){
     try{
-      const url=base+"/api/v1/search?q="+encodeURIComponent(query)+"&type=video";
+      const url=base+"/api/v1/search?q="+encodeURIComponent(query)+"&type=video&region=KR&hl=ko";
       const response=await fetch(url,{headers:{"Accept":"application/json"}});
       if(!response.ok)throw new Error("HTTP "+response.status);
       const data=await response.json();
       if(!Array.isArray(data))throw new Error("검색 응답 형식 오류");
-      const results=data.filter(x=>x&&x.type==="video"&&/^[A-Za-z0-9_-]{11}$/.test(x.videoId||"")&&(Number(x.lengthSeconds)||0)>=60)
+      const results=data.filter(x=>x&&x.type==="video"&&/^[A-Za-z0-9_-]{11}$/.test(x.videoId||"")&&(!(Number(x.lengthSeconds)>0)||Number(x.lengthSeconds)>=60))
         .map(x=>({id:x.videoId,title:x.title||"제목 없는 음악"}));
       const unique=[...new Map(results.map(x=>[x.id,x])).values()].slice(0,25);
       if(!unique.length)throw new Error("검색 결과 없음");
