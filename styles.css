@@ -74,3 +74,63 @@
 /* 앱 정보 창의 제작자 표식: 공식 JS 아이콘을 이름 옆에 표시 */
 .about-health-style .creator-line{display:flex;align-items:center;gap:7px}
 .about-health-style .creator-brand-icon{width:24px;height:24px;display:inline-block;flex:none;object-fit:contain;border-radius:50%;background:#101126;padding:2px}
+
+
+/* 앱 정보 카드 압축: 모든 요소를 테두리 안에 배치하고 불필요한 여백 제거 */
+.modal-card{
+  width:min(100%,340px);
+  padding:18px 18px;
+  padding-right:42px;
+}
+.about-health-style{
+  align-items:center;
+  gap:12px;
+  min-width:0;
+}
+.about-health-style .about-icon{
+  width:64px;
+  height:64px;
+}
+.about-health-style .about-app-info{
+  flex:1;
+  min-width:0;
+  gap:3px;
+}
+.about-health-style .about-app-info h2{
+  font-size:22px;
+  line-height:1.15;
+  overflow-wrap:anywhere;
+}
+.about-health-style .about-app-info p{
+  font-size:11px;
+  line-height:1.3;
+  overflow-wrap:anywhere;
+}
+.about-health-style .about-app-info .creator-line{
+  display:flex;
+  align-items:center;
+  gap:5px;
+  font-size:12px;
+  line-height:1.25;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.about-health-style .creator-brand-icon{
+  width:20px;
+  height:20px;
+}
+.about-close{
+  top:7px;
+  right:7px;
+  width:28px;
+  height:28px;
+  font-size:21px;
+}
+@media(max-width:360px){
+  .modal{padding:12px}
+  .modal-card{padding:16px 14px;padding-right:38px}
+  .about-health-style{gap:9px}
+  .about-health-style .about-icon{width:56px;height:56px}
+  .about-health-style .about-app-info h2{font-size:20px}
+  .about-health-style .about-app-info .creator-line{font-size:11px}
+}
