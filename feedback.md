@@ -1,0 +1,35 @@
+# Easy Music Feedback & Build Log
+
+## 2026-11-28 — Initial implementation build
+
+### User-approved design
+- Use the selected concept #3 app icon: a music note surrounded by a luminous colored orbit on a dark background.
+- Reuse the same icon in the app header, PWA icon, launch/start experience, and About dialog.
+- Show the About dialog every time the app launches.
+- Display both creator identities and the exact credit line: **Ryoo Jaesang & 최피디**.
+- Base music selection applies all day; scheduled selections apply only during their selected times and the base selection resumes outside those ranges.
+- The time picker has 48 half-hour slots across 24 hours, displayed as a compact timeline.
+- Language, release decade, vocal style, and genre are multi-select lists with an “추가” control.
+- BPM selection has separate minimum and maximum rows.
+- Add selections using “리스트에 추가”; saved selections appear in a list box.
+- Long-press a list item to access “수정” or “삭제”; deletion asks for confirmation. No permanent edit/delete buttons.
+
+### Initial repository review
+- Existing repository: `ryoobach/Easy_Music`
+- Existing project was a responsive web/PWA skeleton with a GitHub Actions ZIP packaging workflow.
+- `BUILD_GUIDELINES.md` and `feedback.md` did not exist at the start of this task; both are being added as required project records.
+- Existing icon SVG already follows the selected music-orbit concept.
+
+### Implementation scope for this build
+- Refine preset storage/edit/delete behavior and preserve saved settings in browser local storage.
+- Persist user-added filter choices.
+- Enforce valid BPM ranges and scheduled time ranges.
+- Keep time-range selection compact and support ranges that cross midnight.
+- Keep the app-info dialog on every launch.
+- Package the complete PWA in GitHub Actions.
+
+### Build result
+- Status: pending GitHub Actions run.
+- Version: 1.00 (initial implementation version; do not increment unless the build succeeds).
+- Artifact: pending.
+- Failure details: to be appended after the CI result is inspected.

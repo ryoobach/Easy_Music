@@ -1,0 +1,35 @@
+# Easy Music Build Guidelines
+
+## Project identity
+- Repository: `ryoobach/Easy_Music`
+- Product name: Easy Music
+- Initial target: responsive installable web app (PWA)
+- Keep the existing repository and application identity; do not create a replacement project.
+
+## Required workflow
+1. Read this file and `feedback.md` before every implementation/build.
+2. Implement and build in GitHub Actions; do not ask the user to edit source code locally.
+3. Record user feedback, implementation decisions, test results, and build failures in `feedback.md`.
+4. Keep build output and app-visible version values consistent.
+5. Increase the version only after a successful build. Failed attempts do not consume a version number.
+6. Preserve existing user settings and saved music presets when updating the app. Do not clear browser local storage during upgrades.
+7. Keep the selected music-orbit icon consistent across the app icon, header, launch experience, and About dialog.
+8. About dialog must appear on every app launch and show app name, version, development date, and both creator identities.
+9. Credit line must be exactly: `Ryoo Jaesang & 최피디`. Do not use “공동제작”.
+10. Keep the UI Korean-first, responsive, and easy to operate on mobile and desktop.
+
+## Product behavior agreed with the user
+- A default “하루 종일” music preset is the baseline.
+- Additional presets may apply to a selected time range; the default preset resumes outside those ranges.
+- Time selection uses 24 hours split into 48 half-hour slots.
+- Language, release decade, vocal style, and genre are multi-select filters with an “추가” option.
+- BPM uses separate minimum and maximum button rows and must not allow minimum BPM above maximum BPM.
+- “리스트에 추가” stores the current selection in the list below the form.
+- List entries have no permanent edit/delete buttons. Long-press opens a small menu with “수정” and “삭제”; deletion requires confirmation.
+- Do not claim YouTube playback or recommendations are implemented until they are actually connected and tested.
+
+## Build validation
+- Validate HTML/CSS/JavaScript/manifest before packaging.
+- Run `node --check app.js` and JSON parsing for `manifest.json`.
+- Package the complete PWA, including the icon, into a versioned ZIP artifact.
+- Store actionable failure details in `feedback.md`.

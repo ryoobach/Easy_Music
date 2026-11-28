@@ -16,14 +16,18 @@ jobs:
           test -s styles.css
           test -s app.js
           test -s assets/icon.svg
+          test -s BUILD_GUIDELINES.md
+          test -s feedback.md
           node --check app.js
           python -m json.tool manifest.json > /dev/null
+          grep -q 'Version 1.00' index.html
+          grep -q 'Easy_Music_v1.00_web.zip' .github/workflows/build.yml
       - name: Package web app
         run: |
-          mkdir -p dist
-          cp index.html styles.css app.js manifest.json dist/
           mkdir -p dist/assets
+          cp index.html styles.css app.js manifest.json dist/
           cp assets/icon.svg dist/assets/
+          cp BUILD_GUIDELINES.md feedback.md README.md dist/
           cd dist
           zip -r ../Easy_Music_v1.00_web.zip .
       - uses: actions/upload-artifact@v4

@@ -1,27 +1,294 @@
-const $=id=>document.getElementById(id);
-const choices={languages:["한국어","영어","일본어","중국어"],decades:["1960년대","1970년대","1980년대","1990년대","2000년대","2010년대","2020년대"],vocals:["남성 보컬","여성 보컬","듀엣","그룹·합창","연주곡"],genres:["발라드","댄스","팝","록","트로트","재즈","클래식","힙합·랩"]};
-const extras={languages:["스페인어","프랑스어","포르투갈어","독일어","이탈리아어"],decades:["1950년대","1940년대 이전"],vocals:["혼성 보컬","아카펠라"],genres:["R&B·소울","포크","컨트리","레게","EDM","가스펠","월드뮤직","인디"]};
-let mode="all",editingId=null,selectedPreset=null,presets=load(),touchTimer=null;
-function load(){try{return JSON.parse(localStorage.getItem("easyMusic.presets")||"[]")}catch{return[]}}
-function save(){localStorage.setItem("easyMusic.presets",JSON.stringify(presets))}
-function renderChips(id,items,allowAdd=false){const el=$(id);el.innerHTML="";items.forEach(v=>{const b=document.createElement("button");b.className="chip";b.textContent=v;b.dataset.value=v;b.onclick=()=>b.classList.toggle("active");el.append(b)});if(allowAdd){const b=document.createElement("button");b.className="chip add";b.textContent="＋ 추가";b.onclick=()=>{const v=prompt("추가할 항목을 입력하세요.");if(v&&v.trim()&&!items.includes(v.trim())){items.push(v.trim());renderChips(id,items,true)}};el.append(b)}}
-Object.entries(choices).forEach(([k,v])=>renderChips(k,v,true));
-function renderBpm(id,values,active){const el=$(id);values.forEach(v=>{const b=document.createElement("button");b.className="chip"+(v===active?" active":"");b.textContent=v;b.onclick=()=>{el.querySelectorAll(".chip").forEach(x=>x.classList.remove("active"));b.classList.add("active");if(id==="minBpm"&&Number($("maxBpm").querySelector(".active")?.textContent||180)<v)renderBpm("maxBpm",[90,100,110,120,130,140,150,160,170,180],v);if(id==="maxBpm"&&Number($("minBpm").querySelector(".active")?.textContent||60)>v)renderBpm("minBpm",[60,70,80,90,100,110,120,130,140,150],v)};el.append(b)})}
-renderBpm("minBpm",[60,70,80,90,100,110,120,130,140,150],80);renderBpm("maxBpm",[90,100,110,120,130,140,150,160,170,180],130);
-function setMode(v){mode=v;$("allDayMode").classList.toggle("selected",v==="all");$("scheduledMode").classList.toggle("selected",v==="scheduled");$("timePanel").classList.toggle("hidden",v!=="scheduled")}
-$("allDayMode").onclick=()=>setMode("all");$("scheduledMode").onclick=()=>setMode("scheduled");
-function buildTimeline(){const el=$("timeline");el.innerHTML="";for(let i=0;i<48;i++){const b=document.createElement("button");b.className="slot";b.title=String(Math.floor(i/2)).padStart(2,"0")+":"+(i%2?"30":"00");b.textContent=i%2?"·":String(i/2).padStart(2,"0");b.dataset.index=i;b.onclick=()=>{b.classList.toggle("active");syncTimeFromSlots()};el.append(b)}}
-function syncTimeFromSlots(){const active=[...$("timeline").querySelectorAll(".active")].map(x=>Number(x.dataset.index)).sort((a,b)=>a-b);if(!active.length)return;const start=active[0],end=active[active.length-1]+1;$("startTime").value=slotTime(start);$("endTime").value=slotTime(end%48)}
-function slotTime(i){return String(Math.floor(i/2)%24).padStart(2,"0")+":"+(i%2?"30":"00")}
-function markRange(){const s=$("startTime").value.split(":").map(Number),e=$("endTime").value.split(":").map(Number);let a=s[0]*2+(s[1]>=30?1:0),b=e[0]*2+(e[1]>=30?1:0);$("timeline").querySelectorAll(".slot").forEach((x,i)=>x.classList.toggle("active",a<b?(i>=a&&i<b):(i>=a||i<b)))}buildTimeline();$("startTime").onchange=markRange;$("endTime").onchange=markRange;
-function values(id){return [...$(id).querySelectorAll(".chip.active")].map(x=>x.dataset.value)}
-function collect(){return{mode,time:mode==="all"?"하루 종일":$("startTime").value+"–"+$("endTime").value,languages:values("languages"),decades:values("decades"),minBpm:$("minBpm").querySelector(".active")?.textContent||"80",maxBpm:$("maxBpm").querySelector(".active")?.textContent||"130",vocals:values("vocals"),genres:values("genres")}}
-function summary(p){const a=[...p.languages,...p.decades,...p.vocals,...p.genres];a.push("BPM "+p.minBpm+"–"+p.maxBpm);return a.join(" · ")||"취향 조건 없음"}
-function renderList(){$("presetCount").textContent=presets.length+"개";const el=$("presetList");el.innerHTML="";if(!presets.length){el.innerHTML='<div class="empty">아직 편성 항목이 없습니다. 위에서 취향을 선택하고 리스트에 추가해 주세요.</div>';return}presets.forEach(p=>{const row=document.createElement("div");row.className="preset";row.dataset.id=p.id;row.innerHTML='<div><strong></strong><small></small></div><span class="tag"></span>';row.querySelector("strong").textContent=p.name;row.querySelector("small").textContent=summary(p);row.querySelector(".tag").textContent=p.time;let timer;row.addEventListener("pointerdown",e=>{timer=setTimeout(()=>openMenu(e,p.id),550)});["pointerup","pointerleave","pointercancel"].forEach(ev=>row.addEventListener(ev,()=>clearTimeout(timer)));row.addEventListener("contextmenu",e=>{e.preventDefault();openMenu(e,p.id)});el.append(row)})}
-function openMenu(e,id){selectedPreset=id;const m=$("contextMenu");m.style.left=Math.min(e.clientX||innerWidth/2,innerWidth-110)+"px";m.style.top=Math.min(e.clientY||innerHeight/2,innerHeight-100)+"px";m.classList.remove("hidden")}
-$("contextMenu").onclick=e=>{const action=e.target.dataset.action;if(!action)return;const p=presets.find(x=>x.id===selectedPreset);$("contextMenu").classList.add("hidden");if(action==="delete"){if(confirm("이 편성 항목을 삭제할까요?")){presets=presets.filter(x=>x.id!==selectedPreset);save();renderList()}}else if(p){editingId=p.id;fillForm(p);$("addPreset").textContent="수정 내용 저장"}};
-function fillForm(p){setMode(p.mode);Object.entries(choices).forEach(([k,items])=>{renderChips(k,items,true);p[k].forEach(v=>{const b=[...$(k).querySelectorAll(".chip")].find(x=>x.dataset.value===v);if(b)b.classList.add("active")})});renderBpm("minBpm",[60,70,80,90,100,110,120,130,140,150],Number(p.minBpm));renderBpm("maxBpm",[90,100,110,120,130,140,150,160,170,180],Number(p.maxBpm));if(p.mode==="scheduled"){const [s,e]=p.time.split("–");$("startTime").value=s;$("endTime").value=e;markRange()}}
-function resetForm(){editingId=null;Object.keys(choices).forEach(k=>renderChips(k,choices[k],true));renderBpm("minBpm",[60,70,80,90,100,110,120,130,140,150],80);renderBpm("maxBpm",[90,100,110,120,130,140,150,160,170,180],130);$("timeline").querySelectorAll(".slot").forEach(x=>x.classList.remove("active"));$("addPreset").textContent="＋ 리스트에 추가";setMode("all")}
-$("addPreset").onclick=()=>{const p=collect();if(p.mode==="scheduled"&&p.time.split("–")[0]===p.time.split("–")[1]){alert("시작 시간과 종료 시간을 다르게 설정해 주세요.");return}if(editingId){p.id=editingId;p.name=presets.find(x=>x.id===editingId)?.name||"선택";presets=presets.map(x=>x.id===editingId?p:x)}else{p.id=String(Date.now());p.name=p.mode==="all"?"기본 음악":"선택 "+(presets.length+1);if(p.mode==="all"&&presets.some(x=>x.mode==="all")){p.name="기본 음악 "+(presets.filter(x=>x.mode==="all").length+1)}}presets.push(...(editingId?[]:[p]));save();renderList();resetForm()};
-function showAbout(){ $("aboutModal").classList.remove("hidden") }function hideAbout(){$("aboutModal").classList.add("hidden")}
-$("aboutButton").onclick=showAbout;$("closeAbout").onclick=hideAbout;$("confirmAbout").onclick=hideAbout;window.addEventListener("click",e=>{if(!e.target.closest("#contextMenu")&&!e.target.closest(".preset"))$("contextMenu").classList.add("hidden")});renderList();showAbout();
+const $ = id => document.getElementById(id);
+
+const defaults = {
+  languages: ["한국어", "영어", "일본어", "중국어"],
+  decades: ["1960년대", "1970년대", "1980년대", "1990년대", "2000년대", "2010년대", "2020년대"],
+  vocals: ["남성 보컬", "여성 보컬", "듀엣", "그룹·합창", "연주곡"],
+  genres: ["발라드", "댄스", "팝", "록", "트로트", "재즈", "클래식", "힙합·랩"]
+};
+const bpmMin = [60,70,80,90,100,110,120,130,140,150];
+const bpmMax = [90,100,110,120,130,140,150,160,170,180];
+
+function loadState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("easyMusic.state") || "{}");
+    return {
+      presets: Array.isArray(saved.presets) ? saved.presets : [],
+      choices: Object.fromEntries(Object.keys(defaults).map(k => [k, Array.isArray(saved.choices?.[k]) ? [...new Set([...defaults[k], ...saved.choices[k]])] : [...defaults[k]]]))
+    };
+  } catch {
+    return { presets: [], choices: structuredClone(defaults) };
+  }
+}
+const state = loadState();
+let mode = "all";
+let editingId = null;
+let activePresetId = null;
+let longPressTimer = null;
+let timelineAnchor = null;
+
+function saveState() {
+  localStorage.setItem("easyMusic.state", JSON.stringify(state));
+}
+function selectedValues(id) {
+  return [...$(id).querySelectorAll(".chip.active")].map(b => b.dataset.value);
+}
+function renderChips(id, selected = []) {
+  const el = $(id);
+  el.replaceChildren();
+  state.choices[id].forEach(value => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip" + (selected.includes(value) ? " active" : "");
+    b.textContent = value;
+    b.dataset.value = value;
+    b.setAttribute("aria-pressed", String(selected.includes(value)));
+    b.addEventListener("click", () => {
+      b.classList.toggle("active");
+      b.setAttribute("aria-pressed", String(b.classList.contains("active")));
+    });
+    el.append(b);
+  });
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = "chip add";
+  add.textContent = "＋ 추가";
+  add.addEventListener("click", () => {
+    const value = prompt("추가할 항목을 입력하세요.");
+    const clean = value?.trim();
+    if (!clean) return;
+    if (!state.choices[id].includes(clean)) {
+      state.choices[id].push(clean);
+      saveState();
+      renderChips(id, [...selectedValues(id), clean]);
+    }
+  });
+  el.append(add);
+}
+function renderAllChips(selected = {}) {
+  Object.keys(defaults).forEach(id => renderChips(id, selected[id] || []));
+}
+function renderBpm(id, options, selected) {
+  const el = $(id);
+  el.replaceChildren();
+  options.forEach(value => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip" + (Number(value) === Number(selected) ? " active" : "");
+    b.textContent = value;
+    b.addEventListener("click", () => {
+      const min = id === "minBpm" ? value : Number($("minBpm").querySelector(".active")?.textContent || 80);
+      const max = id === "maxBpm" ? value : Number($("maxBpm").querySelector(".active")?.textContent || 130);
+      if (Number(min) > Number(max)) {
+        alert("최저 BPM은 최고 BPM보다 클 수 없습니다.");
+        return;
+      }
+      el.querySelectorAll(".chip").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+    });
+    el.append(b);
+  });
+}
+function setMode(value) {
+  mode = value;
+  $("allDayMode").classList.toggle("selected", value === "all");
+  $("scheduledMode").classList.toggle("selected", value === "scheduled");
+  $("timePanel").classList.toggle("hidden", value !== "scheduled");
+}
+$("allDayMode").addEventListener("click", () => setMode("all"));
+$("scheduledMode").addEventListener("click", () => setMode("scheduled"));
+
+function slotTime(index) {
+  const n = ((index % 48) + 48) % 48;
+  return String(Math.floor(n / 2)).padStart(2, "0") + ":" + (n % 2 ? "30" : "00");
+}
+function timeSlot(value) {
+  const [h, m] = value.split(":").map(Number);
+  return h * 2 + (m >= 30 ? 1 : 0);
+}
+function markRange() {
+  const start = timeSlot($("startTime").value);
+  const end = timeSlot($("endTime").value);
+  $("timeline").querySelectorAll(".slot").forEach((slot, i) => {
+    const inside = start === end ? false : start < end ? i >= start && i < end : i >= start || i < end;
+    slot.classList.toggle("active", inside);
+  });
+}
+function buildTimeline() {
+  const el = $("timeline");
+  el.replaceChildren();
+  for (let i = 0; i < 48; i++) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "slot";
+    b.title = slotTime(i);
+    b.textContent = i % 2 === 0 ? String(i / 2).padStart(2, "0") : "·";
+    b.addEventListener("click", () => {
+      if (timelineAnchor === null) {
+        timelineAnchor = i;
+        $("startTime").value = slotTime(i);
+        $("endTime").value = slotTime((i + 1) % 48);
+      } else {
+        $("endTime").value = slotTime((i + 1) % 48);
+        timelineAnchor = null;
+      }
+      markRange();
+    });
+    el.append(b);
+  }
+  markRange();
+}
+$("startTime").addEventListener("change", () => { timelineAnchor = null; markRange(); });
+$("endTime").addEventListener("change", () => { timelineAnchor = null; markRange(); });
+buildTimeline();
+
+function collect() {
+  const min = Number($("minBpm").querySelector(".active")?.textContent || 80);
+  const max = Number($("maxBpm").querySelector(".active")?.textContent || 130);
+  if (min > max) throw new Error("최저 BPM은 최고 BPM보다 클 수 없습니다.");
+  return {
+    mode,
+    time: mode === "all" ? "하루 종일" : $("startTime").value + "–" + $("endTime").value,
+    languages: selectedValues("languages"),
+    decades: selectedValues("decades"),
+    minBpm: min,
+    maxBpm: max,
+    vocals: selectedValues("vocals"),
+    genres: selectedValues("genres")
+  };
+}
+function summary(p) {
+  const tags = [...p.languages, ...p.decades, ...p.vocals, ...p.genres];
+  tags.push("BPM " + p.minBpm + "–" + p.maxBpm);
+  return tags.join(" · ") || "취향 조건 없음";
+}
+function renderList() {
+  $("presetCount").textContent = state.presets.length + "개";
+  const list = $("presetList");
+  list.replaceChildren();
+  if (!state.presets.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "아직 편성 항목이 없습니다. 위에서 취향을 선택하고 리스트에 추가해 주세요.";
+    list.append(empty);
+    return;
+  }
+  state.presets.forEach(p => {
+    const row = document.createElement("div");
+    row.className = "preset";
+    row.dataset.id = p.id;
+    const detail = document.createElement("div");
+    const name = document.createElement("strong");
+    const description = document.createElement("small");
+    const time = document.createElement("span");
+    name.textContent = p.name;
+    description.textContent = summary(p);
+    time.className = "tag";
+    time.textContent = p.time;
+    detail.append(name, description);
+    row.append(detail, time);
+    row.addEventListener("pointerdown", event => {
+      clearTimeout(longPressTimer);
+      longPressTimer = setTimeout(() => openMenu(event, p.id), 550);
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(type => row.addEventListener(type, () => clearTimeout(longPressTimer)));
+    row.addEventListener("contextmenu", event => { event.preventDefault(); openMenu(event, p.id); });
+    list.append(row);
+  });
+}
+function openMenu(event, id) {
+  activePresetId = id;
+  const menu = $("contextMenu");
+  const x = event.clientX || window.innerWidth / 2;
+  const y = event.clientY || window.innerHeight / 2;
+  menu.style.left = Math.max(8, Math.min(x, window.innerWidth - 120)) + "px";
+  menu.style.top = Math.max(8, Math.min(y, window.innerHeight - 100)) + "px";
+  menu.classList.remove("hidden");
+}
+$("contextMenu").addEventListener("click", event => {
+  const action = event.target.dataset.action;
+  if (!action) return;
+  $("contextMenu").classList.add("hidden");
+  const preset = state.presets.find(p => p.id === activePresetId);
+  if (!preset) return;
+  if (action === "delete") {
+    if (confirm("이 편성 항목을 삭제할까요?")) {
+      state.presets = state.presets.filter(p => p.id !== activePresetId);
+      saveState();
+      renderList();
+    }
+  } else if (action === "edit") {
+    editingId = preset.id;
+    fillForm(preset);
+    $("addPreset").textContent = "수정 내용 저장";
+    $("addPreset").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+});
+function fillForm(p) {
+  setMode(p.mode);
+  renderAllChips(p);
+  renderBpm("minBpm", bpmMin, p.minBpm);
+  renderBpm("maxBpm", bpmMax, p.maxBpm);
+  if (p.mode === "scheduled") {
+    const [start, end] = p.time.split("–");
+    $("startTime").value = start;
+    $("endTime").value = end;
+    markRange();
+  }
+}
+function resetForm() {
+  editingId = null;
+  renderAllChips();
+  renderBpm("minBpm", bpmMin, 80);
+  renderBpm("maxBpm", bpmMax, 130);
+  $("startTime").value = "08:00";
+  $("endTime").value = "10:00";
+  timelineAnchor = null;
+  markRange();
+  setMode("all");
+  $("addPreset").textContent = "＋ 리스트에 추가";
+}
+$("addPreset").addEventListener("click", () => {
+  let preset;
+  try { preset = collect(); } catch (error) { alert(error.message); return; }
+  if (preset.mode === "scheduled" && preset.time.split("–")[0] === preset.time.split("–")[1]) {
+    alert("시작 시간과 종료 시간을 다르게 설정해 주세요.");
+    return;
+  }
+  if (editingId) {
+    const old = state.presets.find(p => p.id === editingId);
+    preset.id = editingId;
+    preset.name = old?.name || "선택";
+    state.presets = state.presets.map(p => p.id === editingId ? preset : p);
+  } else {
+    preset.id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+    if (preset.mode === "all") {
+      if (state.presets.some(p => p.mode === "all")) {
+        alert("하루 종일 적용하는 기본 음악은 하나만 등록할 수 있습니다. 기존 기본 음악을 수정해 주세요.");
+        return;
+      }
+      preset.name = "기본 음악";
+    } else {
+      const next = state.presets.filter(p => p.mode === "scheduled").length + 2;
+      preset.name = "선택 " + next;
+    }
+    state.presets.push(preset);
+  }
+  saveState();
+  renderList();
+  resetForm();
+});
+
+function showAbout() { $("aboutModal").classList.remove("hidden"); }
+function hideAbout() { $("aboutModal").classList.add("hidden"); }
+$("aboutButton").addEventListener("click", showAbout);
+$("closeAbout").addEventListener("click", hideAbout);
+$("confirmAbout").addEventListener("click", hideAbout);
+window.addEventListener("click", event => {
+  if (!event.target.closest("#contextMenu") && !event.target.closest(".preset")) $("contextMenu").classList.add("hidden");
+});
+renderAllChips();
+renderBpm("minBpm", bpmMin, 80);
+renderBpm("maxBpm", bpmMax, 130);
+renderList();
+showAbout();
