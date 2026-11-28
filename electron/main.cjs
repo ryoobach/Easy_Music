@@ -12,7 +12,7 @@ function createWindow() {
     title: 'Easy Music',
     autoHideMenuBar: true,
     backgroundColor: '#101126',
-    icon: path.join(__dirname, '..', 'assets', 'icon.png'),
+    icon: path.join(__dirname, '..', 'assets', 'app-icon.png'),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
