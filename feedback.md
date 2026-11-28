@@ -1,61 +1,80 @@
-# Easy Music Feedback & Build Log
+# Easy Music 사용자 피드백 및 작업 기록
 
-## 2026-11-28 — Initial implementation build
+## 2026-11-28 — 최초 구현 및 빌드
 
-### User-approved design
-- The Easy Music brand mark is the selected music note surrounded by a luminous orbit; retain it in the in-app header and About hero.
-- The user's ChatGPT-knot + JS mark is the native launcher/executable icon and the ChoiPD creator mark in About.
-- Show the About dialog every time the app launches.
-- Display both creator identities and the exact credit line: **Ryoo Jaesang & 최피디**.
-- Base music selection applies all day; scheduled selections apply only during their selected times and the base selection resumes outside those ranges.
-- The time picker has 48 half-hour slots across 24 hours, displayed as a compact timeline.
-- Language, release decade, vocal style, and genre are multi-select lists with an “추가” control.
-- BPM selection has separate minimum and maximum rows.
-- Add selections using “리스트에 추가”; saved selections appear in a list box.
-- Long-press a list item to access “수정” or “삭제”; deletion asks for confirmation. No permanent edit/delete buttons.
+### 사용자와 합의한 디자인 및 기능
+- Easy Music의 대표 로고는 빛나는 궤도 안에 음표가 있는 음악 궤도 이미지로 한다. 앱 내부 상단과 앱 정보 창에 사용한다.
+- 사용자가 지정한 ChatGPT 매듭 + JS 이미지는 네이티브 앱 아이콘과 최피디 제작자 표식으로 사용한다.
+- 앱을 실행할 때마다 앱 정보 창을 표시한다.
+- 제작자 표기는 반드시 **Ryoo Jaesang & 최피디**로 한다.
+- 하루 종일 적용되는 기본 음악 편성을 두고, 추가 편성은 지정한 시간에만 적용한다. 지정 시간이 끝나면 기본 편성으로 돌아간다.
+- 시간표는 하루 24시간을 30분씩 나눈 48개 구간으로 구성한다.
+- 언어, 발표 연대, 보컬 형태, 장르는 여러 항목을 선택할 수 있고 '추가' 기능을 제공한다.
+- BPM은 최고 BPM과 최저 BPM을 별도 행으로 선택한다.
+- '리스트에 추가'로 편성을 저장하고 아래 목록에서 관리한다.
+- 목록 항목을 길게 누르면 '수정' 또는 '삭제' 메뉴를 표시하고, 삭제 전 확인을 받는다. 상시 수정/삭제 버튼은 두지 않는다.
 
-### Initial repository review
-- Existing repository: `ryoobach/Easy_Music`
-- Existing project was a responsive web/PWA skeleton with a GitHub Actions ZIP packaging workflow.
-- `BUILD_GUIDELINES.md` and `feedback.md` were added as required project records.
-- Existing `assets/icon.svg` is the Easy Music music-orbit mark.
+### 최초 저장소 확인 및 구현
+- 저장소: `ryoobach/Easy_Music`
+- 기존 프로젝트는 반응형 웹/PWA 기본 구조와 GitHub Actions ZIP 패키징 작업으로 구성되어 있었다.
+- `assets/icon.svg`는 Easy Music 음악 궤도 로고이다.
+- 개발 지침과 사용자 피드백 기록 파일을 추가했다.
 
-### Initial implementation and CI
-- PWA build succeeded on run [46156967235](https://github.com/ryoobach/Easy_Music/actions/runs/46156967235), version 1.00.
-- Android and Windows x64 native targets use stable Android ID `com.ryoo.easymusic` and Windows product name `Easy Music`.
-- Version remains 1.00 until both native platform jobs pass.
+### 최초 빌드 결과
+- PWA 빌드 성공: [작업 46156967235](https://github.com/ryoobach/Easy_Music/actions/runs/46156967235)
+- 버전: 1.00
+- Android 앱 ID: `com.ryoo.easymusic`
+- Android 및 Windows 네이티브 빌드가 모두 성공하기 전까지 버전은 1.00으로 유지한다.
 
-## 2026-11-28 — Filter item management
-- User-added language, decade, vocal, and genre options can be edited/deleted by long-press or right-click; built-in options are protected.
-- The BPM display has maximum on the top row and minimum on the bottom row.
-- Time selection is a continuous ruler with larger hour labels and 48 independently selectable half-hour segments.
-- Every non-time filter has its own independent random toggle; settings are stored with each preset. Actual track selection/playback is not connected yet.
+## 2026-11-28 — 필터 항목 관리와 시간표 개선
+- 사용자가 추가한 언어, 발표 연대, 보컬 형태, 장르 항목은 약 550ms 길게 누르거나 마우스 오른쪽 버튼을 눌러 '수정'과 '삭제'를 할 수 있도록 했다.
+- 기본 제공 항목은 수정 및 삭제 대상에서 제외한다.
+- 항목 옆에 상시 삭제 표시를 두는 방식은 사용자의 요구와 달라 제거했다.
+- BPM은 윗줄에 최고 BPM, 아랫줄에 최저 BPM을 표시한다.
+- 시간표는 위쪽에 큰 글씨의 00~23시 라벨을 두고, 아래쪽에 간격 없는 48개의 30분 선택 구간을 배치했다.
+- 기존 시작/종료 시간 선택과 자정을 넘는 시간 범위 처리는 유지한다.
 
-## 2026-11-29 — Native icon, app title, and Android SDK build correction
+## 2026-11-28 — 항목별 랜덤 설정
+### 사용자 요청
+- 시간 항목을 제외한 모든 선택 항목 옆에 독립적인 '랜덤' 버튼을 둔다.
+- 예를 들어 언어에서 한국어와 영어를 선택하고 랜덤을 켜면 두 언어가 무작위 선택 후보가 된다.
+- 이 원칙은 언어뿐 아니라 발표 연대, BPM, 보컬 형태, 장르 등 모든 비시간 항목에 적용한다.
 
-### User feedback
-- Apply both agreed visual identities: Easy Music music-orbit artwork and the ChatGPT-knot + JS artwork.
-- Make the app title explicit and consistent on Android and Windows.
+### 구현 내용
+- 언어, 발표 연대, BPM 범위, 보컬 형태, 장르 옆에 각각 독립적인 랜덤 토글을 추가했다.
+- 랜덤 활성화 여부를 편성 데이터에 저장하고, 편성 수정 시 복원하도록 했다.
+- 편성 목록 요약에 랜덤 설정 상태를 표시한다.
+- 시간 선택에는 랜덤 토글을 두지 않는다.
+- **현재는 랜덤 설정 UI와 저장 기능을 구현한 상태이며, 실제 곡 검색·무작위 곡 선택·재생은 아직 연결되지 않았다.** 실제 동작이 연결되고 시험되기 전까지 완료된 기능으로 안내하지 않는다.
 
-### Implementation
-- Added `assets/our-icon.svg` as the shared ChatGPT-knot + JS artwork.
-- Generated Android launcher PNG and Windows ICO from that same SVG; retained the music-orbit mark in the app header and About hero.
-- Added the JS artwork beside 최피디 in the About creator row.
-- Kept the visible product title, Android app label, Electron window title, and Windows product name as `Easy Music`.
-- Updated the PWA shortcut icon to the JS mark.
-- Version remains 1.00; no version increase until the native Android and Windows x64 builds both succeed.
+## 2026-11-28 — Android 및 Windows 네이티브 앱 구성
+- Android는 Capacitor 기반 설치 APK, Windows x64는 Electron 기반 포터블 ZIP으로 구성한다.
+- Android 앱 ID `com.ryoo.easymusic`을 유지한다.
+- 두 플랫폼의 앱 이름과 Windows 창 제목은 `Easy Music`으로 통일한다.
+- Android와 Windows 빌드는 GitHub Actions에서 별도로 실행하고 각각 산출물을 업로드한다.
+- 두 네이티브 빌드가 모두 성공하기 전까지 버전은 1.00으로 유지한다.
 
-### Previous Android build failure and correction
-- Failed run: [46158464442](https://github.com/ryoobach/Easy_Music/actions/runs/46158464442).
-- Exact cause: `android-actions/setup-android` received the three SDK package names as one newline-delimited string and passed them to `sdkmanager` as one invalid package name.
-- Correction: changed the action input to a comma-separated package list: `platform-tools,platforms;android-35,build-tools;35.0.0`.
-- Windows x64 job from the previous run was still running when this correction was prepared; verify its result separately.
+## 2026-11-29 — 아이콘 두 종류와 앱 이름 통일
+### 사용자 요청
+- 앞서 합의한 Easy Music 아이콘과 ChatGPT 매듭 + JS 아이콘을 각각 용도에 맞게 적용한다.
+- 앱 제목도 명확하게 표시하고 플랫폼 간 일치시킨다.
 
-### Workflow syntax correction
-- The first icon-update commit accidentally left a trailing brace at the end of the workflow YAML, so GitHub rejected the workflow before creating jobs (runs 46158890943 and 46158908531; zero jobs were scheduled).
-- Removed the stray brace. This was a workflow-file syntax issue, separate from the Android SDK package-list correction above.
+### 적용 내용
+- `assets/icon.svg`: Easy Music 음악 궤도 로고. 앱 내부 상단과 앱 정보 창 대표 이미지에 사용한다.
+- `assets/our-icon.svg`: ChatGPT 매듭 + JS 로고. Android 런처와 Windows 실행 파일 아이콘에 사용한다.
+- 앱 정보 창의 최피디 제작자 표식에도 JS 로고를 사용한다.
+- 앱 화면 제목, Android 앱 이름, Windows 제품 이름 및 창 제목을 `Easy Music`으로 통일한다.
+- 버전은 네이티브 Android와 Windows x64 빌드가 모두 성공하기 전까지 1.00으로 유지한다.
 
-### Android SDK package argument format refinement
-- The retry on run [46158947629](https://github.com/ryoobach/Easy_Music/actions/runs/46158947629) confirmed the action's `packages` input is a space-separated list (its documented default is `tools platform-tools`), not comma-separated.
-- Changed the value to `platform-tools platforms;android-35 build-tools;35.0.0` so sdkmanager receives three separate package arguments.
-- Android build remains unverified until a subsequent APK artifact is uploaded.
+### Android 빌드 실패 및 수정 기록
+- 작업 [46158464442](https://github.com/ryoobach/Easy_Music/actions/runs/46158464442)에서 Android의 `setup-android` 단계가 실패했다.
+- 해당 작업에서 SDK 패키지 이름 세 개가 하나의 잘못된 인수로 전달되어 SDK 설치가 실패했다.
+- 이후 쉼표로 구분한 패키지 목록을 적용했으나, 재시도 [46158947629](https://github.com/ryoobach/Easy_Music/actions/runs/46158947629)에서 해당 액션의 `packages` 입력은 공백으로 구분해야 함을 확인했다.
+- 최종 수정 입력값: `platform-tools platforms;android-35 build-tools;35.0.0`
+- 첫 아이콘 수정 과정에서 워크플로 YAML 끝에 불필요한 중괄호가 들어가 작업 [46158890943](https://github.com/ryoobach/Easy_Music/actions/runs/46158890943) 및 [46158908531](https://github.com/ryoobach/Easy_Music/actions/runs/46158908531)은 작업 단계가 생성되지 않았다. 불필요한 문자를 제거해 수정했다.
+
+### 현재 빌드 확인 상태
+- 기본 검증 빌드 [46159008303](https://github.com/ryoobach/Easy_Music/actions/runs/46159008303): 성공.
+- Android 및 Windows x64 통합 작업 [46159008353](https://github.com/ryoobach/Easy_Music/actions/runs/46159008353): 마지막 확인 당시 진행 중.
+- Android APK와 Windows ZIP의 실제 생성 및 업로드 여부를 각각 확인해야 한다.
+- 두 플랫폼의 산출물 확인 전까지 버전 1.00을 유지한다.
