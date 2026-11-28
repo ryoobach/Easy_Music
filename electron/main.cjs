@@ -1,6 +1,8 @@
 const { app, BrowserWindow } = require('electron');
 const path = require('node:path');
 
+app.setName('Easy Music');
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1180,

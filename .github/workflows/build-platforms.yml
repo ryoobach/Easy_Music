@@ -20,10 +20,8 @@ jobs:
           node-version: '20'
       - uses: android-actions/setup-android@v3
         with:
-          packages: |
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
+          # setup-android accepts a comma-separated list, not a YAML multiline block.
+          packages: platform-tools,platforms;android-35,build-tools;35.0.0
       - name: Install dependencies and prepare web assets
         run: |
           npm install
@@ -69,3 +67,4 @@ jobs:
           name: Easy_Music_Windows_x64_v1.00
           path: Easy_Music_Windows_x64_v1.00.zip
           if-no-files-found: error
+}

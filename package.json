@@ -5,7 +5,7 @@
   "description": "Easy Music desktop and Android application",
   "main": "electron/main.cjs",
   "scripts": {
-    "android:prepare": "node scripts/prepare-assets.cjs && mkdir -p www && cp index.html styles.css app.js manifest.json www/ && mkdir -p www/assets && cp assets/icon.svg www/assets/",
+    "android:prepare": "node scripts/prepare-assets.cjs && mkdir -p www && cp index.html styles.css app.js manifest.json www/ && mkdir -p www/assets && cp assets/icon.svg assets/our-icon.svg www/assets/",
     "desktop:prepare": "node scripts/prepare-assets.cjs",
     "desktop:build": "electron-builder --win zip --x64 --publish never"
   },
@@ -23,15 +23,7 @@
     "appId": "com.ryoo.easymusic",
     "productName": "Easy Music",
     "directories": { "output": "release" },
-    "files": [
-      "index.html",
-      "styles.css",
-      "app.js",
-      "manifest.json",
-      "assets/**/*",
-      "electron/**/*",
-      "package.json"
-    ],
+    "files": ["index.html", "styles.css", "app.js", "manifest.json", "assets/**/*", "electron/**/*", "package.json"],
     "win": {
       "target": [{ "target": "zip", "arch": ["x64"] }],
       "icon": "assets/icon.ico"
