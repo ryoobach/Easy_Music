@@ -199,11 +199,12 @@ function collect() {
   const min = Number($("minBpm").querySelector(".active")?.textContent || 80);
   const max = Number($("maxBpm").querySelector(".active")?.textContent || 130);
   if (min > max) throw new Error("최저 BPM은 최고 BPM보다 클 수 없습니다.");
+  const defaultRandom = mode === "all" || selectedSlots.size === 0;
   return {
-    mode,
-    random: randomSettings(),
-    time: mode === "all" || selectedSlots.size === 0 ? "하루 종일 · 기본 랜덤" : [...selectedSlots].sort((a,b)=>a-b).map(slotTime).join(", "),
-    slots: mode === "all" ? [] : [...selectedSlots].sort((a,b)=>a-b),
+    mode: defaultRandom ? "all" : "scheduled",
+    random: defaultRandom ? {languages:true,decades:true,bpm:true,vocals:true,genres:true} : randomSettings(),
+    time: defaultRandom ? "하루 종일 · 기본 랜덤" : [...selectedSlots].sort((a,b)=>a-b).map(slotTime).join(", "),
+    slots: defaultRandom ? [] : [...selectedSlots].sort((a,b)=>a-b),
     languages: selectedValues("languages"),
     decades: selectedValues("decades"),
     minBpm: min,
