@@ -394,6 +394,7 @@ $("addPreset").addEventListener("click", () => {
 
 function showAbout() { $("aboutModal").classList.remove("hidden"); }
 function hideAbout() { $("aboutModal").classList.add("hidden"); }
+$("closeAbout").addEventListener("click", hideAbout);
 $("aboutButton").addEventListener("click", showAbout);
 $("aboutModal").addEventListener("click", event => {
   if (event.target === $("aboutModal")) hideAbout();
