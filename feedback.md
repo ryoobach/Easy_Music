@@ -44,3 +44,25 @@
 - Artifact: `Easy_Music_v1.00_web` (ID `15268171467`)
 - SHA-256: `891ffa278fefabc8cbc361c2e8133f5ae06103aac8f9a44327d9021c291c3f97`
 - Failed steps: none.
+
+
+## 2026-11-28 — Android and Windows x64 targets added
+
+### User decision
+- Easy Music must be delivered in two native platforms: Android and Windows x64.
+- Keep one shared HTML/CSS/JavaScript application and the same UI, saved-preset behavior, app identity, and selected music-orbit icon.
+- Android package ID: `com.ryoo.easymusic`.
+- Windows: portable x64 ZIP package.
+- Keep `feedback.md` as the mandatory record for decisions, build outcomes, and failures.
+
+### Implementation
+- Added Capacitor Android packaging and Electron Windows x64 packaging.
+- Added GitHub Actions workflow `.github/workflows/build-platforms.yml` with independent Android APK and Windows x64 ZIP jobs.
+- Added icon preparation from the selected SVG artwork for native packaging.
+- Preserved v1.00 because the new native targets have not yet passed both builds. Failed attempts do not consume a version number.
+
+### Build result
+- Status: pending Android and Windows x64 GitHub Actions jobs.
+- Android artifact: pending.
+- Windows x64 artifact: pending.
+- Failure details: append after inspecting each CI job.
