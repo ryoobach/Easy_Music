@@ -78,3 +78,16 @@
 - Android 및 Windows x64 통합 작업 [46159008353](https://github.com/ryoobach/Easy_Music/actions/runs/46159008353): 마지막 확인 당시 진행 중.
 - Android APK와 Windows ZIP의 실제 생성 및 업로드 여부를 각각 확인해야 한다.
 - 두 플랫폼의 산출물 확인 전까지 버전 1.00을 유지한다.
+- 
+- v 1.0의 feedback
+- 우리의 아이콘은 build_standard 라는 레포지토리 안에 있다
+- 앱정보창의 형태
+- 앱아이콘 옆에에 앱 이름
+- 그리고 개발일 표시
+- 그 밑으로 우리의 아이콘과 우리의 이름 Ryoo Jaesang & 최피디
+- 
+- 본 페이지에서
+- 앱아이콘과 앱제목을 크기를 키우고 아래와 수직 정렬을 맞춘다.
+- 그리고 문구들을 바로 옆에서 시작한다. "YOUR PERSONAL MUSIC STATION" 은 동일 선상에
+- 오늘의 음악을~~ 이건 그 아래로
+- BPM 을 최고 BPM 바로 옆에 숫자표시, 역시 최저 BPM도 바로 옆에 숫자 표시
