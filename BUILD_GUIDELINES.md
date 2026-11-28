@@ -22,7 +22,7 @@
 - A default “하루 종일” music preset is the baseline.
 - Additional presets may apply to a selected time range; the default preset resumes outside those ranges.
 - Time selection uses 24 hours split into 48 half-hour slots.
-- Language, release decade, vocal style, and genre are multi-select filters with an “추가” option. Every user-addable option must have a corresponding delete control; user-added entries can be removed after confirmation, while built-in options are protected.
+- Language, release decade, vocal style, and genre are multi-select filters with an “추가” option. Long-pressing a user-added option opens a submenu with “수정” and “삭제”; do not show a permanent × delete button. Built-in options are protected.
 - BPM uses two horizontal button rows stacked vertically: maximum BPM on the top row, minimum BPM on the bottom row. The minimum must never exceed the maximum.
 - “리스트에 추가” stores the current selection in the list below the form.
 - List entries have no permanent edit/delete buttons. Long-press opens a small menu with “수정” and “삭제”; deletion requires confirmation.
