@@ -35,6 +35,14 @@
     <button id="addPreset" class="primary wide">＋ 리스트에 추가</button>
   </section>
   <section class="panel saved-panel"><div class="section-heading"><div><h2>내 음악 편성표</h2><p>항목을 길게 누르면 수정하거나 삭제할 수 있습니다.</p></div><span id="presetCount" class="count">0개</span></div><div id="presetList" class="preset-list"></div></section>
+  <section class="panel player-panel">
+    <div class="section-heading"><div><h2>음악 재생</h2><p>YouTube 음악 주소를 붙여넣고 재생하세요.</p></div></div>
+    <div class="player-input-row"><input id="youtubeUrl" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube 음악 주소"><button id="loadYoutube" class="primary">불러오기</button></div>
+    <p id="playerMessage" class="hint" role="status">곡 주소를 입력한 뒤 불러오기를 누르면 재생할 수 있습니다.</p>
+    <div id="youtubePlayerWrap" class="youtube-player-wrap hidden"><div id="youtubePlayer"></div></div>
+    <div class="player-controls"><button id="playYoutube" type="button" disabled>▶ 재생</button><button id="pauseYoutube" type="button" disabled>Ⅱ 일시정지</button><button id="stopYoutube" type="button" disabled>■ 정지</button><button id="addYoutube" type="button" disabled>＋ 목록에 추가</button></div>
+    <div class="queue-heading"><strong>재생 목록</strong><span id="queueCount" class="count">0곡</span></div><div id="youtubeQueue" class="youtube-queue"><p class="empty">아직 추가된 곡이 없습니다.</p></div>
+  </section>
   <section class="panel listening"><div><p class="eyebrow">NOW PLAYING · 다음 단계</p><h2>나만의 음악 방송</h2><p>현재 버전은 음악 취향과 시간대별 편성 설정을 저장합니다. YouTube 검색 및 공식 플레이어 연결은 다음 개발 단계입니다.</p></div><div class="play-symbol">♫</div></section>
 </main>
 <footer>Ryoo Jaesang &amp; 최피디</footer>
