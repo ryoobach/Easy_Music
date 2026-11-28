@@ -430,7 +430,7 @@ function buildPresetSearchQuery(p){
   add(p.languages);add(p.decades);add(p.vocals);add(p.genres);
   if(!parts.length)parts.push("Korean music");
   parts.push("music");
-  return [...new Set(parts.join(" ").split(/\\s+/).filter(Boolean))].join(" ");
+  return [...new Set(parts.join(" ").split(/\s+/).filter(Boolean))].join(" ");
 }
 async function searchPresetSongs(p){
   const query=buildPresetSearchQuery(p),errors=[];
