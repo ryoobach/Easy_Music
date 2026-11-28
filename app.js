@@ -306,8 +306,7 @@ $("contextMenu").addEventListener("click", event => {
       renderChips(category, selected);
       renderList();
     } else if (action === "delete") {
-      if (!confirm("직접 추가한 항목 '" + value + "'을(를) 삭제할까요?
-저장된 편성에서도 이 항목이 제거됩니다.")) return;
+      if (!confirm("직접 추가한 항목 '" + value + "'을(를) 삭제할까요?\n저장된 편성에서도 이 항목이 제거됩니다.")) return;
       const selected = selectedValues(category).filter(v => v !== value);
       state.choices[category] = state.choices[category].filter(v => v !== value);
       state.customChoices[category] = state.customChoices[category].filter(v => v !== value);
