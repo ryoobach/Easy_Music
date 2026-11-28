@@ -26,7 +26,7 @@ jobs:
         run: |
           mkdir -p dist/assets
           cp index.html styles.css app.js manifest.json dist/
-          cp assets/icon.svg dist/assets/
+          cp assets/icon.svg assets/our-icon.png dist/assets/
           cp BUILD_GUIDELINES.md feedback.md README.md dist/
           cd dist
           zip -r ../Easy_Music_v1.00_web.zip .
