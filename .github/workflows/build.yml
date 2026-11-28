@@ -20,7 +20,7 @@ jobs:
           test -s feedback.md
           node --check app.js
           python -m json.tool manifest.json > /dev/null
-          grep -q 'Version 1.00' index.html
+          grep -q '버전 1.00' index.html
           grep -q 'Easy_Music_v1.00_web.zip' .github/workflows/build.yml
       - name: Package web app
         run: |
