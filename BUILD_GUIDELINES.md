@@ -28,6 +28,12 @@
 - List entries have no permanent edit/delete buttons. Long-press opens a small menu with “수정” and “삭제”; deletion requires confirmation.
 - Do not claim YouTube playback or recommendations are implemented until they are actually connected and tested.
 
+## Supported native platforms
+- Android: build an installable APK with Capacitor; keep application ID `com.ryoo.easymusic` stable.
+- Windows x64: package a portable x64 ZIP containing the Electron desktop application; keep product name and app identity consistent.
+- Use the same selected music-orbit artwork for Android launcher icon, Windows executable icon, app header, and About dialog.
+- Build Android and Windows x64 independently in GitHub Actions and upload separate versioned artifacts.
+
 ## Build validation
 - Validate HTML/CSS/JavaScript/manifest before packaging.
 - Run `node --check app.js` and JSON parsing for `manifest.json`.
