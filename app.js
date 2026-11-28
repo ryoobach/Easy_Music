@@ -395,8 +395,12 @@ $("addPreset").addEventListener("click", () => {
 function showAbout() { $("aboutModal").classList.remove("hidden"); }
 function hideAbout() { $("aboutModal").classList.add("hidden"); }
 $("aboutButton").addEventListener("click", showAbout);
-$("closeAbout").addEventListener("click", hideAbout);
-$("confirmAbout").addEventListener("click", hideAbout);
+$("aboutModal").addEventListener("click", event => {
+  if (event.target === $("aboutModal")) hideAbout();
+});
+window.addEventListener("keydown", event => {
+  if (event.key === "Escape") hideAbout();
+});
 window.addEventListener("click", event => {
   if (!event.target.closest("#contextMenu") && !event.target.closest(".preset")) $("contextMenu").classList.add("hidden");
 });
