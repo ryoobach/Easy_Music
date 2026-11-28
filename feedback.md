@@ -228,3 +228,10 @@
 - 검색 API 응답 필드와 검색 파라미터는 Invidious 공식 API 문서의 `GET /api/v1/search` 정의(type, videoId, title, lengthSeconds, region)를 기준으로 연결했다.
 - 검색어의 공백 토큰 처리 오류를 수정하고, 한국 지역/한국어 응답 옵션을 추가했다. 검색 결과에서 60초 미만 영상은 제외하되 길이 정보가 없는 결과는 허용한다.
 - YouTube 플레이어 생성 완료 시 첫 곡 자동 재생 플래그를 전달하도록 보완했다. 실제 자동 재생 성공 여부는 기기별 웹뷰 정책에 따라 사용자 확인이 필요하다.
+
+
+## 2026-11-29 — YouTube 플레이어 구성 오류(153 가능성) 수정
+- 사용자 보고: 재생 시 YouTube 내장 플레이어에 "동영상 플레이어 구성 오류" 표시.
+- YouTube 공식 문서상 오류 153은 HTTP Referer 헤더 또는 이에 준하는 API 클라이언트 식별 정보가 요청에 포함되지 않을 때 발생한다.
+- index.html에 `Referrer-Policy: strict-origin-when-cross-origin` 메타 정책을 추가하고, IFrame Player API에 실제 `window.location.origin` 및 `window.location.href`를 전달하며, 생성된 iframe에도 동일한 referrerpolicy를 설정했다.
+- 이 수정은 v1.03 후보 내에서 유지한다. 빌드 후 Android/Windows/웹에서 재시험하며, 오류 코드가 153이 아닌 경우 별도 원인으로 조사한다.
