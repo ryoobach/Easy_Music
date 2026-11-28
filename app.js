@@ -104,7 +104,7 @@ function renderChips(id, selected = []) {
 function renderAllChips(selected = {}) {
   Object.keys(defaults).forEach(id => renderChips(id, selected[id] || []));
 }
-function renderBpm(id, options, selected) {
+function syncBpmLabels() {\n  $("maxBpmValue").textContent = $("maxBpm").querySelector(".active")?.textContent || "130";\n  $("minBpmValue").textContent = $("minBpm").querySelector(".active")?.textContent || "80";\n}\nfunction renderBpm(id, options, selected) {
   const el = $(id);
   el.replaceChildren();
   options.forEach(value => {
