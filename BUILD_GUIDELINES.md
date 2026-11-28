@@ -13,7 +13,7 @@
 4. Keep build output and app-visible version values consistent.
 5. Increase the version only after a successful build. Failed attempts do not consume a version number.
 6. Preserve existing user settings and saved music presets when updating the app. Do not clear browser local storage during upgrades.
-7. Keep the selected music-orbit icon consistent across the app icon, header, launch experience, and About dialog.
+7. Keep the approved ChatGPT knot symbol containing “JS” consistent across the app icon, header, launch experience, and About dialog.
 8. About dialog must appear on every app launch and show app name, version, development date, and both creator identities.
 9. Credit line must be exactly: `Ryoo Jaesang & 최피디`. Do not use “공동제작”.
 10. Keep the UI Korean-first, responsive, and easy to operate on mobile and desktop.
@@ -22,8 +22,8 @@
 - A default “하루 종일” music preset is the baseline.
 - Additional presets may apply to a selected time range; the default preset resumes outside those ranges.
 - Time selection uses 24 hours split into 48 half-hour slots.
-- Language, release decade, vocal style, and genre are multi-select filters with an “추가” option.
-- BPM uses separate minimum and maximum button rows and must not allow minimum BPM above maximum BPM.
+- Language, release decade, vocal style, and genre are multi-select filters with an “추가” option. Every user-addable option must have a corresponding delete control; user-added entries can be removed after confirmation, while built-in options are protected.
+- BPM uses two horizontal button rows stacked vertically: maximum BPM on the top row, minimum BPM on the bottom row. The minimum must never exceed the maximum.
 - “리스트에 추가” stores the current selection in the list below the form.
 - List entries have no permanent edit/delete buttons. Long-press opens a small menu with “수정” and “삭제”; deletion requires confirmation.
 - Do not claim YouTube playback or recommendations are implemented until they are actually connected and tested.
@@ -31,7 +31,7 @@
 ## Supported native platforms
 - Android: build an installable APK with Capacitor; keep application ID `com.ryoo.easymusic` stable.
 - Windows x64: package a portable x64 ZIP containing the Electron desktop application; keep product name and app identity consistent.
-- Use the same selected music-orbit artwork for Android launcher icon, Windows executable icon, app header, and About dialog.
+- Use the same selected approved ChatGPT knot symbol containing “JS” artwork for Android launcher icon, Windows executable icon, app header, and About dialog.
 - Build Android and Windows x64 independently in GitHub Actions and upload separate versioned artifacts.
 
 ## Build validation
