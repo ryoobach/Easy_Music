@@ -47,3 +47,20 @@
  .about-heading{gap:11px;padding:0 5px}.about-heading .about-icon{width:64px;height:64px}
  .about-app-info h2{font-size:20px}
 }
+
+
+/* Easy Health 앱 정보 창과 동일한 카드·정렬·여백·글자 체계 */
+.modal{background:rgba(0,0,0,.55)}
+.modal-card{width:min(100%,370px);background:#fff;border:0;border-radius:22px;padding:26px 24px;box-shadow:0 12px 36px rgba(0,0,0,.18);text-align:left;color:#183326}
+.about-health-style{display:flex;flex-direction:row;align-items:center;gap:18px;width:100%}
+.about-health-style .about-icon{width:76px;height:76px;flex:none;object-fit:contain;margin:0}
+.about-health-style .about-app-info{min-width:0;display:flex;flex-direction:column;gap:5px}
+.about-health-style .about-app-info h2{font-size:25px;line-height:1.2;font-weight:700;color:#183326;margin:0}
+.about-health-style .about-app-info p{font-size:12px;line-height:1.4;margin:0;color:#777}
+.about-health-style .about-app-info .creator-line{font-size:14px;color:#183326}
+@media(max-width:420px){
+ .modal-card{padding:24px 20px}
+ .about-health-style{gap:14px}
+ .about-health-style .about-icon{width:68px;height:68px}
+ .about-health-style .about-app-info h2{font-size:23px}
+}
