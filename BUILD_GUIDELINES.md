@@ -13,7 +13,7 @@
 4. 앱 화면에 표시되는 버전과 빌드 산출물의 버전을 일치시킨다.
 5. 빌드가 성공한 경우에만 버전을 0.01 올린다. 실패한 빌드는 버전 증가로 계산하지 않는다.
 6. 업데이트 시 기존 사용자 설정과 저장된 음악 편성을 보존한다. 업그레이드 과정에서 브라우저 localStorage를 초기화하지 않는다.
-7. 앱 내부 상단과 앱 정보 창에는 Easy Music의 음악 궤도 로고를 사용한다. Android 런처와 Windows 실행 파일 아이콘, 앱 정보 창의 최피디 제작자 표식에는 'JS'가 들어간 ChatGPT 매듭 아이콘을 사용한다.
+7. 앱 내부 상단과 앱 정보 창에는 Easy Music의 음악 궤도 로고를 사용한다. Android 런처와 앱 정보 창의 최피디 제작자 표식에는 'JS'가 들어간 ChatGPT 매듭 아이콘을 사용한다. Windows 실행 파일 아이콘에는 Easy Music 음악 궤도 로고를 사용한다.
 8. 앱을 실행할 때마다 앱 정보 창을 표시한다. 앱 정보 창에는 Easy Music 로고, 앱 이름, 버전, 개발일, 두 제작자의 이름과 아이콘을 표시한다.
 9. 제작자 표기는 반드시 `Ryoo Jaesang & 최피디`로 한다. '공동제작'이라는 표현은 사용하지 않는다.
 10. 사용자 인터페이스는 한국어를 기본으로 하고, 모바일과 데스크톱에서 모두 편리하게 사용할 수 있도록 반응형으로 구성한다.
@@ -35,7 +35,7 @@
 ## 4. 지원 플랫폼 및 아이콘
 - Android: Capacitor를 이용해 설치 가능한 APK를 만든다. 앱 ID `com.ryoo.easymusic`을 계속 유지하고 앱 이름은 `Easy Music`으로 표시한다.
 - Windows x64: Electron 기반 포터블 x64 ZIP을 만든다. 창 제목, 제품 이름, 앱 이름을 모두 `Easy Music`으로 통일한다.
-- 네이티브 Android 및 Windows 아이콘은 동일한 `assets/our-icon.svg`(ChatGPT 매듭 + JS)에서 생성한다.
+- Android 런처 아이콘은 공식 ChatGPT 매듭 + JS 이미지에서 생성하고, Windows 실행 파일 아이콘은 `assets/icon.svg`(Easy Music 음악 궤도 로고)에서 생성한다.
 - 앱 내부 상단과 앱 정보 창의 대표 이미지는 `assets/icon.svg`(Easy Music 음악 궤도 로고)를 유지한다.
 - 앱 정보 창의 최피디 제작자 표시 옆에는 JS 아이콘을 사용한다.
 - Android와 Windows x64는 GitHub Actions에서 각각 독립적으로 빌드하고, 버전이 표시된 별도 산출물로 업로드한다.
@@ -43,7 +43,7 @@
 ## 5. 빌드 검증
 - 패키징 전에 HTML, CSS, JavaScript, manifest 파일을 검증한다.
 - `node --check app.js`와 `manifest.json` JSON 파싱을 실행한다.
-- Android 런처 아이콘 PNG와 Windows ICO가 동일한 승인 JS SVG에서 생성되는지 확인한다.
+- Android 런처 아이콘 PNG가 승인 JS 로고에서, Windows ICO가 Easy Music 앱 로고에서 각각 생성되는지 확인한다.
 - 앱에 필요한 파일 전체가 포함된 버전별 설치 파일 또는 패키지를 만든다.
 - 빌드 실패 시 실패 단계와 재현 가능한 원인, 수정 내용을 `feedback.md`에 기록한다.
 - GitHub Actions의 성공 상태와 실제 산출물 업로드를 확인하기 전에는 빌드 성공이라고 보고하지 않는다.
