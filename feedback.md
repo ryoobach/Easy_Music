@@ -114,3 +114,7 @@
 - HTML/CSS/JavaScript/manifest 변경 사항을 검증하고 Android APK, Windows x64 ZIP, 웹 패키지를 다시 빌드한다.
 - 실제 JS 로고 원본 다운로드 및 아이콘 변환이 빌드 단계에서 성공하는지 확인한다.
 - 모든 플랫폼 산출물 확인 전까지 버전 1.00을 유지한다.
+
+### 수정 과정에서 확인한 검증 실패
+- 웹 검증 작업 [46160405645](https://github.com/ryoobach/Easy_Music/actions/runs/46160405645)과 [46160401334](https://github.com/ryoobach/Easy_Music/actions/runs/46160401334)은 BPM 현재값 표시 함수를 삽입할 때 줄바꿈 문자가 코드에 문자 그대로 들어가 `node --check app.js` 단계에서 실패했다.
+- 해당 줄바꿈을 실제 줄바꿈으로 바로잡았다. 수정 커밋 이후 새 웹 및 네이티브 빌드에서 재검증한다.
