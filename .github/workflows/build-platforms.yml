@@ -67,4 +67,3 @@ jobs:
           name: Easy_Music_Windows_x64_v1.00
           path: Easy_Music_Windows_x64_v1.00.zip
           if-no-files-found: error
-}

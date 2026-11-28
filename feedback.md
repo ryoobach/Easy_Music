@@ -50,3 +50,7 @@
 - Exact cause: `android-actions/setup-android` received the three SDK package names as one newline-delimited string and passed them to `sdkmanager` as one invalid package name.
 - Correction: changed the action input to a comma-separated package list: `platform-tools,platforms;android-35,build-tools;35.0.0`.
 - Windows x64 job from the previous run was still running when this correction was prepared; verify its result separately.
+
+### Workflow syntax correction
+- The first icon-update commit accidentally left a trailing brace at the end of the workflow YAML, so GitHub rejected the workflow before creating jobs (runs 46158890943 and 46158908531; zero jobs were scheduled).
+- Removed the stray brace. This was a workflow-file syntax issue, separate from the Android SDK package-list correction above.
