@@ -66,3 +66,22 @@
 - Android artifact: pending.
 - Windows x64 artifact: pending.
 - Failure details: append after inspecting each CI job.
+
+
+## 2026-11-28 — 사용자 추가 필터 항목 삭제 기능
+
+### 사용자 피드백
+- 언어, 발표 연대, 보컬 형태, 장르에서 사용자가 직접 추가한 항목에 오타가 있으면 삭제할 수 있어야 함.
+
+### 구현
+- 사용자가 추가한 항목 옆에 작은 × 삭제 컨트롤 표시.
+- 삭제 전 확인창 표시.
+- 기본 제공 항목은 삭제할 수 없도록 보호.
+- 사용자 추가 항목 삭제 시 저장된 편성 프리셋의 해당 필터 값도 함께 제거.
+- 기존 localStorage 데이터와 호환되도록 사용자 추가 항목 목록을 별도 저장.
+
+### 플랫폼 빌드 실패 원인 기록
+- Android: setup-android가 더 이상 제공되지 않는 SDK 패키지 이름 'tools' 설치를 시도해 실패.
+- Windows x64: setup-node의 npm 캐시 설정이 lock 파일(package-lock.json 등)을 요구했으나 저장소에 lock 파일이 없어 실패.
+- 조치: Android SDK 설치 패키지를 명시하고 Windows npm 캐시 옵션을 제거.
+- 버전: 두 플랫폼 빌드 성공 전까지 1.00 유지.
