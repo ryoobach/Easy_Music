@@ -509,7 +509,7 @@ showAbout();
 /* YouTube official IFrame Player API and playlist popup */
 const YT_QUEUE_KEY="easyMusic.youtubeQueue";
 const PRESET_QUEUES_KEY="easyMusic.presetQueues";
-const PRESET_QUEUE_FILTER_VERSION="6";
+const PRESET_QUEUE_FILTER_VERSION="7";
 let youtubeQueue=[],currentQueueIndex=-1,youtubePlayer=null,youtubeApiReady=false,pendingVideoId=null,pendingAutoPlay=false,currentVideoId=null,activePlaylistPresetId=null,playerIsPlaying=false,queuePressTimer=null,queueLongPressed=false,draggedQueueIndex=-1,consecutivePlaybackErrors=0;
 let presetQueues={};
 let searchFilterGeneration=0;
@@ -564,8 +564,13 @@ function loadPresetQueues(){
     const clean={};
     for(const [key,items] of Object.entries(v)){
       if(!Array.isArray(items))continue;
-      const seen=new Set();
-      clean[key]=items.filter(item=>{if(!item||!/^[A-Za-z0-9_-]{11}$/.test(item.id||"")||seen.has(item.id)||isKnownUnplayable(item.id)||COMPILATION_TITLE_FILTER.test(String(item.title||""))||matchesUserExcludedWords(item.title||""))return false;seen.add(item.id);return true});
+      const seen=new Set(),seenTitles=new Set();
+      clean[key]=items.filter(item=>{
+        if(!item||!/^[A-Za-z0-9_-]{11}$/.test(item.id||"")||seen.has(item.id)||isKnownUnplayable(item.id)||COMPILATION_TITLE_FILTER.test(String(item.title||""))||matchesUserExcludedWords(item.title||""))return false;
+        const titleKey=normalizeSongDedupeKey(item.title);
+        if(titleKey&&seenTitles.has(titleKey))return false;
+        seen.add(item.id);if(titleKey)seenTitles.add(titleKey);return true;
+      });
     }
     return clean;
   }catch{return{}}
