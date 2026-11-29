@@ -27,6 +27,24 @@ jobs:
           npm install
           npm run android:prepare
           npx cap add android
+          python - <<'PY'
+          from pathlib import Path
+          candidates = list(Path("android/app/src/main").rglob("MainActivity.java"))
+          if not candidates:
+              raise SystemExit("Generated Capacitor MainActivity.java was not found")
+          p = candidates[0]
+          s = p.read_text()
+          if "setMediaPlaybackRequiresUserGesture(false)" not in s:
+              s = s.replace("import com.getcapacitor.BridgeActivity;", "import android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;")
+              s = s.replace("public class MainActivity extends BridgeActivity {", """public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  this.bridge.getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
+              }
+          """)
+              p.write_text(s)
+          PY
           npx capacitor-assets generate --android
           npx cap sync android
       - name: Build installable debug APK
@@ -35,11 +53,11 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Easy_Music_Android_v1.03.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Easy_Music_Android_v1.04.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_Android_v1.03
-          path: Easy_Music_Android_v1.03.apk
+          name: Easy_Music_Android_v1.04
+          path: Easy_Music_Android_v1.04.apk
           if-no-files-found: error
 
   windows-x64:
@@ -61,9 +79,9 @@ jobs:
         run: |
           $source = Get-ChildItem release -Filter '*win*.zip' | Select-Object -First 1
           if (-not $source) { throw 'Windows x64 ZIP was not generated.' }
-          Copy-Item $source.FullName Easy_Music_Windows_x64_v1.03.zip
+          Copy-Item $source.FullName Easy_Music_Windows_x64_v1.04.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_Windows_x64_v1.03
-          path: Easy_Music_Windows_x64_v1.03.zip
+          name: Easy_Music_Windows_x64_v1.04
+          path: Easy_Music_Windows_x64_v1.04.zip
           if-no-files-found: error
