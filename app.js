@@ -472,8 +472,8 @@ function isSingleSongResult(x){
     .replace(/<br\\s*\\/?\\s*>/gi,"\\n")
     .replace(/<[^>]*>/g," ")
     .replace(/&nbsp;/gi," ");
-  if(/트랙\\s*리스트|track\\s*list|set\\s*list|재생\\s*목록|여러\\s*곡|수록곡|곡\\s*모음|playlist|medley|non[- ]?stop/i.test(description.slice(0,2500)))return false;
-  const chapterLines=description.match(/^\\s*(?:\\d{1,2}:)?\\d{1,2}:\\d{2}\\s+\\S+/gm)||[];
+  if(/트랙\s*리스트|track\s*list|set\s*list|재생\s*목록|여러\s*곡|수록곡|곡\s*모음|playlist|medley|non[- ]?stop/i.test(description.slice(0,2500)))return false;
+  const chapterLines=description.match(/^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}\s+\S+/gm)||[];
   if(chapterLines.length>=2)return false;
   const seconds=Number(x.lengthSeconds);
   if(Number.isFinite(seconds)&&seconds>0&&seconds<60)return false;
