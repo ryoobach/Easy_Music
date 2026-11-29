@@ -51,11 +51,11 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Easy_Music_Android_v1.14.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Easy_Music_Android_v1.15.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_Android_v1.14
-          path: Easy_Music_Android_v1.14.apk
+          name: Easy_Music_Android_v1.15
+          path: Easy_Music_Android_v1.15.apk
           if-no-files-found: error
 
   windows-x64:
@@ -77,9 +77,9 @@ jobs:
         run: |
           $source = Get-ChildItem release -Filter '*win*.zip' | Select-Object -First 1
           if (-not $source) { throw 'Windows x64 ZIP was not generated.' }
-          Copy-Item $source.FullName Easy_Music_Windows_x64_v1.14.zip
+          Copy-Item $source.FullName Easy_Music_Windows_x64_v1.15.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_Windows_x64_v1.14
-          path: Easy_Music_Windows_x64_v1.14.zip
+          name: Easy_Music_Windows_x64_v1.15
+          path: Easy_Music_Windows_x64_v1.15.zip
           if-no-files-found: error
