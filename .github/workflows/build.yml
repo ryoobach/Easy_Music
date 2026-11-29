@@ -23,7 +23,8 @@ jobs:
           grep -q '버전 1.13' index.html
           test -s Start_Easy_Music.cmd
           test -s start-easy-music.ps1
-          grep -q 'Easy_Music_v1.13_web.zip' .github/workflows/build.yml
+          grep -q 'zip -r ../Easy_Music_v1.13_web.zip' .github/workflows/build.yml
+          grep -q 'path: Easy_Music_v1.13_web.zip' .github/workflows/build.yml
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -38,7 +39,7 @@ jobs:
           cp assets/icon.svg assets/our-icon.png dist/assets/
           cp BUILD_GUIDELINES.md feedback.md README.md Start_Easy_Music.cmd start-easy-music.ps1 dist/
           cd dist
-          zip -r ../Easy_Music_v1.12_web.zip .
+          zip -r ../Easy_Music_v1.13_web.zip .
       - uses: actions/upload-artifact@v4
         with:
           name: Easy_Music_v1.13_web
