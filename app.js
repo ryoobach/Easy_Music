@@ -808,7 +808,7 @@ async function refillPresetQueue(force=false){
   if(!force&&remaining>15)return;
   const presetId=activePlaylistPresetId,preset=state.presets.find(p=>p.id===presetId);
   if(!preset)return;
-  const excluded=youtubeQueue.map(item=>item.id),excludedTitles=youtubeQueue.map(item=>item.title||\"\");
+  const excluded=youtubeQueue.map(item=>item.id),excludedTitles=youtubeQueue.map(item=>item.title||"");
   const page=queueRefillPage;
   queueRefillPromise=(async()=>{
     try{
