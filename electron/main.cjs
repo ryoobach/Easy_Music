@@ -16,7 +16,8 @@ function createWindow() {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      autoplayPolicy: 'no-user-gesture-required'
     }
   });
   win.loadFile(path.join(__dirname, '..', 'index.html'));
