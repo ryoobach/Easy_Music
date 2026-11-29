@@ -4,7 +4,7 @@ const defaults = {
   languages: ["한국어", "영어", "일본어", "중국어"],
   decades: ["1960년대", "1970년대", "1980년대", "1990년대", "2000년대", "2010년대", "2020년대"],
   vocals: ["남성 보컬", "여성 보컬", "듀엣", "그룹·합창", "연주곡"],
-  genres: ["발라드", "댄스", "팝", "록", "트로트", "재즈", "클래식", "힙합·랩"]
+  genres: ["발라드", "댄스", "팝", "록"]
 };
 const bpmMin = [60,70,80,90,100,110,120,130,140,150];
 const bpmMax = [90,100,110,120,130,140,150,160,170,180];
@@ -12,11 +12,17 @@ const bpmMax = [90,100,110,120,130,140,150,160,170,180];
 function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem("easyMusic.state") || "{}");
-    return {
-      presets: Array.isArray(saved.presets) ? saved.presets : [],
-      customChoices: Object.fromEntries(Object.keys(defaults).map(k => [k, Array.isArray(saved.customChoices?.[k]) ? [...new Set(saved.customChoices[k].filter(v => !defaults[k].includes(v)))] : (Array.isArray(saved.choices?.[k]) ? saved.choices[k].filter(v => !defaults[k].includes(v)) : [])])),
-      choices: Object.fromEntries(Object.keys(defaults).map(k => [k, Array.isArray(saved.choices?.[k]) ? [...new Set([...defaults[k], ...saved.choices[k]])] : [...defaults[k]]]))
-    };
+    const removedBuiltInGenres = new Set(["트로트", "재즈", "클래식", "힙합·랩"]);
+    const customChoices = Object.fromEntries(Object.keys(defaults).map(k => {
+      const prior = Array.isArray(saved.customChoices?.[k]) ? saved.customChoices[k] : (Array.isArray(saved.choices?.[k]) ? saved.choices[k].filter(v => !defaults[k].includes(v)) : []);
+      return [k, [...new Set(prior.filter(v => !defaults[k].includes(v) && !(k === "genres" && removedBuiltInGenres.has(v))))]];
+    }));
+    const choices = Object.fromEntries(Object.keys(defaults).map(k => {
+      const prior = Array.isArray(saved.choices?.[k]) ? saved.choices[k] : defaults[k];
+      return [k, [...new Set([...defaults[k], ...prior].filter(v => !(k === "genres" && removedBuiltInGenres.has(v))))]];
+    }));
+    const presets = Array.isArray(saved.presets) ? saved.presets.map(p => p && Array.isArray(p.genres) ? {...p, genres:p.genres.filter(v => !removedBuiltInGenres.has(v))} : p) : [];
+    return { presets, customChoices, choices };
   } catch {
     return { presets: [], customChoices: Object.fromEntries(Object.keys(defaults).map(k => [k, []])), choices: structuredClone(defaults) };
   }
