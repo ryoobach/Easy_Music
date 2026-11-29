@@ -366,3 +366,19 @@
 - 제목 및 설명 앞부분에서 음악 예능·토크쇼·방송 클립·하이라이트·선공개·비하인드·패널·심사위원·출연진 토크·인터뷰·리액션 등 방송 토크 콘텐츠 단서를 추가로 제외한다.
 - 일반적인 음악 무대 영상까지 무조건 제외하지 않도록 단순히 '방송'이라는 단어 하나만으로 필터링하지 않는다.
 - v1.09 빌드가 아직 전 플랫폼 완료 전이므로 버전 번호는 유지하고, 이 추가 변경을 포함한 최신 커밋으로 재빌드한다.
+
+
+## 2026-11-29 — Windows x64 YouTube 플레이어 구성 오류 보완 (v1.10 후보)
+
+### 사용자 재시험 피드백
+- 사용자는 현재 Windows x64 앱에서만 시험하고 있으며, v1.09에서도 “동영상 플레이어 구성 오류” 창이 나타난다고 확인했다.
+
+### 원인 및 수정 방향
+- Electron 앱은 `http://127.0.0.1:<임의 포트>/`에서 앱을 제공하고 있으나, YouTube IFrame Player API의 중첩 iframe 및 API 요청에서 HTTP Referer가 누락되면 오류 153이 발생할 수 있다.
+- 기존 HTML referrer 정책과 playerVars의 origin/widget_referrer 설정만으로는 Electron의 모든 하위 요청에 Referer가 전달된다고 보장할 수 없다.
+- Windows Electron 세션의 `webRequest.onBeforeSendHeaders`를 이용해 YouTube 플레이어/API 및 관련 리소스 요청에 앱의 실제 로컬 HTTP 주소(`appUrl`)를 Referer 헤더로 명시한다. 기존 Chromium User-Agent 및 YouTube 공식 IFrame API 사용은 유지한다.
+- Android 동작 변경은 하지 않는다. 앱 ID, 사용자 설정, 편성 데이터 및 재생목록 저장 키를 유지한다.
+
+### 버전 및 검증
+- v1.09 웹·Android·Windows x64 빌드와 산출물 업로드가 모두 성공한 것을 확인했다(최신 커밋 `c4743253e9929831d2143ccabd2d46ac065b228c`). 따라서 다음 후보 버전은 1.10으로 올리고 표시 버전, 패키지 버전, 세 플랫폼 산출물 파일명을 일치시킨다.
+- 새 빌드에서는 Windows x64 ZIP 산출물과 Electron 패키징 성공을 확인한다. 사용자의 x64 재시험에서 오류 창이 사라지는지 확인하기 전까지 실제 YouTube 재생이 해결됐다고 단정하지 않는다.

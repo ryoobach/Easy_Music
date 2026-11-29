@@ -75,6 +75,21 @@ function createWindow() {
       autoplayPolicy: 'no-user-gesture-required'
     }
   });
+  // Explicitly forward the app origin as Referer for YouTube's embedded player.
+  win.webContents.session.webRequest.onBeforeSendHeaders({
+    urls: [
+      'https://www.youtube.com/*',
+      'https://youtube.com/*',
+      'https://*.youtube.com/*',
+      'https://*.youtube-nocookie.com/*',
+      'https://*.ytimg.com/*',
+      'https://*.googlevideo.com/*'
+    ]
+  }, (details, callback) => {
+    const requestHeaders = { ...details.requestHeaders, Referer: appUrl };
+    callback({ requestHeaders });
+  });
+
   win.loadURL(appUrl);
 }
 
