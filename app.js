@@ -523,7 +523,7 @@ showAbout();
 /* YouTube official IFrame Player API and playlist popup */
 const YT_QUEUE_KEY="easyMusic.youtubeQueue";
 const PRESET_QUEUES_KEY="easyMusic.presetQueues";
-const PRESET_QUEUE_FILTER_VERSION="8";
+const PRESET_QUEUE_FILTER_VERSION="9";
 let youtubeQueue=[],currentQueueIndex=-1,youtubePlayer=null,youtubeApiReady=false,pendingVideoId=null,pendingAutoPlay=false,currentVideoId=null,activePlaylistPresetId=null,playerIsPlaying=false,queuePressTimer=null,queueLongPressed=false,draggedQueueIndex=-1,consecutivePlaybackErrors=0;
 let presetQueues={};
 let searchFilterGeneration=0;
@@ -703,8 +703,8 @@ function isSingleSongResult(x){
   const chapterLines=description.match(/^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}\s+\S+/gm)||[];
   if(chapterLines.length>=2)return false;
   const seconds=Number(x.lengthSeconds);
-  // Keep individual tracks only: reject short clips and any known video longer than 15 minutes.
-  if(!Number.isFinite(seconds)||seconds<60||seconds>15*60)return false;
+  // Keep individual tracks only: reject short clips and any known video longer than 7 minutes.
+  if(!Number.isFinite(seconds)||seconds<60||seconds>7*60)return false;
   return true;
 }
 async function searchPresetSongs(p,excludeIds=[],startPage=1,limit=20,excludeTitles=[]){
