@@ -651,6 +651,17 @@ function buildPresetSearchQuery(p){
   return [...new Set(parts.join(" ").split(/\s+/).filter(Boolean))].join(" ");
 }
 const COMPILATION_TITLE_FILTER=/(연속\s*듣기|재생목록|플레이\s*목록|곡\s*리스트|노래\s*플레이리스트|연속\s*재생|무한\s*재생|메들리|모음곡|노래\s*모음|곡\s*모음|음악\s*모음|명곡\s*모음|인기가요\s*모음|플레이\s*리스트|플레이리스트|전곡\s*듣기|전곡\s*재생|全曲|作業用|作業用bgm|作業用BGM|作業用音楽|1\s*시간|2\s*시간|3\s*시간|4\s*시간|5\s*시간|6\s*시간|8\s*시간|10\s*시간|30\s*분|60\s*분|120\s*분|논스톱|모음\s*영상|노래\s*리스트|음악\s*리스트|인기곡\s*모음|히트곡|명곡\s*모음|가요\s*모음|베스트\s*곡|top\s*\d+|best\s*\d+|\d{1,3}\s*(?:곡|songs?|tracks?)|(?:곡|songs?|tracks?)\s*\d{1,3}|음악\s*예능|음악\s*토크|토크쇼|토크\s*클립|방송\s*클립|방송\s*하이라이트|하이라이트|선공개|비하인드|패널|심사위원|진행자|출연진|출연자\s*토크|게스트\s*토크|인터뷰|리액션|예능\s*클립|예고편|티저|making\s*film|behind\s*the\s*scenes|interview|reaction|talk\s*show|panelists?|highlight|preview|teaser|mix|radio|non[- ]?stop|medley|playlist|compilation|full\s*album|continuous\s*(play|music)|long\s*play|greatest\s*hits|best\s*songs|song\s*collection|music\s*collection)/i;
+function normalizeSongDedupeKey(title){
+  return String(title||"")
+    .normalize("NFKC")
+    .toLocaleLowerCase("ko-KR")
+    .replace(/\\[[^\\]]*(?:official|audio|video|mv|lyrics?|가사|뮤직비디오)[^\\]]*\\]/gi," ")
+    .replace(/\\([^)]*(?:official|audio|video|mv|lyrics?|가사|뮤직비디오)[^)]*\\)/gi," ")
+    .replace(/\\b(?:official\\s*)?(?:music\\s*)?(?:video|audio|mv|lyrics?)\\b/gi," ")
+    .replace(/공식\\s*(?:뮤직)?비디오|공식\\s*오디오|가사\\s*영상|뮤직비디오/gi," ")
+    .replace(/[^\\p{L}\\p{N}]+/gu,"")
+    .trim();
+}
 function isSingleSongResult(x){
   if(!x||x.type!=="video"||!/^[A-Za-z0-9_-]{11}$/.test(x.videoId||""))return false;
   const title=String(x.title||"");
@@ -669,12 +680,12 @@ function isSingleSongResult(x){
   if(!Number.isFinite(seconds)||seconds<60||seconds>15*60)return false;
   return true;
 }
-async function searchPresetSongs(p,excludeIds=[],startPage=1,limit=20){
+async function searchPresetSongs(p,excludeIds=[],startPage=1,limit=20,excludeTitles=[]){
   const generation=searchFilterGeneration;
   const query=buildPresetSearchQuery(p),errors=[],excluded=new Set([...excludeIds,...Object.keys(unplayableVideos)]),target=[];
   let nextPage=startPage;
   for(const base of SEARCH_INSTANCES){
-    const seen=new Set(excluded),items=[];
+    const seen=new Set(excluded),seenTitles=new Set(excludeTitles.map(normalizeSongDedupeKey).filter(Boolean)),items=[];
     for(let page=startPage;page<startPage+5&&items.length<limit;page++){
       nextPage=page+1;
       try{
@@ -684,9 +695,12 @@ async function searchPresetSongs(p,excludeIds=[],startPage=1,limit=20){
         const data=await response.json();
         if(!Array.isArray(data))throw new Error("검색 응답 형식 오류");
         for(const x of data.filter(isSingleSongResult)){
-          if(seen.has(x.videoId)||isKnownUnplayable(x.videoId))continue;
+          const title=x.title||"제목 없는 음악";
+          const titleKey=normalizeSongDedupeKey(title);
+          if(seen.has(x.videoId)||isKnownUnplayable(x.videoId)||(titleKey&&seenTitles.has(titleKey)))continue;
           seen.add(x.videoId);
-          items.push({id:x.videoId,title:x.title||"제목 없는 음악"});
+          if(titleKey)seenTitles.add(titleKey);
+          items.push({id:x.videoId,title});
           if(items.length>=limit)break;
         }
         if(data.length===0)break;
@@ -774,11 +788,11 @@ async function refillPresetQueue(force=false){
   if(!force&&remaining>15)return;
   const presetId=activePlaylistPresetId,preset=state.presets.find(p=>p.id===presetId);
   if(!preset)return;
-  const excluded=youtubeQueue.map(item=>item.id);
+  const excluded=youtubeQueue.map(item=>item.id),excludedTitles=youtubeQueue.map(item=>item.title||\"\");
   const page=queueRefillPage;
   queueRefillPromise=(async()=>{
     try{
-      const found=await searchPresetSongs(preset,excluded,page,20);
+      const found=await searchPresetSongs(preset,excluded,page,20,excludedTitles);
       if(activePlaylistPresetId!==presetId)return;
       const known=new Set(youtubeQueue.map(item=>item.id));
       const fresh=found.items.filter(item=>!known.has(item.id));
