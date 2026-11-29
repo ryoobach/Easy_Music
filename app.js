@@ -525,7 +525,7 @@ showAbout();
 /* YouTube official IFrame Player API and playlist popup */
 const YT_QUEUE_KEY="easyMusic.youtubeQueue";
 const PRESET_QUEUES_KEY="easyMusic.presetQueues";
-const PRESET_QUEUE_FILTER_VERSION="9";
+const PRESET_QUEUE_FILTER_VERSION="10";
 let youtubeQueue=[],currentQueueIndex=-1,youtubePlayer=null,youtubeApiReady=false,pendingVideoId=null,pendingAutoPlay=false,currentVideoId=null,activePlaylistPresetId=null,playerIsPlaying=false,queuePressTimer=null,queueLongPressed=false,draggedQueueIndex=-1,consecutivePlaybackErrors=0;
 let presetQueues={};
 let searchFilterGeneration=0;
@@ -663,13 +663,33 @@ function handleYoutubePlaybackError(code){
 function startYoutubeVideo(id,autoPlay=false){currentVideoId=id;pendingAutoPlay=Boolean(autoPlay);$("youtubePlayerWrap").classList.remove("hidden");if(youtubePlayer&&youtubePlayer.loadVideoById){if(autoPlay)youtubePlayer.loadVideoById(id);else youtubePlayer.cueVideoById(id);return}pendingVideoId=id;ensureYoutubeApi()}
 function syncPlayToggle(){const b=$("playPauseToggle");if(!b)return;b.textContent=playerIsPlaying?"Ⅱ":"▶";b.setAttribute("aria-label",playerIsPlaying?"일시정지":"재생");b.title=playerIsPlaying?"일시정지":"재생"}
 const SEARCH_INSTANCES=["https://invidious.nerdvpn.de","https://yt.chocolatemoo53.com","https://invidious.tiekoetter.com","https://inv.nadeko.net"];
-function buildPresetSearchQuery(p){
-  const parts=[];
-  const add=(arr)=>{if(Array.isArray(arr)&&arr.length)parts.push(arr.join(" "))};
-  add(p.languages);add(p.decades);add(p.vocals);add(p.genres);
-  if(!parts.length)parts.push("Korean music");
-  parts.push("music");
-  return [...new Set(parts.join(" ").split(/\s+/).filter(Boolean))].join(" ");
+function buildPresetSearchQueries(p){
+  const groups=["languages","decades","vocals","genres"]
+    .map(key=>(Array.isArray(p[key])?p[key]:[]).map(value=>String(value).trim()).filter(Boolean))
+    .filter(values=>values.length);
+  if(!groups.length)return ["Korean music"];
+  // Multi-select values in one category are alternatives, not mandatory
+  // simultaneous title terms. Search combinations so every value is queried.
+  const variants=new Map();
+  const addVariant=values=>{
+    const query=[...new Set([...values,"music"])].join(" ").trim();
+    if(query)variants.set(query,query);
+  };
+  groups.forEach((values,groupIndex)=>{
+    values.forEach(value=>{
+      addVariant(groups.map((items,index)=>index===groupIndex?value:items[0]));
+    });
+  });
+  const walk=(index,chosen)=>{
+    if(variants.size>=64)return;
+    if(index>=groups.length){addVariant(chosen);return;}
+    for(const value of groups[index]){
+      walk(index+1,[...chosen,value]);
+      if(variants.size>=64)return;
+    }
+  };
+  walk(0,[]);
+  return [...variants.keys()];
 }
 const COMPILATION_TITLE_FILTER=/(연속\s*듣기|재생목록|플레이\s*목록|곡\s*리스트|노래\s*플레이리스트|연속\s*재생|무한\s*재생|메들리|모음곡|노래\s*모음|곡\s*모음|음악\s*모음|명곡\s*모음|인기가요\s*모음|플레이\s*리스트|플레이리스트|전곡\s*듣기|전곡\s*재생|全曲|作業用|作業用bgm|作業用BGM|作業用音楽|1\s*시간|2\s*시간|3\s*시간|4\s*시간|5\s*시간|6\s*시간|8\s*시간|10\s*시간|30\s*분|60\s*분|120\s*분|논스톱|모음\s*영상|노래\s*리스트|음악\s*리스트|인기곡\s*모음|히트곡|명곡\s*모음|가요\s*모음|베스트\s*곡|top\s*\d+|best\s*\d+|\d{1,3}\s*(?:곡|songs?|tracks?)|(?:곡|songs?|tracks?)\s*\d{1,3}|음악\s*예능|음악\s*토크|토크쇼|토크\s*클립|방송\s*클립|방송\s*하이라이트|하이라이트|선공개|비하인드|패널|심사위원|진행자|출연진|출연자\s*토크|게스트\s*토크|인터뷰|리액션|예능\s*클립|예고편|티저|making\s*film|behind\s*the\s*scenes|interview|reaction|talk\s*show|panelists?|highlight|preview|teaser|mix|radio|non[- ]?stop|medley|playlist|compilation|full\s*album|continuous\s*(play|music)|long\s*play|greatest\s*hits|best\s*songs|song\s*collection|music\s*collection)/i;
 function normalizeSongDedupeKey(title){
@@ -711,12 +731,13 @@ function isSingleSongResult(x){
 }
 async function searchPresetSongs(p,excludeIds=[],startPage=1,limit=20,excludeTitles=[]){
   const generation=searchFilterGeneration;
-  const query=buildPresetSearchQuery(p),errors=[],excluded=new Set([...excludeIds,...Object.keys(unplayableVideos)]),target=[];
+  const queries=buildPresetSearchQueries(p),errors=[];
+  const seen=new Set([...excludeIds,...Object.keys(unplayableVideos)]);
+  const seenTitles=new Set(excludeTitles.map(normalizeSongDedupeKey).filter(Boolean));
+  const items=[];
   let nextPage=startPage;
-  for(const base of SEARCH_INSTANCES){
-    const seen=new Set(excluded),seenTitles=new Set(excludeTitles.map(normalizeSongDedupeKey).filter(Boolean)),items=[];
-    for(let page=startPage;page<startPage+5&&items.length<limit;page++){
-      nextPage=page+1;
+  async function searchOne(query,page){
+    for(const base of SEARCH_INSTANCES){
       try{
         const url=base+"/api/v1/search?q="+encodeURIComponent(query)+"&type=video&region=KR&hl=ko&page="+page;
         const response=await fetch(url,{headers:{"Accept":"application/json"}});
@@ -732,12 +753,29 @@ async function searchPresetSongs(p,excludeIds=[],startPage=1,limit=20,excludeTit
           items.push({id:x.videoId,title,durationSeconds:Number(x.lengthSeconds)||0});
           if(items.length>=limit)break;
         }
-        if(data.length===0)break;
-      }catch(error){errors.push(base+" page "+page+": "+error.message);break}
+        return true;
+      }catch(error){errors.push(query+" / "+base+" page "+page+": "+error.message)}
     }
-    if(items.length){if(generation!==searchFilterGeneration)throw new Error("검색 제외단어가 변경되었습니다. 다시 검색해 주세요.");return {query,items:items.slice(0,limit),source:base,nextPage};}
+    return false;
   }
-  throw new Error(errors.join(" / ")||"중복되지 않는 새 개별 곡을 찾지 못했습니다.");
+  // Query every selected-value combination before requesting later pages.
+  for(const query of queries){
+    if(generation!==searchFilterGeneration)throw new Error("검색 조건이 변경되었습니다. 다시 검색해 주세요.");
+    await searchOne(query,startPage);
+  }
+  if(items.length<limit){
+    for(let page=startPage+1;page<startPage+5&&items.length<limit;page++){
+      nextPage=page+1;
+      for(const query of queries){
+        if(items.length>=limit)break;
+        if(generation!==searchFilterGeneration)throw new Error("검색 조건이 변경되었습니다. 다시 검색해 주세요.");
+        await searchOne(query,page);
+      }
+    }
+  }else nextPage=startPage+1;
+  if(generation!==searchFilterGeneration)throw new Error("검색 조건이 변경되었습니다. 다시 검색해 주세요.");
+  if(items.length)return {query:queries.join(" | "),items:items.slice(0,limit),source:"selected conditions",nextPage};
+  throw new Error(errors.join(" / ")||"선택한 조건에 맞는 중복되지 않는 개별 곡을 찾지 못했습니다.");
 }
 let queueRefillPromise=null,queueRefillPage=2;
 async function openPlaylistPopup(presetId){
