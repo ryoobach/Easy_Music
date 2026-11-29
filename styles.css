@@ -197,3 +197,9 @@
 .excluded-word-chip:hover{background:#4b3d70;border-color:#a58bff}
 .excluded-word-empty{font-size:11px;color:#898aa9;padding:4px 2px}
 @media(max-width:440px){.excluded-word-entry{flex-direction:column}.excluded-word-entry .primary{width:100%}}
+
+
+/* v1.18: keep track duration aligned at the right edge of each playlist row */
+.queue-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.queue-duration{flex:0 0 58px;text-align:right;color:#aeb4d8;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:420px){.queue-duration{flex-basis:52px;font-size:11px}}
