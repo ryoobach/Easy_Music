@@ -725,14 +725,21 @@ async function searchPresetSongs(p,excludeIds=[],startPage=1,limit=20,excludeTit
 }
 let queueRefillPromise=null,queueRefillPage=2;
 async function openPlaylistPopup(presetId){
+  const preset=state.presets.find(p=>p.id===presetId);
+  $("playlistTitle").textContent=(preset?.name||"음악")+" 노래 목록";
+  $("playlistModal").classList.remove("hidden");
+  // Reopening the currently active playlist only reveals its popup. Keep the
+  // current queue index and YouTube player instance/time; never restart track 1.
+  if(activePlaylistPresetId===presetId&&youtubeQueue.length){
+    renderYoutubeQueue();
+    refillPresetQueue();
+    return;
+  }
   activePlaylistPresetId=presetId;
   youtubeQueue=Array.isArray(presetQueues[presetId])?presetQueues[presetId].slice():[];
   currentQueueIndex=-1;
   queueRefillPromise=null;
   queueRefillPage=Math.max(2,Math.floor(youtubeQueue.length/20)+1);
-  const preset=state.presets.find(p=>p.id===presetId);
-  $("playlistTitle").textContent=(preset?.name||"음악")+" 노래 목록";
-  $("playlistModal").classList.remove("hidden");
   renderYoutubeQueue();
   if(youtubeQueue.length){playQueueItem(0);refillPresetQueue(true);return}
   playerMessage("편성 조건으로 노래를 검색하고 있습니다…");
