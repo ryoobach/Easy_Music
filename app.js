@@ -469,7 +469,7 @@ function isSingleSongResult(x){
   const title=String(x.title||"");
   if(COMPILATION_TITLE_FILTER.test(title))return false;
   const description=String(x.description||x.descriptionHtml||"")
-    .replace(/<br\\s*\\/?\\s*>/gi,"\\n")
+    .replace(/<br\s*\/?\s*>/gi,"\n")
     .replace(/<[^>]*>/g," ")
     .replace(/&nbsp;/gi," ");
   if(/트랙\s*리스트|track\s*list|set\s*list|재생\s*목록|여러\s*곡|수록곡|곡\s*모음|playlist|medley|non[- ]?stop/i.test(description.slice(0,2500)))return false;
