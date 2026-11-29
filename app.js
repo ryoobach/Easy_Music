@@ -463,7 +463,7 @@ function buildPresetSearchQuery(p){
   parts.push("music");
   return [...new Set(parts.join(" ").split(/\s+/).filter(Boolean))].join(" ");
 }
-const COMPILATION_TITLE_FILTER=/(연속\s*듣기|재생목록|플레이\s*목록|곡\s*리스트|노래\s*플레이리스트|연속\s*재생|무한\s*재생|메들리|모음곡|노래\s*모음|곡\s*모음|음악\s*모음|명곡\s*모음|인기가요\s*모음|플레이\s*리스트|플레이리스트|전곡\s*듣기|전곡\s*재생|全曲|作業用|作業用bgm|作業用BGM|作業用音楽|1\s*시간|2\s*시간|3\s*시간|4\s*시간|5\s*시간|6\s*시간|8\s*시간|10\s*시간|30\s*분|60\s*분|120\s*분|논스톱|모음\s*영상|노래\s*리스트|음악\s*리스트|인기곡\s*모음|베스트\s*모음|top\s*\\d+|best\s*\\d+|mix|radio|non[- ]?stop|medley|playlist|compilation|full\s*album|continuous\s*(play|music)|long\s*play|greatest\s*hits|best\s*songs|song\s*collection|music\s*collection)/i;
+const COMPILATION_TITLE_FILTER=/(연속\s*듣기|재생목록|플레이\s*목록|곡\s*리스트|노래\s*플레이리스트|연속\s*재생|무한\s*재생|메들리|모음곡|노래\s*모음|곡\s*모음|음악\s*모음|명곡\s*모음|인기가요\s*모음|플레이\s*리스트|플레이리스트|전곡\s*듣기|전곡\s*재생|全曲|作業用|作業用bgm|作業用BGM|作業用音楽|1\s*시간|2\s*시간|3\s*시간|4\s*시간|5\s*시간|6\s*시간|8\s*시간|10\s*시간|30\s*분|60\s*분|120\s*분|논스톱|모음\s*영상|노래\s*리스트|음악\s*리스트|인기곡\s*모음|베스트\s*모음|top\s*\d+|best\s*\d+|mix|radio|non[- ]?stop|medley|playlist|compilation|full\s*album|continuous\s*(play|music)|long\s*play|greatest\s*hits|best\s*songs|song\s*collection|music\s*collection)/i;
 function isSingleSongResult(x){
   if(!x||x.type!=="video"||!/^[A-Za-z0-9_-]{11}$/.test(x.videoId||""))return false;
   const title=String(x.title||"");
