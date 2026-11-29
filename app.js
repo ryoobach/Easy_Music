@@ -727,7 +727,7 @@ async function searchPresetSongs(p,excludeIds=[],startPage=1,limit=20,excludeTit
           if(seen.has(x.videoId)||isKnownUnplayable(x.videoId)||(titleKey&&seenTitles.has(titleKey)))continue;
           seen.add(x.videoId);
           if(titleKey)seenTitles.add(titleKey);
-          items.push({id:x.videoId,title});
+          items.push({id:x.videoId,title,durationSeconds:Number(x.lengthSeconds)||0});
           if(items.length>=limit)break;
         }
         if(data.length===0)break;
@@ -754,7 +754,7 @@ async function openPlaylistPopup(presetId){
   currentQueueIndex=-1;
   queueRefillPromise=null;
   queueRefillPage=Math.max(2,Math.floor(youtubeQueue.length/20)+1);
-  renderYoutubeQueue();
+  renderYoutubeQueue();enrichQueueDurations();
   if(youtubeQueue.length){playQueueItem(0);refillPresetQueue(true);return}
   playerMessage("편성 조건으로 노래를 검색하고 있습니다…");
   try{
@@ -764,7 +764,7 @@ async function openPlaylistPopup(presetId){
     queueRefillPage=found.nextPage||2;
     presetQueues[presetId]=youtubeQueue.slice();
     savePresetQueues();
-    renderYoutubeQueue();
+    renderYoutubeQueue();enrichQueueDurations();
     playerMessage(found.items.length+"곡을 찾았습니다. 첫 곡을 자동 재생합니다.");
     playQueueItem(0);
     refillPresetQueue(true);
@@ -783,6 +783,44 @@ function removeQueueItem(i){
   else if(i===currentQueueIndex)currentQueueIndex=i-1;
   persistActiveQueue();renderYoutubeQueue();
 }
+function formatTrackDuration(seconds){
+  const value=Number(seconds);
+  if(!Number.isFinite(value)||value<=0)return "";
+  const total=Math.floor(value),hours=Math.floor(total/3600),minutes=Math.floor((total%3600)/60),secs=total%60;
+  return hours>0?hours+":"+String(minutes).padStart(2,"0")+":"+String(secs).padStart(2,"0"):minutes+":"+String(secs).padStart(2,"0");
+}
+let durationLookupRunning=false;
+async function lookupTrackDuration(videoId){
+  for(const base of SEARCH_INSTANCES){
+    try{
+      const response=await fetch(base+"/api/v1/videos/"+encodeURIComponent(videoId),{headers:{"Accept":"application/json"}});
+      if(!response.ok)continue;
+      const data=await response.json(),seconds=Number(data.lengthSeconds);
+      if(Number.isFinite(seconds)&&seconds>0)return seconds;
+    }catch(error){}
+  }
+  return 0;
+}
+async function enrichQueueDurations(){
+  if(durationLookupRunning)return;
+  const missing=youtubeQueue.filter(item=>!Number(item.durationSeconds)&&item.id);
+  if(!missing.length)return;
+  durationLookupRunning=true;
+  try{
+    let cursor=0;
+    const workers=Array.from({length:Math.min(4,missing.length)},async()=>{
+      while(cursor<missing.length){
+        const item=missing[cursor++];
+        const seconds=await lookupTrackDuration(item.id);
+        if(seconds>0){
+          const current=youtubeQueue.find(x=>x.id===item.id);
+          if(current){current.durationSeconds=seconds;persistActiveQueue();renderYoutubeQueue()}
+        }
+      }
+    });
+    await Promise.all(workers);
+  }finally{durationLookupRunning=false}
+}
 function renderYoutubeQueue(){
   const list=$("youtubeQueue"),count=$("queueCount");
   count.textContent=youtubeQueue.length+"곡";list.replaceChildren();
@@ -790,7 +828,9 @@ function renderYoutubeQueue(){
   youtubeQueue.forEach((item,i)=>{
     const row=document.createElement("div");row.className="queue-item"+(item.id===currentVideoId&&playerIsPlaying?" active":"");row.draggable=true;row.dataset.index=i;
     const grip=document.createElement("span");grip.className="queue-grip";grip.textContent="⠿";
-    const title=document.createElement("span");title.className="queue-title";title.textContent=item.title||("YouTube 곡 "+(i+1));row.append(grip,title);
+    const title=document.createElement("span");title.className="queue-title";title.textContent=item.title||("YouTube 곡 "+(i+1));
+    const duration=document.createElement("span");duration.className="queue-duration";duration.textContent=formatTrackDuration(item.durationSeconds)||"—:—";duration.setAttribute("aria-label",duration.textContent==="—:—"?"재생시간 확인 중":"재생시간 "+duration.textContent);
+    row.append(grip,title,duration);
     row.addEventListener("click",()=>{if(queueLongPressed){queueLongPressed=false;return}playQueueItem(i)});
     row.addEventListener("pointerdown",()=>{queueLongPressed=false;clearTimeout(queuePressTimer);queuePressTimer=setTimeout(()=>{queueLongPressed=true;if(confirm("‘"+(item.title||"이 노래")+"’를 목록에서 삭제할까요?"))removeQueueItem(i)},550)});
     ["pointerup","pointerleave","pointercancel"].forEach(t=>row.addEventListener(t,()=>clearTimeout(queuePressTimer)));
@@ -876,7 +916,7 @@ $("loadYoutube").addEventListener("click",event=>{
   if(youtubeQueue.some(x=>x.id===id)){playerMessage("이미 목록에 있는 곡입니다.");input.value="";return}
   const wasEmpty=youtubeQueue.length===0;
   youtubeQueue.push({id,title:"YouTube 음악"});
-  persistActiveQueue();renderYoutubeQueue();input.value="";
+  persistActiveQueue();renderYoutubeQueue();enrichQueueDurations();input.value="";
   if(wasEmpty||currentQueueIndex<0){
     playQueueItem(youtubeQueue.length-1);
     playerMessage("목록에 추가하고 재생을 시작했습니다.");
@@ -886,4 +926,4 @@ $("loadYoutube").addEventListener("click",event=>{
   input.focus();
 });
 $("youtubeUrl").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("loadYoutube").click()}});
-presetQueues=loadPresetQueues();youtubeQueue=loadYoutubeQueue();renderYoutubeQueue();syncPlayToggle();
+presetQueues=loadPresetQueues();youtubeQueue=loadYoutubeQueue();renderYoutubeQueue();enrichQueueDurations();syncPlayToggle();
