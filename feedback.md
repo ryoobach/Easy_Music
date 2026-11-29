@@ -562,3 +562,13 @@
 - 앱 정보 창 표시 버전과 package.json 버전 및 웹 ZIP/artifact 이름을 1.22로 맞춘다. 이번에는 사용자 요청에 따라 웹 ZIP만 빌드한다.
 - 검증 범위: HTML 구조, CSS, node --check app.js, manifest JSON, 웹 ZIP 생성 및 GitHub Actions artifact 업로드.
 - 중요 제한 사항: 현재 웹 브라우저 빌드의 윈엠프로 송출 체크박스는 기존대로 선택 상태만 저장한다. 브라우저는 보안상 Winamp 실행 파일을 직접 실행하거나 로컬 M3U 파일을 갱신할 수 없고, 현재 YouTube IFrame 플레이어의 영상 주소는 Winamp가 바로 재생할 수 있는 오디오 스트림 주소가 아니다. 따라서 이번 1.22 빌드에서 Winamp 실제 오디오 출력 전환/M3U 생성은 구현 완료로 표시하지 않는다. 별도의 로컬 연결 프로그램과 호환 가능한 오디오 스트림 확보가 필요하다.
+
+
+
+## 2026-11-30 — Android 태블릿 테스트용 APK 빌드 (v1.22)
+- 사용자 요청: 갤럭시 탭에서 설치·테스트할 수 있는 Android APK 아티팩트를 준비한다.
+- 기존 프로젝트의 Capacitor 앱 ID `com.ryoo.easymusic` 및 앱 이름 `Easy Music`을 유지한다. 기존 웹 앱 소스와 사용자 저장 데이터 구조는 변경하지 않는다.
+- GitHub Actions에 Android 전용 빌드 workflow를 추가했다. Node.js 20 및 JDK 17 환경에서 공식 제작자/앱 아이콘을 준비하고 Capacitor Android 프로젝트를 생성·동기화한 뒤 debug APK를 빌드한다.
+- APK 파일명 및 GitHub Actions artifact 이름은 `Easy_Music_v1.22_android` / `Easy_Music_v1.22_android.apk`로 지정한다. 앱의 versionName은 1.22로 설정한다.
+- 빌드 성공 및 APK artifact 업로드가 확인되기 전까지 Android 빌드 성공으로 확정하지 않는다.
+- 이번 Android workflow는 설치·기능 확인용 debug APK를 생성한다. 실제 YouTube 재생 및 기기별 동작은 갤럭시 탭에서 별도로 시험한다.
