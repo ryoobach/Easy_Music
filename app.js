@@ -419,7 +419,7 @@ const PRESET_QUEUES_KEY="easyMusic.presetQueues";
 const PRESET_QUEUE_FILTER_VERSION="2";
 let youtubeQueue=[],currentQueueIndex=-1,youtubePlayer=null,youtubeApiReady=false,pendingVideoId=null,pendingAutoPlay=false,currentVideoId=null,activePlaylistPresetId=null,playerIsPlaying=false,queuePressTimer=null,queueLongPressed=false,draggedQueueIndex=-1,consecutivePlaybackErrors=0;
 let presetQueues={};
-function loadYoutubeQueue(){try{const v=JSON.parse(localStorage.getItem(YT_QUEUE_KEY)||"[]");return Array.isArray(v)?v.filter(x=>x&&/^[A-Za-z0-9_-]{11}$/.test(x.id)):[]}catch{return[]}}
+function loadYoutubeQueue(){try{const v=JSON.parse(localStorage.getItem(YT_QUEUE_KEY)||"[]");if(!Array.isArray(v))return[];const seen=new Set();return v.filter(x=>{if(!x||!/^[A-Za-z0-9_-]{11}$/.test(x.id)||seen.has(x.id))return false;seen.add(x.id);return true})}catch{return[]}}
 function saveYoutubeQueue(){localStorage.setItem(YT_QUEUE_KEY,JSON.stringify(youtubeQueue))}
 function loadPresetQueues(){
   try{
@@ -434,7 +434,8 @@ function loadPresetQueues(){
     const clean={};
     for(const [key,items] of Object.entries(v)){
       if(!Array.isArray(items))continue;
-      clean[key]=items.filter(item=>item&&/^[A-Za-z0-9_-]{11}$/.test(item.id||"")&&!COMPILATION_TITLE_FILTER.test(String(item.title||"")));
+      const seen=new Set();
+      clean[key]=items.filter(item=>{if(!item||!/^[A-Za-z0-9_-]{11}$/.test(item.id||"")||seen.has(item.id)||COMPILATION_TITLE_FILTER.test(String(item.title||"")))return false;seen.add(item.id);return true});
     }
     return clean;
   }catch{return{}}
@@ -589,11 +590,12 @@ async function refillPresetQueue(force=false){
   try{await queueRefillPromise}finally{queueRefillPromise=null}
 }
 function advanceQueue(){
-  const next=currentQueueIndex+1;
-  if(next<youtubeQueue.length){playQueueItem(next);return}
   const now=new Date(),minute=now.getHours()*60+now.getMinutes(),slot=Math.floor(minute/30);
   const active=state.presets.find(p=>p.mode==="scheduled"&&Array.isArray(p.slots)&&p.slots.includes(slot))||state.presets.find(p=>p.mode==="all");
-  if(active&&active.id!==activePlaylistPresetId){openPlaylistPopup(active.id);return}
+  if(activePlaylistPresetId&&active&&active.id!==activePlaylistPresetId){openPlaylistPopup(active.id);return}
+  if(activePlaylistPresetId&&!active){playerIsPlaying=false;syncPlayToggle();playerMessage("현재 시간에 적용할 편성이 없습니다.");return}
+  const next=currentQueueIndex+1;
+  if(next<youtubeQueue.length){playQueueItem(next);return}
   if(active&&active.id===activePlaylistPresetId){
     playerMessage("다음 곡을 준비하고 있습니다…");
     refillPresetQueue(true).then(()=>{
@@ -603,7 +605,7 @@ function advanceQueue(){
     });
     return;
   }
-  playerIsPlaying=false;syncPlayToggle();playerMessage("현재 시간에 적용할 편성이 없습니다.");
+  playerIsPlaying=false;syncPlayToggle();playerMessage("재생목록이 끝났습니다.");
 }
 $("playlistClose").addEventListener("click",closePlaylistPopup);
 $("playlistModal").addEventListener("click",event=>{if(event.target===$("playlistModal"))closePlaylistPopup()});
