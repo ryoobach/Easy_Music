@@ -660,11 +660,11 @@ function normalizeSongDedupeKey(title){
   return String(title||"")
     .normalize("NFKC")
     .toLocaleLowerCase("ko-KR")
-    .replace(/\\[[^\\]]*(?:official|audio|video|mv|lyrics?|가사|뮤직비디오)[^\\]]*\\]/gi," ")
-    .replace(/\\([^)]*(?:official|audio|video|mv|lyrics?|가사|뮤직비디오)[^)]*\\)/gi," ")
-    .replace(/\\b(?:official\\s*)?(?:music\\s*)?(?:video|audio|mv|lyrics?)\\b/gi," ")
-    .replace(/공식\\s*(?:뮤직)?비디오|공식\\s*오디오|가사\\s*영상|뮤직비디오/gi," ")
-    .replace(/[^\\p{L}\\p{N}]+/gu,"")
+    .replace(/\[[^\]]*(?:official|audio|video|mv|lyrics?|가사|뮤직비디오)[^\]]*\]/gi," ")
+    .replace(/\([^)]*(?:official|audio|video|mv|lyrics?|가사|뮤직비디오)[^)]*\)/gi," ")
+    .replace(/\b(?:official\s*)?(?:music\s*)?(?:video|audio|mv|lyrics?)\b/gi," ")
+    .replace(/공식\s*(?:뮤직)?비디오|공식\s*오디오|가사\s*영상|뮤직비디오/gi," ")
+    .replace(/[^\p{L}\p{N}]+/gu,"")
     .trim();
 }
 function isSingleSongResult(x){
