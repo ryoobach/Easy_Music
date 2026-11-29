@@ -422,7 +422,7 @@ showAbout();
 /* YouTube official IFrame Player API and playlist popup */
 const YT_QUEUE_KEY="easyMusic.youtubeQueue";
 const PRESET_QUEUES_KEY="easyMusic.presetQueues";
-const PRESET_QUEUE_FILTER_VERSION="3";
+const PRESET_QUEUE_FILTER_VERSION="4";
 let youtubeQueue=[],currentQueueIndex=-1,youtubePlayer=null,youtubeApiReady=false,pendingVideoId=null,pendingAutoPlay=false,currentVideoId=null,activePlaylistPresetId=null,playerIsPlaying=false,queuePressTimer=null,queueLongPressed=false,draggedQueueIndex=-1,consecutivePlaybackErrors=0;
 let presetQueues={};
 function loadYoutubeQueue(){try{const v=JSON.parse(localStorage.getItem(YT_QUEUE_KEY)||"[]");if(!Array.isArray(v))return[];const seen=new Set();return v.filter(x=>{if(!x||!/^[A-Za-z0-9_-]{11}$/.test(x.id)||seen.has(x.id))return false;seen.add(x.id);return true})}catch{return[]}}
@@ -463,11 +463,18 @@ function buildPresetSearchQuery(p){
   parts.push("music");
   return [...new Set(parts.join(" ").split(/\s+/).filter(Boolean))].join(" ");
 }
-const COMPILATION_TITLE_FILTER=/(연속\s*듣기|재생목록|플레이\s*목록|곡\s*리스트|노래\s*플레이리스트|연속\s*재생|무한\s*재생|메들리|모음곡|노래\s*모음|곡\s*모음|음악\s*모음|명곡\s*모음|인기가요\s*모음|플레이\s*리스트|플레이리스트|전곡\s*듣기|전곡\s*재생|全曲|作業用|作業用bgm|作業用BGM|作業用音楽|1\s*시간|2\s*시간|3\s*시간|4\s*시간|5\s*시간|6\s*시간|8\s*시간|10\s*시간|30\s*분|60\s*분|120\s*분|논스톱|모음\s*영상|노래\s*리스트|음악\s*리스트|인기곡\s*모음|베스트\s*모음|top\s*\d+|best\s*\d+|mix|radio|non[- ]?stop|medley|playlist|compilation|full\s*album|continuous\s*(play|music)|long\s*play|greatest\s*hits|best\s*songs|song\s*collection|music\s*collection)/i;
+const COMPILATION_TITLE_FILTER=/(연속\s*듣기|재생목록|플레이\s*목록|곡\s*리스트|노래\s*플레이리스트|연속\s*재생|무한\s*재생|메들리|모음곡|노래\s*모음|곡\s*모음|음악\s*모음|명곡\s*모음|인기가요\s*모음|플레이\s*리스트|플레이리스트|전곡\s*듣기|전곡\s*재생|全曲|作業用|作業用bgm|作業用BGM|作業用音楽|1\s*시간|2\s*시간|3\s*시간|4\s*시간|5\s*시간|6\s*시간|8\s*시간|10\s*시간|30\s*분|60\s*분|120\s*분|논스톱|모음\s*영상|노래\s*리스트|음악\s*리스트|인기곡\s*모음|히트곡|명곡\s*모음|가요\s*모음|베스트\s*곡|top\s*\d+|best\s*\d+|\d{1,3}\s*(?:곡|songs?|tracks?)|(?:곡|songs?|tracks?)\s*\d{1,3}|mix|radio|non[- ]?stop|medley|playlist|compilation|full\s*album|continuous\s*(play|music)|long\s*play|greatest\s*hits|best\s*songs|song\s*collection|music\s*collection)/i;
 function isSingleSongResult(x){
   if(!x||x.type!=="video"||!/^[A-Za-z0-9_-]{11}$/.test(x.videoId||""))return false;
   const title=String(x.title||"");
   if(COMPILATION_TITLE_FILTER.test(title))return false;
+  const description=String(x.description||x.descriptionHtml||"")
+    .replace(/<br\\s*\\/?\\s*>/gi,"\\n")
+    .replace(/<[^>]*>/g," ")
+    .replace(/&nbsp;/gi," ");
+  if(/트랙\\s*리스트|track\\s*list|set\\s*list|재생\\s*목록|여러\\s*곡|수록곡|곡\\s*모음|playlist|medley|non[- ]?stop/i.test(description.slice(0,2500)))return false;
+  const chapterLines=description.match(/^\\s*(?:\\d{1,2}:)?\\d{1,2}:\\d{2}\\s+\\S+/gm)||[];
+  if(chapterLines.length>=2)return false;
   const seconds=Number(x.lengthSeconds);
   if(Number.isFinite(seconds)&&seconds>0&&seconds<60)return false;
   return true;
@@ -616,6 +623,14 @@ function advanceQueue(){
 $("playlistClose").addEventListener("click",closePlaylistPopup);
 $("playlistModal").addEventListener("click",event=>{if(event.target===$("playlistModal"))closePlaylistPopup()});
 $("playPauseToggle").addEventListener("click",()=>{if(!youtubePlayer){if(youtubeQueue.length)playQueueItem(Math.max(0,currentQueueIndex));else{playerMessage("재생할 노래가 없습니다.");return}}else if(playerIsPlaying)youtubePlayer.pauseVideo();else if(currentVideoId)youtubePlayer.playVideo();else if(youtubeQueue.length)playQueueItem(0)});
-$("loadYoutube").addEventListener("click",()=>{const id=extractYoutubeId($("youtubeUrl").value);if(!id){playerMessage("올바른 YouTube 동영상 주소를 입력해 주세요.");return}if(!youtubeQueue.some(x=>x.id===id)){youtubeQueue.push({id,title:"YouTube 음악"});persistActiveQueue()}currentQueueIndex=youtubeQueue.findIndex(x=>x.id===id);renderYoutubeQueue();startYoutubeVideo(id,false);playerMessage("목록에 추가했습니다. 아래 음표 버튼을 눌러 재생하세요.")});
+$("loadYoutube").addEventListener("click",()=>{
+  const id=extractYoutubeId($("youtubeUrl").value);
+  if(!id){playerMessage("올바른 YouTube 동영상 주소를 입력해 주세요.");return}
+  if(youtubeQueue.some(x=>x.id===id)){playerMessage("이미 목록에 있는 곡입니다.");$("youtubeUrl").value="";return}
+  youtubeQueue.push({id,title:"YouTube 음악"});
+  persistActiveQueue();renderYoutubeQueue();$("youtubeUrl").value="";
+  if(currentQueueIndex<0&&!playerIsPlaying){playQueueItem(youtubeQueue.length-1);return}
+  playerMessage("목록 끝에 추가했습니다. 현재 재생 중인 곡은 계속됩니다.");
+});
 $("youtubeUrl").addEventListener("keydown",e=>{if(e.key==="Enter")$("loadYoutube").click()});
 youtubeQueue=loadYoutubeQueue();presetQueues=loadPresetQueues();renderYoutubeQueue();syncPlayToggle();
