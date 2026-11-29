@@ -324,10 +324,12 @@ $("contextMenu").addEventListener("click", event => {
   if (action === "delete") {
     if (confirm("이 편성 항목을 삭제할까요?")) {
       state.presets = state.presets.filter(p => p.id !== menuTarget.id);
+      if (editingId === menuTarget.id) resetForm();
       saveState();
       renderList();
     }
   } else if (action === "edit") {
+    closePlaylistPopup();
     editingId = preset.id;
     fillForm(preset);
     $("addPreset").textContent = "수정 내용 저장";
@@ -363,6 +365,8 @@ function resetForm() {
   $("addPreset").textContent = "＋ 리스트에 추가";
 }
 $("addPreset").addEventListener("click", () => {
+  // A deleted preset must never leave the form in a stale edit state.
+  if (editingId && !state.presets.some(p => p.id === editingId)) resetForm();
   let preset;
   try { preset = collect(); } catch (error) { alert(error.message); return; }
   if (preset.mode === "scheduled" && preset.time.split("–")[0] === preset.time.split("–")[1]) {
@@ -422,7 +426,7 @@ showAbout();
 /* YouTube official IFrame Player API and playlist popup */
 const YT_QUEUE_KEY="easyMusic.youtubeQueue";
 const PRESET_QUEUES_KEY="easyMusic.presetQueues";
-const PRESET_QUEUE_FILTER_VERSION="4";
+const PRESET_QUEUE_FILTER_VERSION="5";
 let youtubeQueue=[],currentQueueIndex=-1,youtubePlayer=null,youtubeApiReady=false,pendingVideoId=null,pendingAutoPlay=false,currentVideoId=null,activePlaylistPresetId=null,playerIsPlaying=false,queuePressTimer=null,queueLongPressed=false,draggedQueueIndex=-1,consecutivePlaybackErrors=0;
 let presetQueues={};
 function loadYoutubeQueue(){try{const v=JSON.parse(localStorage.getItem(YT_QUEUE_KEY)||"[]");if(!Array.isArray(v))return[];const seen=new Set();return v.filter(x=>{if(!x||!/^[A-Za-z0-9_-]{11}$/.test(x.id)||seen.has(x.id))return false;seen.add(x.id);return true})}catch{return[]}}
@@ -451,7 +455,7 @@ function extractYoutubeId(raw){try{const u=new URL(raw.trim());if(!["youtube.com
 function playerMessage(v){$("playerMessage").textContent=v}
 function ensureYoutubeApi(){if(window.YT&&window.YT.Player){youtubeApiReady=true;createYoutubePlayer();return}if(document.getElementById("youtube-iframe-api"))return;const s=document.createElement("script");s.id="youtube-iframe-api";s.src="https://www.youtube.com/iframe_api";document.head.append(s)}
 window.onYouTubeIframeAPIReady=()=>{youtubeApiReady=true;createYoutubePlayer()};
-function createYoutubePlayer(){if(!youtubeApiReady||!pendingVideoId||youtubePlayer)return;const id=pendingVideoId;pendingVideoId=null;$("youtubePlayerWrap").classList.remove("hidden");youtubePlayer=new YT.Player("youtubePlayer",{width:"100%",height:"100%",videoId:id,playerVars:{playsinline:1,rel:0,controls:1,fs:1,origin:window.location.origin,widget_referrer:window.location.href},events:{onReady:()=>{const frame=youtubePlayer.getIframe();if(frame)frame.setAttribute("referrerpolicy","strict-origin-when-cross-origin");if(pendingAutoPlay){pendingAutoPlay=false;youtubePlayer.playVideo()}else playerMessage("영상이 준비됐습니다. 아래 음표 버튼으로 재생하세요.")},onStateChange:e=>{if(e.data===YT.PlayerState.ENDED){playerIsPlaying=false;syncPlayToggle();advanceQueue()}else if(e.data===YT.PlayerState.PLAYING){consecutivePlaybackErrors=0;playerIsPlaying=true;syncPlayToggle();playerMessage("재생 중")}else if(e.data===YT.PlayerState.PAUSED){playerIsPlaying=false;syncPlayToggle();playerMessage("일시정지")}},onError:e=>{playerIsPlaying=false;syncPlayToggle();if([100,101,150].includes(e.data)){consecutivePlaybackErrors++;if(consecutivePlaybackErrors<youtubeQueue.length){playerMessage("외부 재생이 허용되지 않는 곡입니다. 다음 곡으로 넘어갑니다.");playQueueItem((currentQueueIndex+1)%youtubeQueue.length)}else{playerMessage("목록의 곡들이 외부 재생을 허용하지 않거나 이용할 수 없습니다. 다른 검색 결과가 필요합니다.");consecutivePlaybackErrors=0}}else if(e.data===153){playerMessage("YouTube 플레이어 구성 오류 (코드 153): Referer 또는 앱 식별 정보가 전달되지 않았습니다.")}else{playerMessage("동영상을 재생할 수 없습니다. (오류 "+e.data+")")}}}})}
+function createYoutubePlayer(){if(!youtubeApiReady||!pendingVideoId||youtubePlayer)return;const id=pendingVideoId;pendingVideoId=null;$("youtubePlayerWrap").classList.remove("hidden");youtubePlayer=new YT.Player("youtubePlayer",{width:"100%",height:"100%",videoId:id,playerVars:{playsinline:1,rel:0,controls:1,fs:1,origin:window.location.origin,widget_referrer:window.location.href},events:{onReady:()=>{const frame=youtubePlayer.getIframe();if(frame)frame.setAttribute("referrerpolicy","strict-origin-when-cross-origin");youtubePlayer.setVolume(Number($("youtubeVolume")?.value||70));if(pendingAutoPlay){pendingAutoPlay=false;youtubePlayer.playVideo()}else playerMessage("영상이 준비됐습니다. 아래 음표 버튼으로 재생하세요.")},onStateChange:e=>{if(e.data===YT.PlayerState.ENDED){playerIsPlaying=false;syncPlayToggle();advanceQueue()}else if(e.data===YT.PlayerState.PLAYING){consecutivePlaybackErrors=0;playerIsPlaying=true;syncPlayToggle();playerMessage("재생 중")}else if(e.data===YT.PlayerState.PAUSED){playerIsPlaying=false;syncPlayToggle();playerMessage("일시정지")}},onError:e=>{playerIsPlaying=false;syncPlayToggle();if([100,101,150].includes(e.data)){consecutivePlaybackErrors++;if(consecutivePlaybackErrors<youtubeQueue.length){playerMessage("외부 재생이 허용되지 않는 곡입니다. 다음 곡으로 넘어갑니다.");playQueueItem((currentQueueIndex+1)%youtubeQueue.length)}else{playerMessage("목록의 곡들이 외부 재생을 허용하지 않거나 이용할 수 없습니다. 다른 검색 결과가 필요합니다.");consecutivePlaybackErrors=0}}else if(e.data===153){playerMessage("YouTube 플레이어 구성 오류 (코드 153): Referer 또는 앱 식별 정보가 전달되지 않았습니다.")}else{playerMessage("동영상을 재생할 수 없습니다. (오류 "+e.data+")")}}}})}
 function startYoutubeVideo(id,autoPlay=false){currentVideoId=id;pendingAutoPlay=Boolean(autoPlay);$("youtubePlayerWrap").classList.remove("hidden");if(youtubePlayer&&youtubePlayer.loadVideoById){if(autoPlay)youtubePlayer.loadVideoById(id);else youtubePlayer.cueVideoById(id);return}pendingVideoId=id;ensureYoutubeApi()}
 function syncPlayToggle(){const b=$("playPauseToggle");if(!b)return;b.textContent=playerIsPlaying?"Ⅱ":"▶";b.setAttribute("aria-label",playerIsPlaying?"일시정지":"재생");b.title=playerIsPlaying?"일시정지":"재생"}
 const SEARCH_INSTANCES=["https://invidious.nerdvpn.de","https://yt.chocolatemoo53.com","https://invidious.tiekoetter.com","https://inv.nadeko.net"];
@@ -476,7 +480,8 @@ function isSingleSongResult(x){
   const chapterLines=description.match(/^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}\s+\S+/gm)||[];
   if(chapterLines.length>=2)return false;
   const seconds=Number(x.lengthSeconds);
-  if(Number.isFinite(seconds)&&seconds>0&&seconds<60)return false;
+  // Keep individual tracks only: reject short clips and any known video longer than 15 minutes.
+  if(!Number.isFinite(seconds)||seconds<60||seconds>15*60)return false;
   return true;
 }
 async function searchPresetSongs(p,excludeIds=[],startPage=1,limit=20){
@@ -620,17 +625,31 @@ function advanceQueue(){
   }
   playerIsPlaying=false;syncPlayToggle();playerMessage("재생목록이 끝났습니다.");
 }
+$("youtubeVolume").addEventListener("input",event=>{
+  const volume=Math.max(0,Math.min(100,Number(event.target.value)||0));
+  if(youtubePlayer?.setVolume)youtubePlayer.setVolume(volume);
+  event.target.setAttribute("aria-valuetext",volume+"%");
+});
 $("playlistClose").addEventListener("click",closePlaylistPopup);
 $("playlistModal").addEventListener("click",event=>{if(event.target===$("playlistModal"))closePlaylistPopup()});
 $("playPauseToggle").addEventListener("click",()=>{if(!youtubePlayer){if(youtubeQueue.length)playQueueItem(Math.max(0,currentQueueIndex));else{playerMessage("재생할 노래가 없습니다.");return}}else if(playerIsPlaying)youtubePlayer.pauseVideo();else if(currentVideoId)youtubePlayer.playVideo();else if(youtubeQueue.length)playQueueItem(0)});
-$("loadYoutube").addEventListener("click",()=>{
-  const id=extractYoutubeId($("youtubeUrl").value);
-  if(!id){playerMessage("올바른 YouTube 동영상 주소를 입력해 주세요.");return}
-  if(youtubeQueue.some(x=>x.id===id)){playerMessage("이미 목록에 있는 곡입니다.");$("youtubeUrl").value="";return}
+$("loadYoutube").addEventListener("click",event=>{
+  event.preventDefault();
+  event.stopPropagation();
+  const input=$("youtubeUrl");
+  const id=extractYoutubeId(input.value);
+  if(!id){playerMessage("올바른 YouTube 동영상 주소를 입력해 주세요.");input.focus();return}
+  if(youtubeQueue.some(x=>x.id===id)){playerMessage("이미 목록에 있는 곡입니다.");input.value="";return}
+  const wasEmpty=youtubeQueue.length===0;
   youtubeQueue.push({id,title:"YouTube 음악"});
-  persistActiveQueue();renderYoutubeQueue();$("youtubeUrl").value="";
-  if(currentQueueIndex<0&&!playerIsPlaying){playQueueItem(youtubeQueue.length-1);return}
-  playerMessage("목록 끝에 추가했습니다. 현재 재생 중인 곡은 계속됩니다.");
+  persistActiveQueue();renderYoutubeQueue();input.value="";
+  if(wasEmpty||currentQueueIndex<0){
+    playQueueItem(youtubeQueue.length-1);
+    playerMessage("목록에 추가하고 재생을 시작했습니다.");
+    return;
+  }
+  playerMessage("목록 맨 뒤에 추가했습니다. 현재 재생은 중단되지 않습니다.");
+  input.focus();
 });
-$("youtubeUrl").addEventListener("keydown",e=>{if(e.key==="Enter")$("loadYoutube").click()});
+$("youtubeUrl").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("loadYoutube").click()}});
 youtubeQueue=loadYoutubeQueue();presetQueues=loadPresetQueues();renderYoutubeQueue();syncPlayToggle();
