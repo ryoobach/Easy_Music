@@ -480,8 +480,22 @@ $("addPreset").addEventListener("click", () => {
     delete presetQueues[editingId];
     savePresetQueues();
   }
+  // Saving a new clip must never interrupt a track already in progress.
+  // Treat playing, paused, buffering, and not-yet-ready autoplay as an active track.
+  const playerState = youtubePlayer && typeof youtubePlayer.getPlayerState === "function"
+    ? youtubePlayer.getPlayerState()
+    : -1;
+  const preserveCurrentTrack = Boolean(
+    currentVideoId &&
+    currentQueueIndex >= 0 &&
+    (playerIsPlaying || pendingVideoId || pendingAutoPlay || [1, 2, 3].includes(playerState))
+  );
   resetForm();
-  openPlaylistPopup(savedPresetId);
+  if (preserveCurrentTrack) {
+    playerMessage("새 음악 클립을 저장했습니다. 현재 곡이 끝난 뒤 시간 편성에 따라 전환됩니다.");
+  } else {
+    openPlaylistPopup(savedPresetId);
+  }
 });
 
 function showAbout() { $("aboutModal").classList.remove("hidden"); }
