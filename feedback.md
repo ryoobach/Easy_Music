@@ -406,3 +406,11 @@
 - GitHub Actions 웹 빌드 run 46218219651에서 `node --check app.js`가 실패했다.
 - 원인: 재생 오류 처리 함수를 교체하는 과정에서 `startYoutubeVideo` 함수 선언부가 누락되어 함수 인수 부분만 남았다.
 - 함수 선언을 복구하고 동일한 v1.12 버전으로 다시 검증한다. 실패 빌드는 버전 증가로 계산하지 않는다.
+
+
+## 2026-11-29 — YouTube 오류 153 Referer 식별 및 웹 실행 방식 보완 (v1.13)
+- 사용자가 YouTube 공식 도움말의 HTTP Referer 안내를 공유하고 수정을 승인했다. 오류 153은 영상 개별 문제가 아니라 삽입 플레이어 요청에 HTTP Referer 또는 API 클라이언트 식별 정보가 없는 경우다.
+- Google for Developers의 API 클라이언트 식별 문서에 따라 데스크톱 WebView는 앱 ID를 기반으로 한 HTTPS Referer를 보내야 한다. 기존 Electron 코드는 임시 로컬 주소(http://127.0.0.1:<port>/)를 Referer로 사용하고 있어, 이를 앱 ID com.ryoo.easymusic의 HTTPS 식별 주소(https://com.ryoo.easymusic/)로 변경한다. IFrame API의 origin은 실제 로컬 웹뷰 출처를 식별하는 용도이므로 기존 동작을 유지한다.
+- 웹 ZIP을 file://로 직접 열면 브라우저가 정상적인 HTTP Referer를 보낼 수 없다. ZIP에 Windows 실행 스크립트 두 개를 포함한다. 사용자는 압축을 푼 뒤 Start_Easy_Music.cmd를 실행하면 PowerShell 내장 TCP 서버가 127.0.0.1의 임시 포트에서 앱을 제공하고 기본 브라우저를 연다. 브라우저는 페이지 출처를 YouTube 요청의 Referer로 자동 전달한다. 기존 index.html 직접 실행 대신 이 시작 파일을 사용하도록 안내한다.
+- 서버는 로컬 루프백 인터페이스에만 바인딩하며 정적 파일만 제공한다. 사용자 데이터와 localStorage 키는 변경하지 않는다.
+- 앱 표시 버전 1.13, package.json 1.1.3, 웹 ZIP 이름 및 artifact 이름을 일치시킨다. 웹 ZIP만 빌드한다. 실제 재생 성공 여부는 사용자의 재시험으로 확인하며, 빌드 성공만으로 오류 해결을 단정하지 않는다.
