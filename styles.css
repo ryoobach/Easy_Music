@@ -158,12 +158,17 @@
 .queue-grip{color:#9fa2c5;font-size:20px;cursor:grab}.queue-title{flex:1;min-width:0}
 .playlist-footer{display:flex;align-items:center;justify-content:center;gap:12px;padding-top:18px;margin-top:18px;border-top:1px solid #ffffff18;color:var(--muted);font-size:12px}
 .play-pause-toggle{width:58px;height:58px;border:0;border-radius:50%;background:linear-gradient(140deg,#4bd6e7,#a17cff,#ff9acb);color:#17152c;font-size:25px;font-weight:800;cursor:pointer;box-shadow:0 6px 20px #0004}
-.youtube-player-wrap{position:fixed;z-index:31;right:16px;bottom:92px;width:min(340px,calc(100vw - 32px));aspect-ratio:16/9;border:1px solid #ffffff30;border-radius:14px;overflow:hidden;background:#080916;box-shadow:0 12px 40px #0009}
-.youtube-player-wrap iframe{width:100%;height:100%;border:0}
-@media(max-width:600px){.playlist-card{padding:20px 16px;border-radius:18px}.youtube-player-wrap{right:10px;bottom:84px;width:min(250px,calc(100vw - 20px))}}
+.youtube-player-wrap{position:fixed;z-index:31;right:16px;bottom:92px;width:min(390px,calc(100vw - 32px));height:auto;display:flex;align-items:stretch;gap:8px;padding:8px;border:1px solid #ffffff30;border-radius:14px;overflow:hidden;background:#080916;box-shadow:0 12px 40px #0009}
+.youtube-video-stage{flex:1;min-width:0;aspect-ratio:16/9;overflow:hidden;border-radius:8px;background:#080916}
+.youtube-video-stage #youtubePlayer,.youtube-video-stage iframe{width:100%;height:100%;border:0}
+.youtube-volume-control{width:34px;flex:0 0 34px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:2px 0;color:#d9dcf6;font-size:12px}
+.youtube-volume-control input{width:18px;height:calc(100% - 30px);min-height:82px;margin:0;writing-mode:vertical-lr;direction:rtl;accent-color:#55d9e8;cursor:pointer;touch-action:pan-y}
+@media(max-width:600px){.playlist-card{padding:20px 16px;border-radius:18px}.youtube-player-wrap{right:10px;bottom:84px;width:min(310px,calc(100vw - 20px));gap:5px;padding:6px}.youtube-volume-control{width:28px;flex-basis:28px}}
 
 .playlist-add-row{display:flex;gap:8px;margin:10px 0 6px}
 .playlist-add-row input{flex:1;min-width:0;background:#111229;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px 12px;font:inherit;font-size:13px}
 .playlist-add-row .primary{padding:9px 13px;white-space:nowrap}
 .playlist-status{color:var(--muted);font-size:11px;margin:6px 0 12px;min-height:16px}
 @media(max-width:440px){.playlist-add-row{flex-direction:column}.playlist-add-row .primary{width:100%}}
+
+.playlist-add-row{position:sticky;top:0;z-index:2;background:#1d1d36;padding:6px 0;border-radius:8px;pointer-events:auto}.playlist-add-row input,.playlist-add-row button{pointer-events:auto;position:relative;z-index:3}
