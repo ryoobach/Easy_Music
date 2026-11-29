@@ -20,13 +20,13 @@ jobs:
           test -s feedback.md
           node --check app.js
           python -m json.tool manifest.json > /dev/null
-          grep -q '버전 1.21' index.html
+          grep -q '버전 1.22' index.html
           test -s Start_Easy_Music.cmd
           test -s start-easy-music.ps1
           test -s 00_실행하기.cmd
           test -s 실행방법.txt
-          grep -q 'zip -r ../Easy_Music_v1.21_web.zip' .github/workflows/build.yml
-          grep -q 'path: Easy_Music_v1.21_web.zip' .github/workflows/build.yml
+          grep -q 'zip -r ../Easy_Music_v1.22_web.zip' .github/workflows/build.yml
+          grep -q 'path: Easy_Music_v1.22_web.zip' .github/workflows/build.yml
           grep -q '검색 제외단어' index.html
           grep -q 'matchesUserExcludedWords' app.js
       - uses: actions/setup-node@v4
@@ -43,9 +43,9 @@ jobs:
           cp assets/icon.svg assets/our-icon.png dist/assets/
           cp BUILD_GUIDELINES.md feedback.md README.md Start_Easy_Music.cmd start-easy-music.ps1 00_실행하기.cmd 실행방법.txt dist/
           cd dist
-          zip -r ../Easy_Music_v1.21_web.zip .
+          zip -r ../Easy_Music_v1.22_web.zip .
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_v1.21_web
-          path: Easy_Music_v1.21_web.zip
+          name: Easy_Music_v1.22_web
+          path: Easy_Music_v1.22_web.zip
           if-no-files-found: error
