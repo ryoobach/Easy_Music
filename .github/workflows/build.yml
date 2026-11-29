@@ -20,8 +20,8 @@ jobs:
           test -s feedback.md
           node --check app.js
           python -m json.tool manifest.json > /dev/null
-          grep -q '버전 1.07' index.html
-          grep -q 'Easy_Music_v1.07_web.zip' .github/workflows/build.yml
+          grep -q '버전 1.08' index.html
+          grep -q 'Easy_Music_v1.08_web.zip' .github/workflows/build.yml
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -36,9 +36,9 @@ jobs:
           cp assets/icon.svg assets/our-icon.png dist/assets/
           cp BUILD_GUIDELINES.md feedback.md README.md dist/
           cd dist
-          zip -r ../Easy_Music_v1.07_web.zip .
+          zip -r ../Easy_Music_v1.08_web.zip .
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_v1.07_web
-          path: Easy_Music_v1.07_web.zip
+          name: Easy_Music_v1.08_web
+          path: Easy_Music_v1.08_web.zip
           if-no-files-found: error
