@@ -28,6 +28,13 @@ function loadState() {
   }
 }
 const state = loadState();
+const WINAMP_OUTPUT_KEY = "easyMusic.winampOutput";
+function bindWinampOutputPreference() {
+  const toggle = $("winampOutput");
+  if (!toggle) return;
+  try { toggle.checked = localStorage.getItem(WINAMP_OUTPUT_KEY) === "true"; } catch {}
+  toggle.addEventListener("change", () => { try { localStorage.setItem(WINAMP_OUTPUT_KEY, String(toggle.checked)); } catch {} });
+}
 let mode = "all";
 let editingId = null;
 let activePresetId = null;
@@ -416,6 +423,7 @@ window.addEventListener("keydown", event => {
 window.addEventListener("click", event => {
   if (!event.target.closest("#contextMenu") && !event.target.closest(".preset")) $("contextMenu").classList.add("hidden");
 });
+bindWinampOutputPreference();
 renderAllChips();
 renderBpm("minBpm", bpmMin, 80);
 renderBpm("maxBpm", bpmMax, 130);

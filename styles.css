@@ -172,3 +172,13 @@
 @media(max-width:440px){.playlist-add-row{flex-direction:column}.playlist-add-row .primary{width:100%}}
 
 .playlist-add-row{position:sticky;top:0;z-index:2;background:#1d1d36;padding:6px 0;border-radius:8px;pointer-events:auto}.playlist-add-row input,.playlist-add-row button{pointer-events:auto;position:relative;z-index:3}
+
+/* v1.11: align saved schedule title and helper text */
+.section-heading-main{min-width:0;flex:1}
+.saved-title-line{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.saved-title-line h2,.saved-title-line p{margin:0}
+.saved-title-line p{font-size:13px;color:var(--muted);line-height:1.5}
+.winamp-output-toggle{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;font-size:13px;font-weight:700;color:var(--text);cursor:pointer}
+.winamp-output-toggle input{width:17px;height:17px;margin:0;accent-color:#8f7af0;cursor:pointer}
+.winamp-output-note{margin:-12px 0 18px;color:var(--muted);font-size:11px;line-height:1.4}
+@media(max-width:600px){.saved-title-line{gap:8px}.winamp-output-toggle{font-size:12px;gap:6px}}
