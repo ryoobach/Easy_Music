@@ -5,7 +5,7 @@ $listener.Start()
 $port = $listener.LocalEndpoint.Port
 $url = "http://127.0.0.1:$port/"
 Write-Host "Easy Music is running at $url"
-Write-Host "이 창을 닫으면 Easy Music 웹 서버가 종료됩니다."
+Write-Host "Keep this window open. Closing it will stop the Easy Music web server."
 Start-Process $url
 
 $mime = @{
@@ -58,7 +58,7 @@ try {
       if ($parts[0] -ne "HEAD" -and $body.Length -gt 0) { $stream.Write($body, 0, $body.Length) }
       $stream.Flush()
     } catch {
-      Write-Host "요청 처리 오류: $($_.Exception.Message)"
+      Write-Host "Request handling error: $($_.Exception.Message)"
     } finally {
       $client.Close()
     }
