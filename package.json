@@ -1,6 +1,6 @@
 {
   "name": "easy-music",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "private": true,
   "description": "Easy Music desktop and Android application",
   "main": "electron/main.cjs",
@@ -22,28 +22,8 @@
   "build": {
     "appId": "com.ryoo.easymusic",
     "productName": "Easy Music",
-    "directories": {
-      "output": "release"
-    },
-    "files": [
-      "index.html",
-      "styles.css",
-      "app.js",
-      "manifest.json",
-      "assets/**/*",
-      "electron/**/*",
-      "package.json"
-    ],
-    "win": {
-      "target": [
-        {
-          "target": "zip",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "assets/icon.ico"
-    }
+    "directories": {"output": "release"},
+    "files": ["index.html","styles.css","app.js","manifest.json","assets/**/*","electron/**/*","package.json"],
+    "win": {"target": [{"target": "zip","arch": ["x64"]}],"icon": "assets/icon.ico"}
   }
 }
