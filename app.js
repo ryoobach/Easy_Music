@@ -15,13 +15,15 @@ function loadState() {
     const removedBuiltInGenres = new Set(["트로트", "재즈", "클래식", "힙합·랩"]);
     const customChoices = Object.fromEntries(Object.keys(defaults).map(k => {
       const prior = Array.isArray(saved.customChoices?.[k]) ? saved.customChoices[k] : (Array.isArray(saved.choices?.[k]) ? saved.choices[k].filter(v => !defaults[k].includes(v)) : []);
-      return [k, [...new Set(prior.filter(v => !defaults[k].includes(v) && !(k === "genres" && removedBuiltInGenres.has(v))))]];
+      // A removed built-in may still be a user-added custom value (for example, 트로트).
+      return [k, [...new Set(prior.filter(v => !defaults[k].includes(v)))]];
     }));
     const choices = Object.fromEntries(Object.keys(defaults).map(k => {
       const prior = Array.isArray(saved.choices?.[k]) ? saved.choices[k] : defaults[k];
-      return [k, [...new Set([...defaults[k], ...prior].filter(v => !(k === "genres" && removedBuiltInGenres.has(v))))]];
+      return [k, [...new Set([...defaults[k], ...prior].filter(v => !(k === "genres" && removedBuiltInGenres.has(v) && !customChoices[k].includes(v))))]];
     }));
-    const presets = Array.isArray(saved.presets) ? saved.presets.map(p => p && Array.isArray(p.genres) ? {...p, genres:p.genres.filter(v => !removedBuiltInGenres.has(v))} : p) : [];
+    // Preserve every saved preset condition, including custom genres that share a former built-in label.
+    const presets = Array.isArray(saved.presets) ? saved.presets : [];
     return { presets, customChoices, choices };
   } catch {
     return { presets: [], customChoices: Object.fromEntries(Object.keys(defaults).map(k => [k, []])), choices: structuredClone(defaults) };
