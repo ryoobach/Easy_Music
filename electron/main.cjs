@@ -6,6 +6,8 @@ const path = require('node:path');
 app.setName('Easy Music');
 
 const appRoot = path.resolve(__dirname, '..');
+// YouTube requires desktop WebView clients to identify themselves with an HTTPS app ID.
+const youtubeAppReferer = 'https://com.ryoo.easymusic/';
 const mimeTypes = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -86,7 +88,7 @@ function createWindow() {
       'https://*.googlevideo.com/*'
     ]
   }, (details, callback) => {
-    const requestHeaders = { ...details.requestHeaders, Referer: appUrl };
+    const requestHeaders = { ...details.requestHeaders, Referer: youtubeAppReferer };
     callback({ requestHeaders });
   });
 
