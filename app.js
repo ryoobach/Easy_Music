@@ -467,7 +467,7 @@ function buildPresetSearchQuery(p){
   parts.push("music");
   return [...new Set(parts.join(" ").split(/\s+/).filter(Boolean))].join(" ");
 }
-const COMPILATION_TITLE_FILTER=/(연속\s*듣기|재생목록|플레이\s*목록|곡\s*리스트|노래\s*플레이리스트|연속\s*재생|무한\s*재생|메들리|모음곡|노래\s*모음|곡\s*모음|음악\s*모음|명곡\s*모음|인기가요\s*모음|플레이\s*리스트|플레이리스트|전곡\s*듣기|전곡\s*재생|全曲|作業用|作業用bgm|作業用BGM|作業用音楽|1\s*시간|2\s*시간|3\s*시간|4\s*시간|5\s*시간|6\s*시간|8\s*시간|10\s*시간|30\s*분|60\s*분|120\s*분|논스톱|모음\s*영상|노래\s*리스트|음악\s*리스트|인기곡\s*모음|히트곡|명곡\s*모음|가요\s*모음|베스트\s*곡|top\s*\d+|best\s*\d+|\d{1,3}\s*(?:곡|songs?|tracks?)|(?:곡|songs?|tracks?)\s*\d{1,3}|mix|radio|non[- ]?stop|medley|playlist|compilation|full\s*album|continuous\s*(play|music)|long\s*play|greatest\s*hits|best\s*songs|song\s*collection|music\s*collection)/i;
+const COMPILATION_TITLE_FILTER=/(연속\s*듣기|재생목록|플레이\s*목록|곡\s*리스트|노래\s*플레이리스트|연속\s*재생|무한\s*재생|메들리|모음곡|노래\s*모음|곡\s*모음|음악\s*모음|명곡\s*모음|인기가요\s*모음|플레이\s*리스트|플레이리스트|전곡\s*듣기|전곡\s*재생|全曲|作業用|作業用bgm|作業用BGM|作業用音楽|1\s*시간|2\s*시간|3\s*시간|4\s*시간|5\s*시간|6\s*시간|8\s*시간|10\s*시간|30\s*분|60\s*분|120\s*분|논스톱|모음\s*영상|노래\s*리스트|음악\s*리스트|인기곡\s*모음|히트곡|명곡\s*모음|가요\s*모음|베스트\s*곡|top\s*\d+|best\s*\d+|\d{1,3}\s*(?:곡|songs?|tracks?)|(?:곡|songs?|tracks?)\s*\d{1,3}|음악\s*예능|음악\s*토크|토크쇼|토크\s*클립|방송\s*클립|방송\s*하이라이트|하이라이트|선공개|비하인드|패널|심사위원|진행자|출연진|출연자\s*토크|게스트\s*토크|인터뷰|리액션|예능\s*클립|예고편|티저|making\s*film|behind\s*the\s*scenes|interview|reaction|talk\s*show|panelists?|highlight|preview|teaser|mix|radio|non[- ]?stop|medley|playlist|compilation|full\s*album|continuous\s*(play|music)|long\s*play|greatest\s*hits|best\s*songs|song\s*collection|music\s*collection)/i;
 function isSingleSongResult(x){
   if(!x||x.type!=="video"||!/^[A-Za-z0-9_-]{11}$/.test(x.videoId||""))return false;
   const title=String(x.title||"");
@@ -476,7 +476,8 @@ function isSingleSongResult(x){
     .replace(/<br\s*\/?\s*>/gi,"\n")
     .replace(/<[^>]*>/g," ")
     .replace(/&nbsp;/gi," ");
-  if(/트랙\s*리스트|track\s*list|set\s*list|재생\s*목록|여러\s*곡|수록곡|곡\s*모음|playlist|medley|non[- ]?stop/i.test(description.slice(0,2500)))return false;
+  const descriptionHead=description.slice(0,3500);
+  if(/트랙\s*리스트|track\s*list|set\s*list|재생\s*목록|여러\s*곡|수록곡|곡\s*모음|playlist|medley|non[- ]?stop|음악\s*예능|음악\s*토크|토크쇼|방송\s*클립|방송\s*하이라이트|패널|심사위원|출연진|출연자\s*토크|게스트\s*토크|인터뷰|리액션|예능\s*클립|behind\s*the\s*scenes|interview|reaction|talk\s*show|panelists?|highlight|preview|teaser/i.test(descriptionHead))return false;
   const chapterLines=description.match(/^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}\s+\S+/gm)||[];
   if(chapterLines.length>=2)return false;
   const seconds=Number(x.lengthSeconds);
