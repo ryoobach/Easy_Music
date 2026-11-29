@@ -410,11 +410,29 @@ showAbout();
 /* YouTube official IFrame Player API and playlist popup */
 const YT_QUEUE_KEY="easyMusic.youtubeQueue";
 const PRESET_QUEUES_KEY="easyMusic.presetQueues";
+const PRESET_QUEUE_FILTER_VERSION="2";
 let youtubeQueue=[],currentQueueIndex=-1,youtubePlayer=null,youtubeApiReady=false,pendingVideoId=null,pendingAutoPlay=false,currentVideoId=null,activePlaylistPresetId=null,playerIsPlaying=false,queuePressTimer=null,queueLongPressed=false,draggedQueueIndex=-1,consecutivePlaybackErrors=0;
 let presetQueues={};
 function loadYoutubeQueue(){try{const v=JSON.parse(localStorage.getItem(YT_QUEUE_KEY)||"[]");return Array.isArray(v)?v.filter(x=>x&&/^[A-Za-z0-9_-]{11}$/.test(x.id)):[]}catch{return[]}}
 function saveYoutubeQueue(){localStorage.setItem(YT_QUEUE_KEY,JSON.stringify(youtubeQueue))}
-function loadPresetQueues(){try{const v=JSON.parse(localStorage.getItem(PRESET_QUEUES_KEY)||"{}");return v&&typeof v==="object"?v:{}}catch{return{}}}
+function loadPresetQueues(){
+  try{
+    const savedVersion=localStorage.getItem("easyMusic.presetQueueFilterVersion");
+    if(savedVersion!==PRESET_QUEUE_FILTER_VERSION){
+      localStorage.removeItem(PRESET_QUEUES_KEY);
+      localStorage.setItem("easyMusic.presetQueueFilterVersion",PRESET_QUEUE_FILTER_VERSION);
+      return {};
+    }
+    const v=JSON.parse(localStorage.getItem(PRESET_QUEUES_KEY)||"{}");
+    if(!v||typeof v!=="object")return {};
+    const clean={};
+    for(const [key,items] of Object.entries(v)){
+      if(!Array.isArray(items))continue;
+      clean[key]=items.filter(item=>item&&/^[A-Za-z0-9_-]{11}$/.test(item.id||"")&&!COMPILATION_TITLE_FILTER.test(String(item.title||"")));
+    }
+    return clean;
+  }catch{return{}}
+}
 function savePresetQueues(){localStorage.setItem(PRESET_QUEUES_KEY,JSON.stringify(presetQueues))}
 function extractYoutubeId(raw){try{const u=new URL(raw.trim());if(!["youtube.com","www.youtube.com","m.youtube.com","youtu.be","www.youtu.be","youtube-nocookie.com","www.youtube-nocookie.com"].includes(u.hostname))return null;let id="";if(u.hostname.includes("youtu.be"))id=u.pathname.split("/").filter(Boolean)[0]||"";else if(u.pathname==="/watch")id=u.searchParams.get("v")||"";else if(/^\/(embed|shorts|live)\//.test(u.pathname))id=u.pathname.split("/")[2]||"";return/^[A-Za-z0-9_-]{11}$/.test(id)?id:null}catch{return null}}
 function playerMessage(v){$("playerMessage").textContent=v}
