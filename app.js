@@ -509,7 +509,7 @@ showAbout();
 /* YouTube official IFrame Player API and playlist popup */
 const YT_QUEUE_KEY="easyMusic.youtubeQueue";
 const PRESET_QUEUES_KEY="easyMusic.presetQueues";
-const PRESET_QUEUE_FILTER_VERSION="7";
+const PRESET_QUEUE_FILTER_VERSION="8";
 let youtubeQueue=[],currentQueueIndex=-1,youtubePlayer=null,youtubeApiReady=false,pendingVideoId=null,pendingAutoPlay=false,currentVideoId=null,activePlaylistPresetId=null,playerIsPlaying=false,queuePressTimer=null,queueLongPressed=false,draggedQueueIndex=-1,consecutivePlaybackErrors=0;
 let presetQueues={};
 let searchFilterGeneration=0;
@@ -667,6 +667,13 @@ function normalizeSongDedupeKey(title){
     .replace(/[^\p{L}\p{N}]+/gu,"")
     .trim();
 }
+const DPRK_PROPAGANDA_TITLE_FILTER=/(?:북한|북조선|조선민주주의인민공화국|조선인민군|조선중앙tv|조선중앙텔레비죤|우리민족끼리|내나라|주체사상|우리식\s*사회주의|공화국찬가|김일성|김정일|김정은|수령님|장군님|위대한\s*영도자|인민의\s*어버이|혁명의\s*수도|모란봉악단|보천보전자악단|은하수관현악단|조선의\s*별|조선의\s*힘|사회주의\s*조국|인민의\s*낙원|조국찬가|조선\s*노래|북한\s*노래|북한\s*음악|혁명\s*가요|충성\s*맹세|수령\s*찬양|장군\s*찬양|김정은\s*찬양|김일성\s*찬양|김정일\s*찬양)/i;
+const DPRK_PROPAGANDA_CONTEXT_FILTER=/(?:북한|북조선|조선민주주의인민공화국|조선중앙tv|우리민족끼리|주체사상|김일성|김정일|김정은|수령님|장군님|모란봉악단|보천보전자악단|은하수관현악단)[\s\S]{0,100}(?:찬양|칭송|충성|영도|위대|영광|승리|혁명|선전|찬가|송가|맹세|장군|수령)|(?:찬양|칭송|충성|영도|위대|영광|승리|혁명|선전|찬가|송가|맹세)[\s\S]{0,100}(?:북한|북조선|조선민주주의인민공화국|조선중앙tv|우리민족끼리|주체사상|김일성|김정일|김정은|수령님|장군님)/i;
+function isDprkPropagandaResult(x,title,description){
+  const author=String(x.author||x.authorName||"");
+  const combined=title+"\n"+description.slice(0,1800)+"\n"+author;
+  return DPRK_PROPAGANDA_TITLE_FILTER.test(title)||DPRK_PROPAGANDA_CONTEXT_FILTER.test(combined);
+}
 function isSingleSongResult(x){
   if(!x||x.type!=="video"||!/^[A-Za-z0-9_-]{11}$/.test(x.videoId||""))return false;
   const title=String(x.title||"");
@@ -676,6 +683,7 @@ function isSingleSongResult(x){
     .replace(/<[^>]*>/g," ")
     .replace(/&nbsp;/gi," ");
   const descriptionHead=description.slice(0,3500);
+  if(isDprkPropagandaResult(x,title,descriptionHead))return false;
   if(matchesUserExcludedWords(title+"\\n"+descriptionHead))return false;
   if(/트랙\s*리스트|track\s*list|set\s*list|재생\s*목록|여러\s*곡|수록곡|곡\s*모음|playlist|medley|non[- ]?stop|음악\s*예능|음악\s*토크|토크쇼|방송\s*클립|방송\s*하이라이트|패널|심사위원|출연진|출연자\s*토크|게스트\s*토크|인터뷰|리액션|예능\s*클립|behind\s*the\s*scenes|interview|reaction|talk\s*show|panelists?|highlight|preview|teaser/i.test(descriptionHead))return false;
   const chapterLines=description.match(/^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}\s+\S+/gm)||[];
