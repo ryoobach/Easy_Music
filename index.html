@@ -33,6 +33,17 @@
       <div class="field"><div class="field-body"><button type="button" id="random-vocals" class="random-toggle" aria-pressed="false">랜덤</button><div id="vocals" class="chips"></div></div></div>
       <div class="field"><div class="field-body"><button type="button" id="random-genres" class="random-toggle" aria-pressed="false">랜덤</button><div id="genres" class="chips"></div></div></div>
     </div>
+    <div class="excluded-words-panel">
+      <div class="excluded-words-heading">
+        <label for="excludedWordInput">검색 제외단어</label>
+        <span>제목이나 설명에 포함된 영상은 검색 목록에서 제외합니다.</span>
+      </div>
+      <div class="excluded-word-entry">
+        <input id="excludedWordInput" type="text" placeholder="제외할 단어 입력 (여러 단어는 쉼표로 구분)" aria-label="검색 제외단어 입력">
+        <button id="addExcludedWord" type="button" class="primary">＋ 추가</button>
+      </div>
+      <div id="excludedWordList" class="excluded-word-list" aria-live="polite"></div>
+    </div>
     <button id="addPreset" class="primary wide">＋ 리스트에 추가</button>
   </section>
   <section class="panel saved-panel"><div class="section-heading"><div class="section-heading-main"><div class="saved-title-line"><h2>내 음악 편성표</h2><p>항목을 길게 눌러 수정. 삭제</p></div></div><span id="presetCount" class="count">0개</span></div><div id="presetList" class="preset-list"></div></section>
@@ -59,7 +70,7 @@
     <img class="about-icon" src="assets/icon.svg" alt="Easy Music 앱 아이콘">
     <div class="about-app-info">
       <h2>Easy Music</h2>
-      <p class="version">버전 1.13</p>
+      <p class="version">버전 1.14</p>
       <p class="development-date">개발일 2026.11.29</p>
       <p class="creator-line"><img class="creator-brand-icon" src="assets/our-icon.png" alt="최피디 JS 아이콘">Ryoo Jaesang &amp; 최피디</p>
     </div>

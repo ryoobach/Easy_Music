@@ -28,6 +28,80 @@ function loadState() {
   }
 }
 const state = loadState();
+const EXCLUDED_WORDS_KEY = "easyMusic.excludedWords";
+function loadExcludedWords() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(EXCLUDED_WORDS_KEY) || "[]");
+    return Array.isArray(saved) ? [...new Set(saved.map(v => String(v).trim()).filter(Boolean))] : [];
+  } catch { return []; }
+}
+let excludedWords = loadExcludedWords();
+function saveExcludedWords() {
+  try { localStorage.setItem(EXCLUDED_WORDS_KEY, JSON.stringify(excludedWords)); } catch {}
+}
+function normalizeFilterText(value) {
+  return String(value || "").normalize("NFKC").toLocaleLowerCase();
+}
+function matchesUserExcludedWords(value) {
+  const text = normalizeFilterText(value);
+  return excludedWords.some(word => text.includes(normalizeFilterText(word)));
+}
+function renderExcludedWords() {
+  const list = $("excludedWordList");
+  if (!list) return;
+  list.replaceChildren();
+  if (!excludedWords.length) {
+    const empty = document.createElement("span");
+    empty.className = "excluded-word-empty";
+    empty.textContent = "등록된 제외단어가 없습니다.";
+    list.append(empty);
+    return;
+  }
+  excludedWords.forEach(word => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "excluded-word-chip";
+    chip.textContent = word + " ×";
+    chip.title = "눌러서 제외단어 삭제";
+    chip.setAttribute("aria-label", word + " 제외단어 삭제");
+    chip.addEventListener("click", () => {
+      excludedWords = excludedWords.filter(item => item !== word);
+      saveExcludedWords();
+      renderExcludedWords();
+      resetAutomaticSearchQueuesForExcludedWords();
+    });
+    list.append(chip);
+  });
+}
+function addExcludedWords() {
+  const input = $("excludedWordInput");
+  const additions = input.value.split(/[,;\n]+/).map(value => value.trim()).filter(Boolean);
+  if (!additions.length) { input.focus(); return; }
+  const existing = new Set(excludedWords.map(normalizeFilterText));
+  const fresh = additions.filter(value => {
+    const key = normalizeFilterText(value);
+    if (existing.has(key)) return false;
+    existing.add(key);
+    return true;
+  });
+  if (!fresh.length) {
+    alert("이미 등록된 제외단어입니다.");
+    input.select();
+    return;
+  }
+  excludedWords = [...excludedWords, ...fresh];
+  saveExcludedWords();
+  renderExcludedWords();
+  input.value = "";
+  resetAutomaticSearchQueuesForExcludedWords();
+}
+function bindExcludedWords() {
+  $("addExcludedWord").addEventListener("click", addExcludedWords);
+  $("excludedWordInput").addEventListener("keydown", event => {
+    if (event.key === "Enter") { event.preventDefault(); addExcludedWords(); }
+  });
+  renderExcludedWords();
+}
 const WINAMP_OUTPUT_KEY = "easyMusic.winampOutput";
 function bindWinampOutputPreference() {
   const toggle = $("winampOutput");
@@ -424,6 +498,7 @@ window.addEventListener("click", event => {
   if (!event.target.closest("#contextMenu") && !event.target.closest(".preset")) $("contextMenu").classList.add("hidden");
 });
 bindWinampOutputPreference();
+bindExcludedWords();
 renderAllChips();
 renderBpm("minBpm", bpmMin, 80);
 renderBpm("maxBpm", bpmMax, 130);
@@ -434,9 +509,25 @@ showAbout();
 /* YouTube official IFrame Player API and playlist popup */
 const YT_QUEUE_KEY="easyMusic.youtubeQueue";
 const PRESET_QUEUES_KEY="easyMusic.presetQueues";
-const PRESET_QUEUE_FILTER_VERSION="5";
+const PRESET_QUEUE_FILTER_VERSION="6";
 let youtubeQueue=[],currentQueueIndex=-1,youtubePlayer=null,youtubeApiReady=false,pendingVideoId=null,pendingAutoPlay=false,currentVideoId=null,activePlaylistPresetId=null,playerIsPlaying=false,queuePressTimer=null,queueLongPressed=false,draggedQueueIndex=-1,consecutivePlaybackErrors=0;
 let presetQueues={};
+let searchFilterGeneration=0;
+function resetAutomaticSearchQueuesForExcludedWords() {
+  searchFilterGeneration++;
+  presetQueues = {};
+  savePresetQueues();
+  if (!activePlaylistPresetId) return;
+  const currentItem = currentQueueIndex >= 0 ? youtubeQueue[currentQueueIndex] : null;
+  youtubeQueue = currentItem ? [currentItem] : [];
+  currentQueueIndex = currentItem ? 0 : -1;
+  queueRefillPage = 1;
+  persistActiveQueue();
+  renderYoutubeQueue();
+  playerMessage(currentItem
+    ? "제외단어를 변경했습니다. 현재 곡이 끝나면 새 조건으로 검색합니다."
+    : "제외단어를 변경했습니다. 목록을 다시 열면 새 조건으로 검색합니다.");
+}
 function loadYoutubeQueue(){try{const v=JSON.parse(localStorage.getItem(YT_QUEUE_KEY)||"[]");if(!Array.isArray(v))return[];const seen=new Set();return v.filter(x=>{if(!x||!/^[A-Za-z0-9_-]{11}$/.test(x.id)||seen.has(x.id)||isKnownUnplayable(x.id))return false;seen.add(x.id);return true})}catch{return[]}}
 function saveYoutubeQueue(){localStorage.setItem(YT_QUEUE_KEY,JSON.stringify(youtubeQueue))}
 const UNPLAYABLE_VIDEO_KEY="easyMusic.unplayableVideos";
@@ -474,7 +565,7 @@ function loadPresetQueues(){
     for(const [key,items] of Object.entries(v)){
       if(!Array.isArray(items))continue;
       const seen=new Set();
-      clean[key]=items.filter(item=>{if(!item||!/^[A-Za-z0-9_-]{11}$/.test(item.id||"")||seen.has(item.id)||isKnownUnplayable(item.id)||COMPILATION_TITLE_FILTER.test(String(item.title||"")))return false;seen.add(item.id);return true});
+      clean[key]=items.filter(item=>{if(!item||!/^[A-Za-z0-9_-]{11}$/.test(item.id||"")||seen.has(item.id)||isKnownUnplayable(item.id)||COMPILATION_TITLE_FILTER.test(String(item.title||""))||matchesUserExcludedWords(item.title||""))return false;seen.add(item.id);return true});
     }
     return clean;
   }catch{return{}}
@@ -569,6 +660,7 @@ function isSingleSongResult(x){
     .replace(/<[^>]*>/g," ")
     .replace(/&nbsp;/gi," ");
   const descriptionHead=description.slice(0,3500);
+  if(matchesUserExcludedWords(title+"\\n"+descriptionHead))return false;
   if(/트랙\s*리스트|track\s*list|set\s*list|재생\s*목록|여러\s*곡|수록곡|곡\s*모음|playlist|medley|non[- ]?stop|음악\s*예능|음악\s*토크|토크쇼|방송\s*클립|방송\s*하이라이트|패널|심사위원|출연진|출연자\s*토크|게스트\s*토크|인터뷰|리액션|예능\s*클립|behind\s*the\s*scenes|interview|reaction|talk\s*show|panelists?|highlight|preview|teaser/i.test(descriptionHead))return false;
   const chapterLines=description.match(/^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}\s+\S+/gm)||[];
   if(chapterLines.length>=2)return false;
@@ -578,6 +670,7 @@ function isSingleSongResult(x){
   return true;
 }
 async function searchPresetSongs(p,excludeIds=[],startPage=1,limit=20){
+  const generation=searchFilterGeneration;
   const query=buildPresetSearchQuery(p),errors=[],excluded=new Set([...excludeIds,...Object.keys(unplayableVideos)]),target=[];
   let nextPage=startPage;
   for(const base of SEARCH_INSTANCES){
@@ -599,7 +692,7 @@ async function searchPresetSongs(p,excludeIds=[],startPage=1,limit=20){
         if(data.length===0)break;
       }catch(error){errors.push(base+" page "+page+": "+error.message);break}
     }
-    if(items.length)return {query,items:items.slice(0,limit),source:base,nextPage};
+    if(items.length){if(generation!==searchFilterGeneration)throw new Error("검색 제외단어가 변경되었습니다. 다시 검색해 주세요.");return {query,items:items.slice(0,limit),source:base,nextPage};}
   }
   throw new Error(errors.join(" / ")||"중복되지 않는 새 개별 곡을 찾지 못했습니다.");
 }
