@@ -31,10 +31,15 @@ jobs:
           grep -q 'searchTopic' index.html
           grep -Fq 'parseSearchTopic' app.js
           grep -Fq 'matchesTopicExclusions' app.js
+          grep -Fq 'safeExclusions.some' app.js
+          ! grep -Fq 'filter(isSingleSongResult)' app.js
+          grep -Fq 'filter(item=>isSingleSongResult(item, []))' app.js
           ! grep -Fq '([+-])' app.js
           ! grep -q 'id="decades"' index.html
           grep -Fq -- '--user-data-dir=' start-easy-music.ps1
           grep -Fq 'browserProcess.HasExited' start-easy-music.ps1
+          grep -Fq 'taskkill.exe /PID' start-easy-music.ps1
+          grep -Fq 'Remove-Item -LiteralPath $profileRoot' start-easy-music.ps1
           grep -Fq 'localServer.closeAllConnections()' electron/main.cjs
       - uses: actions/setup-node@v4
         with:
