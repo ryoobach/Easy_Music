@@ -1,4 +1,5 @@
 @echo off
-title Easy Music - Web
-powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0start-easy-music.ps1"
-if errorlevel 1 pause
+title Easy Music
+rem Run the local HTTP server without leaving a console window open.
+start "" powershell.exe -NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "%~dp0start-easy-music.ps1"
+exit /b 0
