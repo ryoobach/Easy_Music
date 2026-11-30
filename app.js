@@ -93,6 +93,7 @@ async function setWinampOutput(enabled) {
     await native.winampVolume(Number($("youtubeVolume")?.value || 70));
     renderYoutubeQueue();
     syncPlayToggle();
+    if (startIndex >= 0 && youtubeQueue.length - startIndex - 1 <= 5) refillPresetQueue();
     playerMessage(startIndex >= 0
       ? "Winamp 재생목록에 곡을 보내고 Winamp에서 재생합니다."
       : "Winamp가 실행됐습니다. 곡을 추가하면 Winamp 재생목록으로 보냅니다.");
