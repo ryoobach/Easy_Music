@@ -1,4 +1,53 @@
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById(id);\n\nconst diagnosticLogEntries = [];
+function recordDiagnosticLog(level, message, detail = "") {
+  const entry = {
+    time: new Date().toLocaleString("ko-KR", { hour12: false }),
+    level: String(level || "INFO").toUpperCase(),
+    message: String(message || ""),
+    detail: String(detail || "")
+  };
+  diagnosticLogEntries.push(entry);
+  if (diagnosticLogEntries.length > 80) diagnosticLogEntries.shift();
+}
+function buildDiagnosticLog() {
+  const lines = [
+    "Easy Music 진단 로그",
+    "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
+    "앱 버전: 1.56",
+    "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
+    "브라우저: " + navigator.userAgent,
+    "To Winamp 선택: " + Boolean(document.getElementById("winampOutput")?.checked),
+    "Winamp 연결 상태: " + Boolean(winampOutputActive),
+    "",
+    "최근 오류 및 작업 기록:"
+  ];
+  lines.push(...(diagnosticLogEntries.length
+    ? diagnosticLogEntries.map(item => "[" + item.time + "] " + item.level + " " + item.message + (item.detail ? "\\n" + item.detail : ""))
+    : ["현재 세션에 기록된 오류가 없습니다."]));
+  return lines.join("\\n");
+}
+async function copyDiagnosticLog() {
+  const text = buildDiagnosticLog();
+  try {
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+    else {
+      const area = document.createElement("textarea");
+      area.value = text; area.style.position = "fixed"; area.style.opacity = "0";
+      document.body.append(area); area.select();
+      const copied = document.execCommand("copy"); area.remove();
+      if (!copied) throw new Error("클립보드 복사를 허용하지 않았습니다.");
+    }
+    const status = document.getElementById("diagnosticCopyStatus");
+    if (status) status.textContent = "진단 로그를 클립보드에 복사했습니다.";
+  } catch (error) {
+    recordDiagnosticLog("ERROR", "진단 로그 복사 실패", error?.stack || error?.message || String(error));
+    const status = document.getElementById("diagnosticCopyStatus");
+    if (status) status.textContent = "복사 실패: 브라우저의 클립보드 권한을 확인해 주세요.";
+  }
+}
+window.addEventListener("error", event => recordDiagnosticLog("ERROR", event.message || "JavaScript 오류", (event.filename || "") + ":" + (event.lineno || "") + ":" + (event.colno || "") + (event.error?.stack ? "\\n" + event.error.stack : "")));
+window.addEventListener("unhandledrejection", event => recordDiagnosticLog("ERROR", "처리되지 않은 비동기 오류", event.reason?.stack || event.reason?.message || String(event.reason)));
+
 
 const defaults = {
   languages: ["한국어", "영어", "일본어", "중국어"],
@@ -157,6 +206,7 @@ function bindWinampOutputPreference() {
       winampOutputActive = false;
       toggle.checked = true;
       try { localStorage.setItem(WINAMP_OUTPUT_KEY, "true"); } catch {}
+      recordDiagnosticLog("ERROR", "Winamp 연결 실패", error?.stack || error?.message || String(error));
       playerMessage("Winamp 연결 실패: " + error.message + " To Winamp 설정은 유지했습니다. Winamp 설치 상태를 확인한 뒤 체크를 껐다가 다시 켜 주세요.");
     }
   });
@@ -165,6 +215,7 @@ function bindWinampOutputPreference() {
       winampOutputActive = false;
       toggle.checked = true;
       try { localStorage.setItem(WINAMP_OUTPUT_KEY, "true"); } catch {}
+      recordDiagnosticLog("ERROR", "Winamp 자동 연결 실패", error?.stack || error?.message || String(error));
       playerMessage("Winamp 자동 연결 실패: " + error.message + " To Winamp 설정은 유지했습니다. Winamp 설치 상태를 확인한 뒤 체크를 껐다가 다시 켜 주세요.");
     }), 600);
   }
@@ -1295,6 +1346,7 @@ function addSearchResults(mode="selected"){
   if(fresh.length)closeSongSearch();
 }
 function addSelectedSearchResults(){addSearchResults("selected")}
+$("copyDiagnosticLog")?.addEventListener("click", copyDiagnosticLog);
 $("openSongSearch").addEventListener("click",()=>{openSongSearch();runSongSearch()});
 $("songSearchClose").addEventListener("click",closeSongSearch);
 $("songSearchModal").addEventListener("click",event=>{if(event.target===$("songSearchModal"))closeSongSearch()});
