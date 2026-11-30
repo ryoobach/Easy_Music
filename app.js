@@ -1259,7 +1259,7 @@ function addSearchResults(mode="selected"){
     :"선택한 곡은 이미 현재 클립에 들어 있습니다.";
   const playerState=youtubePlayer?.getPlayerState?youtubePlayer.getPlayerState():-1;
   const loadedTrackStillActive=Boolean(currentVideoId&&[1,2,3,5].includes(playerState));
-  if(currentQueueIndex<0&&!loadedTrackStillActive&&youtubeQueue.length)playQueueItem(0);
+  if(currentQueueIndex<0&&(!loadedTrackStillActive||winampOutputActive)&&youtubeQueue.length)playQueueItem(0);
   if(fresh.length)closeSongSearch();
 }
 function addSelectedSearchResults(){addSearchResults("selected")}
