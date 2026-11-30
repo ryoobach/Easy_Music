@@ -33,6 +33,9 @@ jobs:
           grep -Fq 'matchesTopicExclusions' app.js
           ! grep -Fq '([+-])' app.js
           ! grep -q 'id="decades"' index.html
+          grep -Fq -- '--user-data-dir=' start-easy-music.ps1
+          grep -Fq 'browserProcess.HasExited' start-easy-music.ps1
+          grep -Fq 'localServer.closeAllConnections()' electron/main.cjs
       - uses: actions/setup-node@v4
         with:
           node-version: 20
