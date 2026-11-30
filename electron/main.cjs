@@ -151,6 +151,7 @@ ipcMain.handle('winamp:read-log', async () => {
 });
 
 async function handleWinampAudio(req, res, videoId) {
+  appendWinampDiagnostic("오디오 스트림 요청 시작: id=" + videoId + ", method=" + req.method + (req.headers.range ? ", range=" + req.headers.range : ""));
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
     res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Invalid video id');
     return;
@@ -161,19 +162,20 @@ async function handleWinampAudio(req, res, videoId) {
       const metadataResponse = await fetch(base + '/api/v1/videos/' + encodeURIComponent(videoId) + '?region=KR', {
         headers: { Accept: 'application/json' }
       });
-      if (!metadataResponse.ok) { lastError = '음원 정보 요청 실패: HTTP ' + metadataResponse.status; continue; }
+      if (!metadataResponse.ok) { lastError = '음원 정보 요청 실패: HTTP ' + metadataResponse.status; appendWinampDiagnostic("음원 정보 응답 실패: " + base + ", HTTP " + metadataResponse.status); continue; }
       const metadata = await metadataResponse.json();
       const formats = Array.isArray(metadata.adaptiveFormats) ? metadata.adaptiveFormats : [];
       const audioFormats = formats.filter(format => /^audio\/mp4\b/i.test(String(format.type || '')) && format.url)
         .sort((a, b) => (Number(b.bitrate) || 0) - (Number(a.bitrate) || 0));
-      if (!audioFormats.length) { lastError = 'Winamp 호환 AAC 오디오 형식이 없습니다.'; continue; }
+      if (!audioFormats.length) { lastError = 'Winamp 호환 AAC 오디오 형식이 없습니다.'; appendWinampDiagnostic("AAC 오디오 형식 없음: " + base + ", adaptiveFormats=" + formats.length); continue; }
+      appendWinampDiagnostic("AAC 오디오 형식 확인: " + base + ", 후보=" + audioFormats.length);
       for (const format of audioFormats.slice(0, 2)) {
         const requestHeaders = {};
         if (req.headers.range) requestHeaders.Range = req.headers.range;
         const upstream = await fetch(format.url, {
           method: req.method === 'HEAD' ? 'HEAD' : 'GET', headers: requestHeaders, redirect: 'follow'
         });
-        if (!upstream.ok) { lastError = '오디오 스트림 요청 실패: HTTP ' + upstream.status; continue; }
+        if (!upstream.ok) { lastError = '오디오 스트림 요청 실패: HTTP ' + upstream.status; appendWinampDiagnostic("상위 오디오 응답 실패: HTTP " + upstream.status + ", " + base); continue; }
         const headers = {
           'Content-Type': upstream.headers.get('content-type') || format.type || 'audio/mp4',
           'Cache-Control': 'no-store',
@@ -183,6 +185,7 @@ async function handleWinampAudio(req, res, videoId) {
           const value = upstream.headers.get(name);
           if (value) headers[name] = value;
         }
+        appendWinampDiagnostic("오디오 스트림 연결 성공: HTTP " + upstream.status + ", type=" + headers["Content-Type"] + ", length=" + (headers["content-length"] || "unknown"));
         res.writeHead(upstream.status, headers);
         if (req.method === 'HEAD' || !upstream.body) { res.end(); return; }
         const stream = Readable.fromWeb(upstream.body);
@@ -191,8 +194,9 @@ async function handleWinampAudio(req, res, videoId) {
         stream.pipe(res);
         return;
       }
-    } catch (error) { lastError = String(error.message || error); }
+    } catch (error) { lastError = String(error.message || error); appendWinampDiagnostic("오디오 스트림 처리 예외: " + base + ", " + lastError); }
   }
+  appendWinampDiagnostic("오디오 스트림 최종 실패: id=" + videoId + ", " + lastError);
   res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(lastError);
 }
