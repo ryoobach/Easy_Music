@@ -1031,7 +1031,18 @@ $("youtubeVolume").addEventListener("input",event=>{
 });
 $("playlistClose").addEventListener("click",closePlaylistPopup);
 $("playlistModal").addEventListener("click",event=>{if(event.target===$("playlistModal"))closePlaylistPopup()});
-$("playPauseToggle").addEventListener("click",()=>{if(!youtubePlayer){if(youtubeQueue.length)playQueueItem(Math.max(0,currentQueueIndex));else{playerMessage("재생할 노래가 없습니다.");return}}else if(playerIsPlaying)youtubePlayer.pauseVideo();else if(currentVideoId)youtubePlayer.playVideo();else if(youtubeQueue.length)playQueueItem(0)});
+$("playPauseToggle").addEventListener("click",()=>{
+  const state= youtubePlayer?.getPlayerState ? youtubePlayer.getPlayerState() : -1;
+  if(playerIsPlaying||state===YT.PlayerState.PLAYING){youtubePlayer.pauseVideo();return}
+  // Resume the loaded track only while it is still paused/buffering/cued.
+  // If the previous track has ended (or the queue has no current index), start the queue's first item.
+  if(currentQueueIndex>=0&&currentVideoId&&[YT.PlayerState.PAUSED,YT.PlayerState.BUFFERING,YT.PlayerState.CUED].includes(state)){
+    youtubePlayer.playVideo();return;
+  }
+  if(youtubeQueue.length){playQueueItem(0);return}
+  if(currentVideoId&&youtubePlayer){youtubePlayer.playVideo();return}
+  playerMessage("재생할 노래가 없습니다.");
+});
 
 let songSearchResults=[];
 function openSongSearch(){
@@ -1146,7 +1157,9 @@ function addSearchResults(mode="selected"){
   $("songSearchStatus").textContent=fresh.length
     ?fresh.length+"곡을 현재 클립의 재생 대기열 뒤에 추가했습니다."+(fresh.length<selected.length?" 중복 "+(selected.length-fresh.length)+"곡은 제외했습니다.":"")
     :"선택한 곡은 이미 현재 클립에 들어 있습니다.";
-  if(currentQueueIndex<0&&currentVideoId===null&&youtubeQueue.length)playQueueItem(0);
+  const playerState=youtubePlayer?.getPlayerState?youtubePlayer.getPlayerState():-1;
+  const loadedTrackStillActive=Boolean(currentVideoId&&[1,2,3,5].includes(playerState));
+  if(currentQueueIndex<0&&!loadedTrackStillActive&&youtubeQueue.length)playQueueItem(0);
   if(fresh.length)closeSongSearch();
 }
 function addSelectedSearchResults(){addSearchResults("selected")}
