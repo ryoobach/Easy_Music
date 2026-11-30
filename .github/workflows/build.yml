@@ -27,9 +27,11 @@ jobs:
           test -s 실행방법.txt
           grep -q 'zip -r ../Easy_Music_v1.28_web.zip' .github/workflows/build.yml
           grep -q 'path: Easy_Music_v1.28_web.zip' .github/workflows/build.yml
-          grep -q '검색 단어 조건' index.html
+          ! grep -q '검색 단어 조건' index.html
           grep -q 'searchTopic' index.html
-          grep -Fq '([+-])' app.js
+          grep -Fq 'parseSearchTopic' app.js
+          grep -Fq 'matchesTopicExclusions' app.js
+          ! grep -Fq '([+-])' app.js
           ! grep -q 'id="decades"' index.html
       - uses: actions/setup-node@v4
         with:
