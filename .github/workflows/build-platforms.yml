@@ -56,6 +56,7 @@ jobs:
           PY
           npx capacitor-assets generate --android
           npx cap sync android
+          sed -i 's/versionName ".*"/versionName "1.25"/' android/app/build.gradle
       - name: Build installable debug APK
         working-directory: android
         run: |
