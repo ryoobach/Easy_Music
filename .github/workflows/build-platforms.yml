@@ -95,7 +95,8 @@ jobs:
         run: |
           $source = Get-Content electron/winamp-ipc.ps1 -Raw
           $null = [scriptblock]::Create($source)
-          if ([System.IO.File]::ReadAllBytes('electron/winamp-ipc.ps1')[0..2] -join ',' -ne '239,187,191') { throw 'Winamp bridge must be UTF-8 with BOM for Windows PowerShell 5.1.' }
+          $bytes = [System.IO.File]::ReadAllBytes('electron/winamp-ipc.ps1')
+          if ($bytes.Length -lt 3 -or $bytes[0] -ne 239 -or $bytes[1] -ne 187 -or $bytes[2] -ne 191) { throw 'Winamp bridge must be UTF-8 with BOM for Windows PowerShell 5.1.' }
       - name: Install dependencies and prepare icon
         run: |
           npm install
