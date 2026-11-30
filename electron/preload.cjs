@@ -2,6 +2,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('easyMusicNative', Object.freeze({
   winampSync: payload => ipcRenderer.invoke('winamp:sync', payload),
+  winampWritePlaylist: payload => ipcRenderer.invoke('winamp:write-playlist', payload),
+  winampOpenPlaylist: () => ipcRenderer.invoke('winamp:open-playlist'),
+  winampShowPlaylist: () => ipcRenderer.invoke('winamp:show-playlist'),
   winampPlay: index => ipcRenderer.invoke('winamp:play', { index }),
   winampToggle: () => ipcRenderer.invoke('winamp:toggle'),
   winampPause: () => ipcRenderer.invoke('winamp:pause'),
