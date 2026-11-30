@@ -943,10 +943,18 @@ function openBulkMenu(event,target){
   menu.replaceChildren();
   const actions=target==="queue"
     ?[["deleteAll","일괄 삭제"],["deleteSelected","선택 삭제"]]
-    :[["addAll","일괄 추가"],["addSelected","선택 추가"]];
+    :[["selectAll","전체 선택"]];
   actions.forEach(([action,label])=>{
     const button=document.createElement("button");button.type="button";button.dataset.action=action;button.textContent=label;
-    button.addEventListener("click",()=>{menu.classList.add("hidden");if(action==="deleteAll")deleteQueueItems("all");else if(action==="deleteSelected")deleteQueueItems("selected");else if(action==="addAll")addSearchResults("all");else addSearchResults("selected")});
+    button.addEventListener("click",()=>{
+      menu.classList.add("hidden");
+      if(action==="deleteAll")deleteQueueItems("all");
+      else if(action==="deleteSelected")deleteQueueItems("selected");
+      else if(action==="selectAll"){
+        setSearchSelection(new Set(songSearchResults.map((_,i)=>i)));
+        $("songSearchStatus").textContent=songSearchResults.length+"곡을 모두 선택했습니다.";
+      }
+    });
     menu.append(button);
   });
   menu.classList.remove("hidden");
@@ -1034,6 +1042,12 @@ function openSongSearch(){
 function closeSongSearch(){$("songSearchModal").classList.add("hidden")}
 let searchSelectionAnchor=-1;
 let searchSelectedIndices=new Set();
+function updateSearchAddButton(){
+  const count=searchSelectedIndices.size;
+  const button=$("addSelectedSearchResults");
+  button.textContent=count+"곡 추가";
+  button.disabled=count===0;
+}
 function setSearchSelection(indices){
   searchSelectedIndices=new Set(indices);
   const checks=[...$("songSearchResults").querySelectorAll(".search-result-check")];
@@ -1042,9 +1056,10 @@ function setSearchSelection(indices){
     check.checked=selected;
     check.closest(".search-result-row").classList.toggle("selected",selected);
   });
+  updateSearchAddButton();
 }
 function renderSongSearchResults(){
-  const list=$("songSearchResults");list.replaceChildren();searchSelectionAnchor=-1;searchSelectedIndices.clear();
+  const list=$("songSearchResults");list.replaceChildren();searchSelectionAnchor=-1;searchSelectedIndices.clear();updateSearchAddButton();
   if(!songSearchResults.length){const empty=document.createElement("p");empty.className="empty";empty.textContent="검색 결과가 없습니다.";list.append(empty);return}
   songSearchResults.forEach((item,index)=>{
     const row=document.createElement("div");row.className="search-result-row";
@@ -1141,7 +1156,7 @@ $("songSearchModal").addEventListener("click",event=>{if(event.target===$("songS
 
 $("songSearchInput").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();openSongSearch();runSongSearch()}});
 $("addSelectedSearchResults").addEventListener("click",addSelectedSearchResults);
-$("addAllSearchResults").addEventListener("click",()=>addSearchResults("all"));
+updateSearchAddButton();
 presetQueues=loadPresetQueues();youtubeQueue=loadYoutubeQueue();renderYoutubeQueue();syncPlayToggle();
 requestAnimationFrame(()=>setTimeout(()=>enrichQueueDurations(),700));
 $("bulkContextMenu").addEventListener("click",event=>event.stopPropagation());
