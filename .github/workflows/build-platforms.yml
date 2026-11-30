@@ -59,18 +59,18 @@ jobs:
           PY
           npx capacitor-assets generate --android
           npx cap sync android
-          sed -i 's/versionName ".*"/versionName "1.53"/' android/app/build.gradle
+          sed -i 's/versionName ".*"/versionName "1.54"/' android/app/build.gradle
       - name: Build installable debug APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Easy_Music_Android_v1.53.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Easy_Music_Android_v1.54.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_Android_v1.53
-          path: Easy_Music_Android_v1.53.apk
+          name: Easy_Music_Android_v1.54
+          path: Easy_Music_Android_v1.54.apk
           if-no-files-found: error
 
   windows-x64:
@@ -101,9 +101,9 @@ jobs:
         run: |
           $source = Get-ChildItem release -Filter '*win*.zip' | Select-Object -First 1
           if (-not $source) { throw 'Windows x64 ZIP was not generated.' }
-          Copy-Item $source.FullName Easy_Music_Windows_x64_v1.53.zip
+          Copy-Item $source.FullName Easy_Music_Windows_x64_v1.54.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_Windows_x64_v1.53
-          path: Easy_Music_Windows_x64_v1.53.zip
+          name: Easy_Music_Windows_x64_v1.54
+          path: Easy_Music_Windows_x64_v1.54.zip
           if-no-files-found: error
