@@ -255,3 +255,7 @@
 .queue-select-check{width:16px;height:16px;accent-color:#a58bff;flex:none;cursor:pointer}
 .queue-item.selected{background:#3c3767!important;outline:1px solid #a58bff}
 .queue-item .queue-grip{flex:none}
+
+/* v1.28: reinforce checked state in Android WebView */
+.search-result-row input[type="checkbox"]:checked{accent-color:#a58bff;opacity:1;visibility:visible}
+.search-result-row.selected input[type="checkbox"]{outline:1px solid #a58bff;outline-offset:2px}
