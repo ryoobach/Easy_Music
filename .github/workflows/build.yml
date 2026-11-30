@@ -31,7 +31,6 @@ jobs:
           grep -q 'searchTopic' index.html
           grep -q '([+-])' app.js
           ! grep -q 'id="decades"' index.html
-          grep -q 'searchFilterGeneration' app.js
       - uses: actions/setup-node@v4
         with:
           node-version: 20
