@@ -2,7 +2,6 @@ const $ = id => document.getElementById(id);
 
 const defaults = {
   languages: ["한국어", "영어", "일본어", "중국어"],
-  decades: ["1960년대", "1970년대", "1980년대", "1990년대", "2000년대", "2010년대", "2020년대"],
   vocals: ["남성 보컬", "여성 보컬", "듀엣", "그룹·합창", "연주곡"],
   genres: ["발라드", "댄스", "팝", "록"]
 };
@@ -30,23 +29,32 @@ function loadState() {
   }
 }
 const state = loadState();
-const EXCLUDED_WORDS_KEY = "easyMusic.excludedWords";
+const SEARCH_TERMS_KEY = "easyMusic.searchTerms";
+const LEGACY_EXCLUDED_WORDS_KEY = "easyMusic.excludedWords";
 function loadExcludedWords() {
   try {
-    const saved = JSON.parse(localStorage.getItem(EXCLUDED_WORDS_KEY) || "[]");
-    return Array.isArray(saved) ? [...new Set(saved.map(v => String(v).trim()).filter(Boolean))] : [];
+    const current = JSON.parse(localStorage.getItem(SEARCH_TERMS_KEY) || "null");
+    if (Array.isArray(current)) return current
+      .filter(item => item && (item.sign === "+" || item.sign === "-") && String(item.word || "").trim())
+      .map(item => ({ sign: item.sign, word: String(item.word).trim() }));
+    const legacy = JSON.parse(localStorage.getItem(LEGACY_EXCLUDED_WORDS_KEY) || "[]");
+    return Array.isArray(legacy) ? [...new Set(legacy.map(v => String(v).trim()).filter(Boolean))]
+      .map(word => ({ sign: "-", word })) : [];
   } catch { return []; }
 }
 let excludedWords = loadExcludedWords();
 function saveExcludedWords() {
-  try { localStorage.setItem(EXCLUDED_WORDS_KEY, JSON.stringify(excludedWords)); } catch {}
+  try { localStorage.setItem(SEARCH_TERMS_KEY, JSON.stringify(excludedWords)); } catch {}
 }
 function normalizeFilterText(value) {
   return String(value || "").normalize("NFKC").toLocaleLowerCase();
 }
 function matchesUserExcludedWords(value) {
   const text = normalizeFilterText(value);
-  return excludedWords.some(word => text.includes(normalizeFilterText(word)));
+  const included = excludedWords.filter(item => item.sign === "+");
+  const excluded = excludedWords.filter(item => item.sign === "-");
+  if (excluded.some(item => text.includes(normalizeFilterText(item.word)))) return true;
+  return included.length > 0 && !included.some(item => text.includes(normalizeFilterText(item.word)));
 }
 function renderExcludedWords() {
   const list = $("excludedWordList");
@@ -55,19 +63,19 @@ function renderExcludedWords() {
   if (!excludedWords.length) {
     const empty = document.createElement("span");
     empty.className = "excluded-word-empty";
-    empty.textContent = "등록된 제외단어가 없습니다.";
+    empty.textContent = "등록된 검색 단어가 없습니다.";
     list.append(empty);
     return;
   }
-  excludedWords.forEach(word => {
+  excludedWords.forEach(term => {
     const chip = document.createElement("button");
     chip.type = "button";
-    chip.className = "excluded-word-chip";
-    chip.textContent = word + " ×";
-    chip.title = "눌러서 제외단어 삭제";
-    chip.setAttribute("aria-label", word + " 제외단어 삭제");
+    chip.className = "excluded-word-chip " + (term.sign === "+" ? "included" : "excluded");
+    chip.textContent = term.sign + term.word + " ×";
+    chip.title = "눌러서 검색 단어 삭제";
+    chip.setAttribute("aria-label", term.sign + term.word + " 검색 단어 삭제");
     chip.addEventListener("click", () => {
-      excludedWords = excludedWords.filter(item => item !== word);
+      excludedWords = excludedWords.filter(item => item !== term);
       saveExcludedWords();
       renderExcludedWords();
       resetAutomaticSearchQueuesForExcludedWords();
@@ -77,17 +85,22 @@ function renderExcludedWords() {
 }
 function addExcludedWords() {
   const input = $("excludedWordInput");
-  const additions = input.value.split(/[,;\n]+/).map(value => value.trim()).filter(Boolean);
-  if (!additions.length) { input.focus(); return; }
-  const existing = new Set(excludedWords.map(normalizeFilterText));
-  const fresh = additions.filter(value => {
-    const key = normalizeFilterText(value);
+  const raw = input.value.trim();
+  if (!raw) { input.focus(); return; }
+  const parsed = [...raw.matchAll(/([+-])(?:"([^"]+)"|([^\s,;]+))/g)]
+    .map(match => ({ sign: match[1], word: (match[2] || match[3] || "").trim() }))
+    .filter(item => item.word);
+  const additions = parsed.length ? parsed : raw.split(/[,;\n]+/)
+    .map(word => ({ sign: "-", word: word.trim() })).filter(item => item.word);
+  const existing = new Set(excludedWords.map(item => item.sign + normalizeFilterText(item.word)));
+  const fresh = additions.filter(item => {
+    const key = item.sign + normalizeFilterText(item.word);
     if (existing.has(key)) return false;
     existing.add(key);
     return true;
   });
   if (!fresh.length) {
-    alert("이미 등록된 제외단어입니다.");
+    alert("이미 등록된 검색 단어입니다.");
     input.select();
     return;
   }
@@ -266,10 +279,10 @@ $("endTime").addEventListener("change", () => {});
 buildTimeline();
 
 function randomSettings() {
-  return Object.fromEntries(["languages", "decades", "bpm", "vocals", "genres"].map(key => [key, $("random-" + key).getAttribute("aria-pressed") === "true"]));
+  return Object.fromEntries(["languages", "bpm", "vocals", "genres"].map(key => [key, $("random-" + key).getAttribute("aria-pressed") === "true"]));
 }
 function applyRandomSettings(settings = {}) {
-  ["languages", "decades", "bpm", "vocals", "genres"].forEach(key => {
+  ["languages", "bpm", "vocals", "genres"].forEach(key => {
     const button = $("random-" + key);
     const active = Boolean(settings[key]);
     button.classList.toggle("active", active);
@@ -291,11 +304,11 @@ function collect() {
   const defaultRandom = mode === "all" || selectedSlots.size === 0;
   return {
     mode: defaultRandom ? "all" : "scheduled",
-    random: defaultRandom ? {languages:true,decades:true,bpm:true,vocals:true,genres:true} : randomSettings(),
+    topic: $("searchTopic").value.trim(),
+    random: defaultRandom ? {languages:true,bpm:true,vocals:true,genres:true} : randomSettings(),
     time: defaultRandom ? "하루 종일 · 기본 랜덤" : [...selectedSlots].sort((a,b)=>a-b).map(slotTime).join(", "),
     slots: defaultRandom ? [] : [...selectedSlots].sort((a,b)=>a-b),
     languages: selectedValues("languages"),
-    decades: selectedValues("decades"),
     minBpm: min,
     maxBpm: max,
     vocals: selectedValues("vocals"),
@@ -303,9 +316,9 @@ function collect() {
   };
 }
 function summary(p) {
-  const tags = [...p.languages, ...p.decades, ...p.vocals, ...p.genres];
+  const tags = [p.topic, ...p.languages, ...p.vocals, ...p.genres].filter(Boolean);
   tags.push("BPM " + p.minBpm + "–" + p.maxBpm);
-  const randomLabels = { languages: "언어", decades: "연대", bpm: "BPM", vocals: "보컬", genres: "장르" };
+  const randomLabels = { languages: "언어", bpm: "BPM", vocals: "보컬", genres: "장르" };
   Object.keys(randomLabels).filter(key => p.random?.[key]).forEach(key => tags.push(randomLabels[key] + " 랜덤"));
   return tags.join(" · ") || "취향 조건 없음";
 }
@@ -427,6 +440,7 @@ function legacySlotsFromTime(time) {
 }
 function fillForm(p) {
   setMode(p.mode);
+  $("searchTopic").value = p.topic || "";
   applyRandomSettings(p.random || {});
   renderAllChips(p);
   renderBpm("minBpm", bpmMin, p.minBpm);
@@ -436,6 +450,7 @@ function fillForm(p) {
 }
 function resetForm() {
   editingId = null;
+  $("searchTopic").value = "";
   applyRandomSettings();
   renderAllChips();
   renderBpm("minBpm", bpmMin, 80);
@@ -525,7 +540,7 @@ showAbout();
 /* YouTube official IFrame Player API and playlist popup */
 const YT_QUEUE_KEY="easyMusic.youtubeQueue";
 const PRESET_QUEUES_KEY="easyMusic.presetQueues";
-const PRESET_QUEUE_FILTER_VERSION="10";
+const PRESET_QUEUE_FILTER_VERSION="11";
 let youtubeQueue=[],currentQueueIndex=-1,youtubePlayer=null,youtubeApiReady=false,pendingVideoId=null,pendingAutoPlay=false,currentVideoId=null,activePlaylistPresetId=null,playerIsPlaying=false,queuePressTimer=null,queueLongPressed=false,draggedQueueIndex=-1,consecutivePlaybackErrors=0;
 let presetQueues={};
 let searchFilterGeneration=0;
@@ -664,15 +679,16 @@ function startYoutubeVideo(id,autoPlay=false){currentVideoId=id;pendingAutoPlay=
 function syncPlayToggle(){const b=$("playPauseToggle");if(!b)return;b.textContent=playerIsPlaying?"Ⅱ":"▶";b.setAttribute("aria-label",playerIsPlaying?"일시정지":"재생");b.title=playerIsPlaying?"일시정지":"재생"}
 const SEARCH_INSTANCES=["https://invidious.nerdvpn.de","https://yt.chocolatemoo53.com","https://invidious.tiekoetter.com","https://inv.nadeko.net"];
 function buildPresetSearchQueries(p){
-  const groups=["languages","decades","vocals","genres"]
+  const topic=String(p.topic||"").trim();
+  const groups=["languages","vocals","genres"]
     .map(key=>(Array.isArray(p[key])?p[key]:[]).map(value=>String(value).trim()).filter(Boolean))
     .filter(values=>values.length);
-  if(!groups.length)return ["Korean music"];
+  if(!groups.length)return [topic||"Korean music"];
   // Multi-select values in one category are alternatives, not mandatory
   // simultaneous title terms. Search combinations so every value is queried.
   const variants=new Map();
   const addVariant=values=>{
-    const query=[...new Set([...values,"music"])].join(" ").trim();
+    const query=[...new Set([topic,...values,"music"].filter(Boolean))].join(" ").trim();
     if(query)variants.set(query,query);
   };
   groups.forEach((values,groupIndex)=>{
@@ -760,6 +776,7 @@ async function searchPresetSongs(p,excludeIds=[],startPage=1,limit=20,excludeTit
   }
   // Query every selected-value combination before requesting later pages.
   for(const query of queries){
+    if(items.length>=limit)break;
     if(generation!==searchFilterGeneration)throw new Error("검색 조건이 변경되었습니다. 다시 검색해 주세요.");
     await searchOne(query,startPage);
   }
@@ -798,7 +815,7 @@ async function openPlaylistPopup(presetId){
   if(youtubeQueue.length){playQueueItem(0);refillPresetQueue(true);return}
   playerMessage("편성 조건으로 노래를 검색하고 있습니다…");
   try{
-    const found=await searchPresetSongs(preset||{},[],1,20);
+    const found=await searchPresetSongs(preset||{},[],1,2);
     if(activePlaylistPresetId!==presetId)return;
     youtubeQueue=found.items;
     queueRefillPage=found.nextPage||2;

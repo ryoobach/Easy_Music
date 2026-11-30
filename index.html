@@ -26,16 +26,16 @@
       <p class="hint">24시간을 30분씩 나눈 시간표입니다. 구간의 시작과 끝을 차례로 선택하세요.</p>
       <div id="timelineHours" class="timeline-hours" aria-hidden="true"></div><div id="timeline" class="timeline" aria-label="하루 48개 30분 선택 구간"></div><div class="timeline-legend"><span>00</span><span>06</span><span>12</span><span>18</span><span>24시</span></div>
     </div>
+    <div class="topic-search-field"><label for="searchTopic">검색 주제</label><input id="searchTopic" type="text" maxlength="160" placeholder="예: 7080 추억의 팝송, 비 오는 날 듣기 좋은 재즈"></div>
     <div class="fields">
       <div class="field"><div class="field-body"><button type="button" id="random-languages" class="random-toggle" aria-pressed="false">랜덤</button><div id="languages" class="chips"></div></div></div>
-      <div class="field"><div class="field-body"><button type="button" id="random-decades" class="random-toggle" aria-pressed="false">랜덤</button><div id="decades" class="chips"></div></div></div>
       <div class="field"><div class="field-body"><button type="button" id="random-bpm" class="random-toggle" aria-pressed="false">랜덤</button><div class="bpm-grid"><div class="bpm-row"><small>최고 BPM <strong id="maxBpmValue">130</strong></small><div id="maxBpm" class="chips compact"></div></div><div class="bpm-row"><small>최저 BPM <strong id="minBpmValue">80</strong></small><div id="minBpm" class="chips compact"></div></div></div></div>
       <div class="field"><div class="field-body"><button type="button" id="random-vocals" class="random-toggle" aria-pressed="false">랜덤</button><div id="vocals" class="chips"></div></div></div>
       <div class="field"><div class="field-body"><button type="button" id="random-genres" class="random-toggle" aria-pressed="false">랜덤</button><div id="genres" class="chips"></div></div></div>
     </div>
     <div class="excluded-words-panel">
-      <div class="excluded-words-heading"><label for="excludedWordInput">검색 제외단어</label><span>제목이나 설명에 포함된 영상은 검색 목록에서 제외합니다.</span></div>
-      <div class="excluded-word-entry"><input id="excludedWordInput" type="text" placeholder="제외할 단어 입력 (여러 단어는 쉼표로 구분)" aria-label="검색 제외단어 입력"><button id="addExcludedWord" type="button" class="primary">＋ 추가</button></div>
+      <div class="excluded-words-heading"><label for="excludedWordInput">검색 단어 조건</label><span>+포함 단어 · -제외 단어 (여러 조건을 함께 입력)</span></div>
+      <div class="excluded-word-entry"><input id="excludedWordInput" type="text" placeholder='+Live +Rock -Remix -Cover · 문구는 따옴표로 묶기' aria-label="포함 및 제외 검색 단어 입력"><button id="addExcludedWord" type="button" class="primary">＋ 조건 추가</button></div>
       <div id="excludedWordList" class="excluded-word-list" aria-live="polite"></div>
     </div>
     <button id="addPreset" class="primary wide">＋ 리스트에 추가</button>
@@ -55,7 +55,7 @@
   </div>
 </main>
 <footer>Ryoo Jaesang &amp; 최피디</footer>
-<div id="aboutModal" class="modal"><div class="modal-card"><button type="button" id="closeAbout" class="about-close" aria-label="앱 정보 닫기">×</button><div class="about-health-style"><img class="about-icon" src="assets/icon.svg" alt="Easy Music 앱 아이콘"><div class="about-app-info"><h2>Easy Music</h2><p class="version">버전 1.22</p><p class="development-date">개발일 2026.11.30</p><p class="creator-line"><img class="creator-brand-icon" src="assets/our-icon.png" alt="최피디 JS 아이콘">Ryoo Jaesang &amp; 최피디</p></div></div></div></div>
+<div id="aboutModal" class="modal"><div class="modal-card"><button type="button" id="closeAbout" class="about-close" aria-label="앱 정보 닫기">×</button><div class="about-health-style"><img class="about-icon" src="assets/icon.svg" alt="Easy Music 앱 아이콘"><div class="about-app-info"><h2>Easy Music</h2><p class="version">버전 1.23</p><p class="development-date">개발일 2026.11.30</p><p class="creator-line"><img class="creator-brand-icon" src="assets/our-icon.png" alt="최피디 JS 아이콘">Ryoo Jaesang &amp; 최피디</p></div></div></div></div>
 <div id="contextMenu" class="context-menu hidden"><button data-action="edit">수정</button><button data-action="delete">삭제</button></div>
 <div id="fileProtocolNotice" role="alert" style="display:none;position:fixed;z-index:10000;top:12px;left:12px;right:12px;padding:16px 18px;border:2px solid #f0b429;border-radius:14px;background:#fff7df;color:#342600;box-shadow:0 8px 28px #0005;font-size:15px;line-height:1.55"><strong>Easy Music 실행 방법</strong><br>지금은 index.html을 직접 열었습니다. 이 방식에서는 YouTube 오류 153이 발생할 수 있습니다.<br>이 창을 닫고 압축을 푼 폴더에서 <strong>00_실행하기.cmd</strong>를 더블클릭해 주세요.</div>
 <script>if (window.location.protocol === "file:") { document.getElementById("fileProtocolNotice").style.display = "block"; }</script>
