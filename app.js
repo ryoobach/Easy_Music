@@ -346,7 +346,18 @@ function renderList() {
     time.className = "tag";
     time.textContent = p.time || "하루 종일";
     detail.append(name, description);
-    row.append(detail, time);
+    const actions=document.createElement("button");
+    actions.type="button";
+    actions.className="preset-menu-button";
+    actions.textContent="⋯";
+    actions.setAttribute("aria-label",p.name+" 편집 메뉴");
+    actions.title="수정 또는 삭제";
+    ["pointerdown","pointerup"].forEach(type=>actions.addEventListener(type,event=>event.stopPropagation()));
+    actions.addEventListener("click",event=>{
+      event.preventDefault();event.stopPropagation();
+      openMenu({clientX:event.clientX,clientY:event.clientY},p.id);
+    });
+    row.append(detail, time, actions);
     let didLongPress = false;
     row.addEventListener("pointerdown", event => {
       didLongPress = false; clearTimeout(longPressTimer);
@@ -420,7 +431,10 @@ $("contextMenu").addEventListener("click", event => {
   if (action === "delete") {
     if (confirm("이 편성 항목을 삭제할까요?")) {
       state.presets = state.presets.filter(p => p.id !== menuTarget.id);
+      delete presetQueues[menuTarget.id];
+      if(activePlaylistPresetId===menuTarget.id){activePlaylistPresetId=null;currentQueueIndex=-1;}
       if (editingId === menuTarget.id) resetForm();
+      savePresetQueues();
       saveState();
       renderList();
     }
@@ -637,7 +651,10 @@ function createYoutubePlayer(){
   });
 }
 function handleYoutubePlaybackError(code){
-  playerIsPlaying=false;syncPlayToggle();
+  playerIsPlaying=false;
+  pendingAutoPlay=false;
+  pendingVideoId=null;
+  syncPlayToggle();
   // 153 is a player/client identification problem, not evidence that this song is defective.
   if(code===153){
     playerMessage("YouTube 플레이어 구성 오류 (코드 153)입니다. 플레이어 연결 문제이므로 곡은 삭제하지 않았습니다.");
@@ -987,7 +1004,7 @@ async function refillPresetQueue(force=false){
   if(!activePlaylistPresetId)return;
   if(queueRefillPromise)return queueRefillPromise;
   const remaining=youtubeQueue.length-currentQueueIndex-1;
-  if(!force&&remaining>15)return;
+  if(!force&&remaining>5)return;
   const presetId=activePlaylistPresetId,preset=state.presets.find(p=>p.id===presetId);
   if(!preset)return;
   const excluded=youtubeQueue.map(item=>item.id),excludedTitles=youtubeQueue.map(item=>item.title||"");
