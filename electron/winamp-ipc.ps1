@@ -1,5 +1,7 @@
 param([Parameter(Mandatory = $true)][string]$Payload)
 $ErrorActionPreference = 'Stop'
+$script:bridgeLogs = [System.Collections.Generic.List[string]]::new()
+function Add-BridgeLog([string]$Message) { $script:bridgeLogs.Add((Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff') + ' ' + $Message) }
 # Winamp IPC_ENQUEUEFILEW (Unicode playlist entry) uses command value 1100.
 $data = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Payload)) | ConvertFrom-Json
 Add-Type -TypeDefinition @'
@@ -19,7 +21,7 @@ public static class EasyMusicWinampNative {
     public static int Ipc(IntPtr hwnd, int wParam, int command) {
         return SendMessage(hwnd, 0x0400, new IntPtr(wParam), new IntPtr(command)).ToInt32();
     }
-    public static void Enqueue(IntPtr hwnd, string url, string title, int length) {
+    public static long Enqueue(IntPtr hwnd, string url, string title, int length) {
         IntPtr filePtr = Marshal.StringToHGlobalUni(url);
         IntPtr titlePtr = Marshal.StringToHGlobalUni(title);
         IntPtr structPtr = IntPtr.Zero;
@@ -28,7 +30,7 @@ public static class EasyMusicWinampNative {
             item.filename = filePtr; item.title = titlePtr; item.length = length;
             structPtr = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(EnqueueFileWithMetaStructW)));
             Marshal.StructureToPtr(item, structPtr, false);
-            SendMessage(hwnd, 0x0400, structPtr, new IntPtr(1100));
+            return SendMessage(hwnd, 0x0400, structPtr, new IntPtr(1100)).ToInt64();
         } finally {
             if (structPtr != IntPtr.Zero) Marshal.FreeHGlobal(structPtr);
             Marshal.FreeHGlobal(filePtr); Marshal.FreeHGlobal(titlePtr);
@@ -67,10 +69,18 @@ if ($action -eq 'status' -and $window -eq [IntPtr]::Zero) {
 }
 switch ($action) {
   'sync' {
+    $items = @($data.items)
+    $beforeCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
+    Add-BridgeLog "SYNC 시작: 요청 곡 수=$($items.Count), 기존 Winamp 목록=$beforeCount"
     [void][EasyMusicWinampNative]::Ipc($window, 0, 101)
-    foreach ($item in @($data.items)) {
-      [EasyMusicWinampNative]::Enqueue($window, [string]$item.url, [string]$item.title, [int]$item.length)
+    foreach ($item in $items) {
+      $title = [string]$item.title
+      $result = [EasyMusicWinampNative]::Enqueue($window, [string]$item.url, $title, [int]$item.length)
+      Add-BridgeLog "곡 전달 호출: title=$title; length=$([int]$item.length); IPC 결과=$result"
     }
+    Start-Sleep -Milliseconds 300
+    $afterCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
+    Add-BridgeLog "SYNC 완료: Winamp 목록 곡 수=$afterCount"
     $index = [int]$data.playIndex
     if ($index -ge 0 -and @($data.items).Count -gt $index) {
       [void][EasyMusicWinampNative]::Ipc($window, $index, 121)
@@ -82,13 +92,21 @@ switch ($action) {
         [void][EasyMusicWinampNative]::Ipc($window, $seekMilliseconds, 106)
       }
     }
-    [ordered]@{ ok = $true; count = @($data.items).Count } | ConvertTo-Json -Compress
+    [ordered]@{ ok = $true; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
   }
   'append' {
-    foreach ($item in @($data.items)) {
-      [EasyMusicWinampNative]::Enqueue($window, [string]$item.url, [string]$item.title, [int]$item.length)
+    $items = @($data.items)
+    $beforeCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
+    Add-BridgeLog "APPEND 시작: 요청 곡 수=$($items.Count), 기존 Winamp 목록=$beforeCount"
+    foreach ($item in $items) {
+      $title = [string]$item.title
+      $result = [EasyMusicWinampNative]::Enqueue($window, [string]$item.url, $title, [int]$item.length)
+      Add-BridgeLog "곡 추가 호출: title=$title; length=$([int]$item.length); IPC 결과=$result"
     }
-    [ordered]@{ ok = $true; count = @($data.items).Count } | ConvertTo-Json -Compress
+    Start-Sleep -Milliseconds 300
+    $afterCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
+    Add-BridgeLog "APPEND 완료: Winamp 목록 곡 수=$afterCount"
+    [ordered]@{ ok = $true; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
   }
   'play' {
     $index = [int]$data.index
