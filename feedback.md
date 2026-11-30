@@ -637,3 +637,11 @@
 
 ### 검증 및 빌드 상태
 - JavaScript 구문 검사, GitHub Actions 전체 성공 및 웹 ZIP/APK/Windows ZIP artifact 업로드 확인 전까지 v1.25 빌드 성공으로 확정하지 않는다.
+
+
+### v1.25 빌드 검증 기록
+- 중간 커밋에서 updateQueueSelection()의 콜백 괄호가 잘못 삽입되어 node --check app.js가 실패했다. 확인된 대표 실패 작업은 [46353522997](https://github.com/ryoobach/Easy_Music/actions/runs/46353522997)이며, 실패 단계는 Validate application files였다.
+- 원인: 목록 선택 표시를 갱신하는 forEach 콜백의 중괄호/괄호 짝이 맞지 않았다. 콜백을 블록 본문 형태로 다시 작성하고 체크박스 상태 갱신을 같은 콜백 안으로 이동했다.
+- 수정 후 최종 소스 커밋에서 node --check app.js를 포함한 웹 검증과 ZIP 업로드가 성공했다: [웹 빌드 46353622397](https://github.com/ryoobach/Easy_Music/actions/runs/46353622397), artifact Easy_Music_v1.25_web (ID 15346879221).
+- Android APK 및 Windows x64 ZIP 통합 빌드도 성공했다: [플랫폼 빌드 46353622364](https://github.com/ryoobach/Easy_Music/actions/runs/46353622364). Android artifact Easy_Music_Android_v1.25 (ID 15347720371), Windows artifact Easy_Music_Windows_x64_v1.25 (ID 15346719823).
+- 최종 플랫폼 workflow의 Android APK 및 Windows x64 패키징 job이 모두 성공했고 두 artifact 업로드를 확인했다. v1.25는 웹 ZIP, Android APK, Windows x64 ZIP의 세 산출물이 모두 생성된 성공 버전으로 확정한다.
