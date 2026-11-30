@@ -880,7 +880,11 @@ async function enrichQueueDurations(){
   }finally{durationLookupRunning=false}
 }
 function updateQueueSelection(){
-  $("youtubeQueue").querySelectorAll(".queue-item").forEach((row,i)=>row.classList.toggle("selected",queueSelectedIndices.has(i));const check=row.querySelector(".queue-select-check");if(check)check.checked=queueSelectedIndices.has(i)});
+  $("youtubeQueue").querySelectorAll(".queue-item").forEach((row,i)=>{
+    row.classList.toggle("selected",queueSelectedIndices.has(i));
+    const check=row.querySelector(".queue-select-check");
+    if(check)check.checked=queueSelectedIndices.has(i);
+  });
 }
 function selectQueueIndex(index,event){
   if(event.shiftKey&&queueSelectionAnchor>=0){
