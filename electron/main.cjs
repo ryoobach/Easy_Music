@@ -1,9 +1,9 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
-const { execFile, execFileSync } = require('node:child_process');
+const { execFile, execFileSync, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
 
@@ -69,6 +69,59 @@ function findWinampPath() {
   } catch {}
   return candidates.find(candidate => candidate && fs.existsSync(candidate)) || null;
 }
+
+
+function winampPlaylistPath() { return path.join(app.getPath('userData'), 'Winamp', 'Easy_Music_Winamp_Playlist.m3u8'); }
+function buildWinampPlaylist(items) {
+  if (!appUrl) throw new Error('Easy Music 로컬 오디오 서버가 준비되지 않았습니다.');
+  const valid = (Array.isArray(items) ? items : []).slice(0, 500).filter(item => /^[A-Za-z0-9_-]{11}$/.test(String(item?.id || '')));
+  const lines = ['#EXTM3U'];
+  for (const item of valid) {
+    const id = String(item.id);
+    const title = String(item.title || 'YouTube 음악').replace(/[\\r\\n\\0]/g, ' ').slice(0, 240);
+    const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
+    lines.push('#EXTINF:' + duration + ',' + title);
+    // Resolve a fresh AAC URL when Winamp requests the local relay URL.
+    lines.push(new URL('winamp-audio/' + id + '.m4a', appUrl).toString());
+  }
+  return { content: '\uFEFF' + lines.join('\\r\\n') + '\\r\\n', count: valid.length, filePath: winampPlaylistPath() };
+}
+ipcMain.handle('winamp:write-playlist', async (_event, payload = {}) => {
+  try {
+    const playlist = buildWinampPlaylist(payload.items);
+    fs.mkdirSync(path.dirname(playlist.filePath), { recursive: true });
+    const tempPath = playlist.filePath + '.tmp';
+    fs.writeFileSync(tempPath, playlist.content, 'utf8');
+    fs.renameSync(tempPath, playlist.filePath);
+    appendWinampDiagnostic('Winamp M3U 재생목록 생성: 곡 수=' + playlist.count + ', 경로=' + playlist.filePath);
+    return { ok: true, count: playlist.count, path: playlist.filePath };
+  } catch (error) {
+    appendWinampDiagnostic('Winamp M3U 재생목록 생성 실패: ' + String(error.message || error));
+    return { ok: false, error: String(error.message || error) };
+  }
+});
+ipcMain.handle('winamp:open-playlist', async () => {
+  const filePath = winampPlaylistPath();
+  if (!fs.existsSync(filePath)) return { ok: false, error: 'Winamp 재생목록 파일이 아직 생성되지 않았습니다.' };
+  const winampPath = process.platform === 'win32' ? findWinampPath() : null;
+  if (!winampPath) return { ok: false, error: 'Winamp 설치 경로를 찾을 수 없습니다.' };
+  try {
+    const child = spawn(winampPath, [filePath], { detached: true, stdio: 'ignore', windowsHide: false });
+    await new Promise((resolve, reject) => { child.once('error', reject); child.once('spawn', resolve); });
+    child.unref();
+    appendWinampDiagnostic('Winamp에 M3U 파일 열기 요청: ' + filePath);
+    return { ok: true, path: filePath };
+  } catch (error) {
+    appendWinampDiagnostic('Winamp M3U 열기 실패: ' + String(error.message || error));
+    return { ok: false, error: String(error.message || error) };
+  }
+});
+ipcMain.handle('winamp:show-playlist', () => {
+  const filePath = winampPlaylistPath();
+  if (!fs.existsSync(filePath)) return { ok: false, error: 'Winamp 재생목록 파일이 아직 생성되지 않았습니다.' };
+  shell.showItemInFolder(filePath);
+  return { ok: true, path: filePath };
+});
 
 function winampDiagnosticPath() { return path.join(app.getPath('userData'), 'winamp-diagnostics.log'); }
 function appendWinampDiagnostic(lines) {
