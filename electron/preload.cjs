@@ -6,5 +6,6 @@ contextBridge.exposeInMainWorld('easyMusicNative', Object.freeze({
   winampToggle: () => ipcRenderer.invoke('winamp:toggle'),
   winampPause: () => ipcRenderer.invoke('winamp:pause'),
   winampVolume: volume => ipcRenderer.invoke('winamp:volume', { volume }),
-  winampStatus: () => ipcRenderer.invoke('winamp:status')
+  winampStatus: () => ipcRenderer.invoke('winamp:status'),
+  winampReadLog: () => ipcRenderer.invoke('winamp:read-log')
 }));
