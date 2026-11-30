@@ -534,7 +534,7 @@ renderAllChips();
 renderBpm("minBpm", bpmMin, 80);
 renderBpm("maxBpm", bpmMax, 130);
 renderList();
-showAbout();
+requestAnimationFrame(()=>showAbout());
 
 
 /* YouTube official IFrame Player API and playlist popup */
