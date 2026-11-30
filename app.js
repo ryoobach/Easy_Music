@@ -15,7 +15,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 1.68",
+    "앱 버전: 1.69",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "To Winamp 선택: " + Boolean(document.getElementById("winampOutput")?.checked),
@@ -1111,7 +1111,22 @@ function renderYoutubeQueue(){
     const grip=document.createElement("span");grip.className="queue-grip";grip.textContent="⠿";
     const title=document.createElement("span");title.className="queue-title";title.textContent=item.title||("YouTube 곡 "+(i+1));
     const duration=document.createElement("span");duration.className="queue-duration";duration.textContent=formatTrackDuration(item.durationSeconds)||"—:—";duration.setAttribute("aria-label",duration.textContent==="—:—"?"재생시간 확인 중":"재생시간 "+duration.textContent);
-    row.append(select,grip,title,duration);
+    const dragOut=document.createElement("span");dragOut.className="queue-drag-out";dragOut.textContent="♫";dragOut.draggable=true;dragOut.title="WACUP으로 끌어다 놓기";dragOut.setAttribute("aria-label","WACUP으로 끌어다 놓기");
+    dragOut.addEventListener("dragstart",event=>{
+      event.stopPropagation();
+      const indices=queueSelectedIndices.has(i)?[...queueSelectedIndices].sort((a,b)=>a-b):[i];
+      const items=indices.map(index=>youtubeQueue[index]).filter(Boolean).map(track=>({id:track.id,title:track.title||"YouTube 음악",durationSeconds:Number(track.durationSeconds)||0}));
+      const native=window.easyMusicNative;
+      if(!native?.winampDragPlaylist){event.preventDefault();playerMessage("WACUP으로 드래그하는 기능은 Windows 데스크톱 앱에서 사용할 수 있습니다.");return;}
+      event.dataTransfer.effectAllowed="copy";
+      event.dataTransfer.setData("text/plain",items.map(track=>track.title).join("\\n"));
+      playerMessage(items.length+"곡을 WACUP으로 전달할 준비를 하고 있습니다…");
+      void native.winampDragPlaylist(items).then(result=>{
+        if(!result?.ok)playerMessage("WACUP 드래그 준비 실패: "+(result?.error||"알 수 없는 오류"));
+        else playerMessage(result.count+"곡을 WACUP으로 끌어다 놓으세요.");
+      }).catch(error=>playerMessage("WACUP 드래그 준비 실패: "+(error?.message||String(error))));
+    });
+    row.append(select,grip,title,duration,dragOut);
     row.addEventListener("click",event=>{
       if(event.target.closest(".queue-title"))playQueueItem(i);
     });
