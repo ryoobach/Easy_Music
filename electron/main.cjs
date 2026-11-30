@@ -130,12 +130,19 @@ async function runWinampBridge(data) {
   }
   const payload = Buffer.from(JSON.stringify({ ...data, winampPath }), 'utf8').toString('base64');
   try {
+    // Invoke the script through a guarded PowerShell command so terminating script
+    // errors are returned as structured JSON instead of disappearing into stderr.
+    // This also forces UTF-8 for redirected output from Windows PowerShell 5.1.
+    const quotedScriptPath = winampBridgePath.replace(/'/g, "''");
+    const command = "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false); try { & '" +
+      quotedScriptPath + "' -Payload '" + payload +
+      "' } catch { $e=$_; $details=[ordered]@{ok=$false;error=[string]$e.Exception.Message;category=[string]$e.CategoryInfo;scriptStackTrace=[string]$e.ScriptStackTrace}; [Console]::Out.WriteLine(($details | ConvertTo-Json -Compress)); exit 0 }";
     const { stdout } = await execFileAsync('powershell.exe', [
-      '-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', winampBridgePath, '-Payload', payload
-    ], { windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024 });
+      '-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', command
+    ], { windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024, encoding: 'utf8' });
     const line = stdout.trim().split(/\r?\n/).filter(Boolean).pop();
     const result = line ? JSON.parse(line) : { ok: false, error: 'Winamp 응답이 비어 있습니다.' };
-    appendWinampDiagnostic(['브리지 응답: ' + JSON.stringify({ action: data.action, ok: result.ok, count: result.count, beforeCount: result.beforeCount, afterCount: result.afterCount, error: result.error }), ...(Array.isArray(result.logs) ? result.logs : [])]);
+    appendWinampDiagnostic(['브리지 응답: ' + JSON.stringify({ action: data.action, ok: result.ok, count: result.count, beforeCount: result.beforeCount, afterCount: result.afterCount, error: result.error, category: result.category, scriptStackTrace: result.scriptStackTrace }), ...(Array.isArray(result.logs) ? result.logs : [])]);
     return result;
   } catch (error) {
     const message = String(error.stderr || error.message || error).trim();
