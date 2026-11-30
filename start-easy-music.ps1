@@ -1,13 +1,11 @@
 $ErrorActionPreference = "Stop"
 $root = [System.IO.Path]::GetFullPath($PSScriptRoot)
 $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+$profileRoot = Join-Path $env:TEMP ("EasyMusic-" + [guid]::NewGuid().ToString("N"))
+$browserProcess = $null
 $listener.Start()
 $port = $listener.LocalEndpoint.Port
 $url = "http://127.0.0.1:$port/"
-Write-Host "Easy Music is running at $url"
-Write-Host "Keep this window open. Closing it will stop the Easy Music web server."
-Start-Process $url
-
 $mime = @{
   ".html" = "text/html; charset=utf-8"
   ".js" = "application/javascript; charset=utf-8"
@@ -18,12 +16,42 @@ $mime = @{
   ".ico" = "image/x-icon"
   ".webmanifest" = "application/manifest+json"
 }
+
 try {
+  # Use a private browser profile so this Easy Music window never attaches to
+  # or terminates the user's normal Chrome/Edge session.
+  $browserCandidates = @(
+    "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
+    "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
+    "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe",
+    "$env:ProgramFiles(x86)\Microsoft\Edge\Application\msedge.exe",
+    "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe"
+  )
+  $browserPath = $browserCandidates | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and [System.IO.File]::Exists($_) } | Select-Object -First 1
+  if (-not $browserPath) {
+    throw "Google Chrome 또는 Microsoft Edge를 찾을 수 없습니다."
+  }
+
+  New-Item -ItemType Directory -Path $profileRoot -Force | Out-Null
+  $browserProcess = Start-Process -FilePath $browserPath -ArgumentList @(
+    "--app=$url",
+    "--user-data-dir=`"$profileRoot`"",
+    "--no-first-run",
+    "--disable-background-mode",
+    "--disable-session-crashed-bubble"
+  ) -PassThru
+
+  # Serve only while the dedicated Easy Music browser process is alive.
   while ($true) {
+    $browserProcess.Refresh()
+    if ($browserProcess.HasExited) { break }
+    if (-not $listener.Pending()) {
+      Start-Sleep -Milliseconds 25
+      continue
+    }
+
     $client = $listener.AcceptTcpClient()
     try {
-      # Ignore speculative browser preconnects quickly instead of blocking the
-      # single-threaded local server while waiting indefinitely for a request.
       $client.ReceiveTimeout = 1200
       $client.SendTimeout = 5000
       $stream = $client.GetStream()
@@ -68,5 +96,17 @@ try {
     }
   }
 } finally {
+  # Kill only processes launched with this unique profile. The user's regular
+  # Chrome/Edge sessions use another profile and are never touched.
+  if (Test-Path $profileRoot) {
+    $ownedProcesses = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+      Where-Object { $_.CommandLine -and $_.CommandLine.Contains($profileRoot) }
+    foreach ($owned in $ownedProcesses) {
+      Stop-Process -Id $owned.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+  }
   $listener.Stop()
+  if (Test-Path $profileRoot) {
+    Remove-Item -LiteralPath $profileRoot -Recurse -Force -ErrorAction SilentlyContinue
+  }
 }
