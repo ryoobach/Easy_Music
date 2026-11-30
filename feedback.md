@@ -982,3 +982,23 @@
 - Windows x64 산출물 artifact: `Easy_Music_Windows_x64_v1.62` (ZIP 및 SHA-256 체크섬 포함).
 - v1.62 웹 검증 및 웹 ZIP 빌드 성공: [GitHub Actions 46399840973](https://github.com/ryoobach/Easy_Music/actions/runs/46399840973).
 - Android APK 빌드는 별도 작업에서 진행 중이며, 완료 결과를 확인한 뒤 추가 기록한다.
+
+
+## 2026-11-30 — Easy Music v1.63: Winamp x64 IPC, 다운로드 폴더 및 로그 창 수정
+### 사용자 실기기 피드백 및 확인한 원인
+- Winamp PowerShell 브리지에서 `OverflowException`이 반복되고, IPC 호출 결과는 성공처럼 보이지만 Winamp 실제 재생목록 곡 수가 0으로 남음.
+- `winamp-ipc.ps1`의 C# IPC 래퍼가 64비트 `IntPtr` 반환값에 `ToInt32()`를 사용하고 있어 x64 반환값 변환 중 오버플로가 발생할 수 있음을 확인.
+- Winamp 로그 모달 HTML이 `app.js` 실행 뒤에 배치되어, 스크립트가 닫기 버튼과 모달 요소를 찾을 때 아직 DOM에 존재하지 않음. 따라서 닫기 버튼 이벤트가 연결되지 않는 순서 오류를 확인.
+- To Winamp 연결 실패 시 실제 연결 상태는 false인데 체크박스와 저장 설정을 true로 남기는 코드가 있어, 체크 표시와 실제 재생 경로가 서로 달라질 수 있음을 확인.
+
+### 수정 내용
+- IPC `SendMessage` 반환값을 `ToInt64()`로 읽고 Winamp IPC의 32비트 결과만 unchecked 변환하여 x64 오버플로를 방지.
+- SYNC 후 실제 Winamp 목록 곡 수가 요청 곡 수와 일치하는지 확인하고, APPEND 후에도 실제 증가 곡 수를 검증. 검증 실패는 성공으로 보고하지 않도록 수정.
+- M3U8 파일 저장 위치를 앱 데이터 폴더에서 현재 Windows 사용자의 실제 다운로드 폴더(`app.getPath('downloads')`)로 변경. 파일명은 `Easy_Music_Winamp_Playlist.m3u8`로 고정.
+- Winamp 로그 모달을 `app.js`보다 앞에 배치해 닫기 버튼 및 바깥 영역 닫기 이벤트가 정상 연결되도록 수정. 로그 창을 닫아도 Easy Music 본체와 Winamp는 종료되지 않음.
+- Winamp 연결에 실패하면 To Winamp 체크 표시와 저장 설정도 실제 연결 상태에 맞춰 해제하고 YouTube 음소거를 해제.
+- 앱 표시 버전, package.json, Android/Windows/Web 워크플로 산출물 버전을 1.63으로 정렬.
+
+### 검증 상태
+- GitHub Actions에서 JavaScript/Electron 구문 검사, PowerShell 파싱, Windows x64 ZIP, Android APK, 웹 ZIP 및 체크섬 산출물 업로드를 확인할 예정.
+- Winamp 실기기에서 IPC 목록 수 검증, AAC 스트림 재생, YouTube↔Winamp 전환은 사용자 PC에서 최종 확인해야 함.
