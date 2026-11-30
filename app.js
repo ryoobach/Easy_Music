@@ -32,6 +32,7 @@ const state = loadState();
 function normalizeFilterText(value) {
   return String(value || "").normalize("NFKC").toLocaleLowerCase();
 }
+// Search topic syntax: plain terms search; -term values exclude results.
 function parseSearchTopic(value) {
   const raw = String(value || "").trim();
   const exclusions = [];
