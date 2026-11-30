@@ -902,16 +902,9 @@ function openBulkMenu(event,target){
       if(action==="deleteAll")deleteQueueItems("all");
       else if(action==="deleteSelected")deleteQueueItems("selected");
       else if(action==="selectAll"){
-        const checks=[...$("songSearchResults").querySelectorAll(".search-result-check")];
-        const allIndices=checks.map(check=>Number(check.value)).filter(index=>Number.isInteger(index)&&index>=0&&index<songSearchResults.length);
+        const allIndices=songSearchResults.map((_,index)=>index);
         searchSelectionAnchor=allIndices.length?0:-1;
         setSearchSelection(allIndices);
-        checks.forEach(check=>{
-          check.checked=true;
-          check.indeterminate=false;
-          check.setAttribute("aria-checked","true");
-          check.closest(".search-result-row")?.classList.add("selected");
-        });
         $("songSearchStatus").textContent=allIndices.length+"곡 전체가 체크되었습니다. ("+searchSelectedIndices.size+"/"+songSearchResults.length+")";
       }
     });
@@ -1051,7 +1044,8 @@ function updateSearchAddButton(){
   button.disabled=count===0;
 }
 function setSearchSelection(indices){
-  const valid=[...new Set(indices.map(Number).filter(index=>Number.isInteger(index)&&index>=0&&index<songSearchResults.length))];
+  const values=Array.from(indices??[],value=>Number(value));
+  const valid=[...new Set(values.filter(index=>Number.isInteger(index)&&index>=0&&index<songSearchResults.length))];
   searchSelectedIndices=new Set(valid);
   const checks=[...$("songSearchResults").querySelectorAll(".search-result-check")];
   checks.forEach(check=>{
@@ -1087,6 +1081,7 @@ function renderSongSearchResults(){
       setSearchSelection(selected);
     });
     row.addEventListener("click",event=>{
+      if(longPressed){longPressed=false;return}
       if(event.target===check)return;
       const selected=new Set(searchSelectedIndices);
       if(selected.has(index))selected.delete(index);
@@ -1098,7 +1093,13 @@ function renderSongSearchResults(){
     const duration=document.createElement("span");duration.className="search-result-duration";duration.textContent=formatTrackDuration(item.durationSeconds);
     row.append(check,title,duration);
     let pressTimer=null;
-    row.addEventListener("pointerdown",event=>{if(event.button!==0)return;clearTimeout(pressTimer);pressTimer=setTimeout(()=>openBulkMenu(event,"search"),550)});
+    let longPressed=false;
+    row.addEventListener("pointerdown",event=>{
+      if(event.button!==0)return;
+      longPressed=false;
+      clearTimeout(pressTimer);
+      pressTimer=setTimeout(()=>{longPressed=true;openBulkMenu(event,"search")},550);
+    });
     ["pointerup","pointerleave","pointercancel"].forEach(type=>row.addEventListener(type,()=>clearTimeout(pressTimer)));
     row.addEventListener("contextmenu",event=>{event.preventDefault();openBulkMenu(event,"search")});
     list.append(row);
