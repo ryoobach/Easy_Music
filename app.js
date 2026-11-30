@@ -628,8 +628,8 @@ function createYoutubePlayer(){
       },
       onStateChange:e=>{
         if(e.data===YT.PlayerState.ENDED){playerIsPlaying=false;syncPlayToggle();advanceQueue()}
-        else if(e.data===YT.PlayerState.PLAYING){consecutivePlaybackErrors=0;playerIsPlaying=true;syncPlayToggle();playerMessage("재생 중")}
-        else if(e.data===YT.PlayerState.PAUSED){playerIsPlaying=false;syncPlayToggle();playerMessage("일시정지")}
+        else if(e.data===YT.PlayerState.PLAYING){consecutivePlaybackErrors=0;playerIsPlaying=true;syncPlayToggle();renderYoutubeQueue();playerMessage("재생 중")}
+        else if(e.data===YT.PlayerState.PAUSED){playerIsPlaying=false;syncPlayToggle();renderYoutubeQueue();playerMessage("일시정지")}
       },
       onError:e=>handleYoutubePlaybackError(e.data)
     }
@@ -883,7 +883,7 @@ function renderYoutubeQueue(){
   count.textContent=youtubeQueue.length+"곡";list.replaceChildren();
   if(!youtubeQueue.length){const p=document.createElement("p");p.className="empty";p.textContent="아직 노래가 없습니다.";list.append(p);return}
   youtubeQueue.forEach((item,i)=>{
-    const row=document.createElement("div");row.className="queue-item"+(item.id===currentVideoId&&playerIsPlaying?" active":"");row.draggable=true;row.dataset.index=i;
+    const row=document.createElement("div");row.className="queue-item"+(i===currentQueueIndex?" active":"");row.draggable=true;row.dataset.index=i;
     const grip=document.createElement("span");grip.className="queue-grip";grip.textContent="⠿";
     const title=document.createElement("span");title.className="queue-title";title.textContent=item.title||("YouTube 곡 "+(i+1));
     const duration=document.createElement("span");duration.className="queue-duration";duration.textContent=formatTrackDuration(item.durationSeconds)||"—:—";duration.setAttribute("aria-label",duration.textContent==="—:—"?"재생시간 확인 중":"재생시간 "+duration.textContent);
@@ -908,8 +908,8 @@ function renderYoutubeQueue(){
 function playQueueItem(i){
   if(!youtubeQueue.length)return;
   currentQueueIndex=(i+youtubeQueue.length)%youtubeQueue.length;
-  const item=youtubeQueue[currentQueueIndex];renderYoutubeQueue();
-  startYoutubeVideo(item.id,true);playerMessage("재생 준비 중: "+(item.title||"YouTube 음악"));
+  const item=youtubeQueue[currentQueueIndex];
+  startYoutubeVideo(item.id,true);renderYoutubeQueue();playerMessage("재생 준비 중: "+(item.title||"YouTube 음악"));
   if(youtubeQueue.length-currentQueueIndex-1<=15)refillPresetQueue();
 }
 async function refillPresetQueue(force=false){
@@ -964,23 +964,88 @@ $("youtubeVolume").addEventListener("input",event=>{
 $("playlistClose").addEventListener("click",closePlaylistPopup);
 $("playlistModal").addEventListener("click",event=>{if(event.target===$("playlistModal"))closePlaylistPopup()});
 $("playPauseToggle").addEventListener("click",()=>{if(!youtubePlayer){if(youtubeQueue.length)playQueueItem(Math.max(0,currentQueueIndex));else{playerMessage("재생할 노래가 없습니다.");return}}else if(playerIsPlaying)youtubePlayer.pauseVideo();else if(currentVideoId)youtubePlayer.playVideo();else if(youtubeQueue.length)playQueueItem(0)});
-$("loadYoutube").addEventListener("click",event=>{
-  event.preventDefault();
-  event.stopPropagation();
-  const input=$("youtubeUrl");
-  const id=extractYoutubeId(input.value);
-  if(!id){playerMessage("올바른 YouTube 동영상 주소를 입력해 주세요.");input.focus();return}
-  if(youtubeQueue.some(x=>x.id===id)){playerMessage("이미 목록에 있는 곡입니다.");input.value="";return}
-  const wasEmpty=youtubeQueue.length===0;
-  youtubeQueue.push({id,title:"YouTube 음악"});
-  persistActiveQueue();renderYoutubeQueue();enrichQueueDurations();input.value="";
-  if(wasEmpty||currentQueueIndex<0){
-    playQueueItem(youtubeQueue.length-1);
-    playerMessage("목록에 추가하고 재생을 시작했습니다.");
-    return;
+
+let songSearchResults=[];
+function openSongSearch(){
+  $("songSearchModal").classList.remove("hidden");
+  $("songSearchInput").value=String(state.presets.find(p=>p.id===activePlaylistPresetId)?.topic||"");
+  $("songSearchResults").replaceChildren();
+  $("songSearchStatus").textContent="검색어를 입력하고 검색해 주세요.";
+  $("songSearchInput").focus();
+}
+function closeSongSearch(){$("songSearchModal").classList.add("hidden")}
+function renderSongSearchResults(){
+  const list=$("songSearchResults");list.replaceChildren();
+  if(!songSearchResults.length){const empty=document.createElement("p");empty.className="empty";empty.textContent="검색 결과가 없습니다.";list.append(empty);return}
+  songSearchResults.forEach((item,index)=>{
+    const row=document.createElement("label");row.className="search-result-row";
+    const check=document.createElement("input");check.type="checkbox";check.className="search-result-check";check.value=String(index);
+    const title=document.createElement("span");title.className="search-result-title";title.textContent=item.title;
+    const duration=document.createElement("span");duration.className="search-result-duration";duration.textContent=formatTrackDuration(item.durationSeconds);
+    row.append(check,title,duration);list.append(row);
+  });
+}
+async function runSongSearch(){
+  const query=$("songSearchInput").value.trim();
+  if(!query){$("songSearchInput").focus();$("songSearchStatus").textContent="검색어를 입력해 주세요.";return}
+  const button=$("runSongSearch");button.disabled=true;
+  $("songSearchResults").replaceChildren();
+  $("songSearchStatus").textContent="노래 검색 중입니다. 잠시 기다려 주세요.";
+  songSearchResults=[];const seenIds=new Set(),seenTitles=new Set(),errors=[];
+  try{
+    for(let page=1;page<=4&&songSearchResults.length<40;page++){
+      let pageLoaded=false;
+      for(const base of SEARCH_INSTANCES){
+        try{
+          const url=base+"/api/v1/search?q="+encodeURIComponent(query)+"&type=video&region=KR&hl=ko&page="+page;
+          const response=await fetch(url,{headers:{"Accept":"application/json"}});
+          if(!response.ok)throw new Error("HTTP "+response.status);
+          const data=await response.json();if(!Array.isArray(data))throw new Error("검색 응답 형식 오류");
+          for(const item of data.filter(isSingleSongResult)){
+            const key=normalizeSongDedupeKey(item.title);
+            if(seenIds.has(item.videoId)||(key&&seenTitles.has(key)))continue;
+            seenIds.add(item.videoId);if(key)seenTitles.add(key);
+            songSearchResults.push({id:item.videoId,title:item.title||"제목 없는 음악",durationSeconds:Number(item.lengthSeconds)||0});
+            if(songSearchResults.length>=40)break;
+          }
+          pageLoaded=true;break;
+        }catch(error){errors.push(base+" page "+page+": "+error.message)}
+      }
+      if(!pageLoaded&&page===1)throw new Error(errors.join(" / ")||"검색 서버에 연결할 수 없습니다.");
+      if(!pageLoaded)break;
+    }
+    renderSongSearchResults();
+    $("songSearchStatus").textContent=songSearchResults.length
+      ? songSearchResults.length+"곡을 찾았습니다. 원하는 곡을 선택해 현재 클립에 추가하세요."
+      :"조건에 맞는 개별 노래를 찾지 못했습니다. 다른 검색어를 입력해 보세요.";
+  }catch(error){$("songSearchStatus").textContent="검색에 실패했습니다. "+error.message}
+  finally{button.disabled=false}
+}
+function addSelectedSearchResults(){
+  const selected=[...$("songSearchResults").querySelectorAll(".search-result-check:checked")]
+    .map(check=>songSearchResults[Number(check.value)]).filter(Boolean);
+  if(!selected.length){$("songSearchStatus").textContent="현재 클립에 추가할 곡을 먼저 선택해 주세요.";return}
+  const ids=new Set(youtubeQueue.map(item=>item.id));
+  const titles=new Set(youtubeQueue.map(item=>normalizeSongDedupeKey(item.title)).filter(Boolean));
+  const fresh=selected.filter(item=>{
+    const key=normalizeSongDedupeKey(item.title);
+    if(ids.has(item.id)||(key&&titles.has(key)))return false;
+    ids.add(item.id);if(key)titles.add(key);return true;
+  });
+  if(fresh.length){
+    youtubeQueue.push(...fresh);
+    persistActiveQueue();renderYoutubeQueue();enrichQueueDurations();
   }
-  playerMessage("목록 맨 뒤에 추가했습니다. 현재 재생은 중단되지 않습니다.");
-  input.focus();
-});
-$("youtubeUrl").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("loadYoutube").click()}});
+  $("songSearchStatus").textContent=fresh.length
+    ?fresh.length+"곡을 현재 클립의 재생 대기열 뒤에 추가했습니다."+(fresh.length<selected.length?" 중복 "+(selected.length-fresh.length)+"곡은 제외했습니다.":"")
+    :"선택한 곡은 이미 현재 클립에 들어 있습니다.";
+  if(currentQueueIndex<0&&currentVideoId===null&&youtubeQueue.length)playQueueItem(0);
+  if(fresh.length)closeSongSearch();
+}
+$("openSongSearch").addEventListener("click",openSongSearch);
+$("songSearchClose").addEventListener("click",closeSongSearch);
+$("songSearchModal").addEventListener("click",event=>{if(event.target===$("songSearchModal"))closeSongSearch()});
+$("runSongSearch").addEventListener("click",runSongSearch);
+$("songSearchInput").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();runSongSearch()}});
+$("addSelectedSearchResults").addEventListener("click",addSelectedSearchResults);
 presetQueues=loadPresetQueues();youtubeQueue=loadYoutubeQueue();renderYoutubeQueue();enrichQueueDurations();syncPlayToggle();
