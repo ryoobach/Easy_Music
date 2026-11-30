@@ -258,3 +258,9 @@
 \n\n/* v1.56: one-touch diagnostic log copy for support */\n.diagnostic-tools{display:flex;align-items:center;gap:10px;flex:none;margin:-4px 0 10px;min-height:32px}.diagnostic-tools button{padding:7px 11px;font-size:11px;background:#353657;border:1px solid #65678e;border-radius:9px;color:var(--text);cursor:pointer;white-space:nowrap}.diagnostic-tools span{min-width:0;color:var(--cyan);font-size:11px;line-height:1.35}@media(max-width:420px){.diagnostic-tools{align-items:flex-start;flex-direction:column;gap:4px}}\n
 /* Winamp diagnostic log viewer */
 .diagnostic-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 12px}.secondary-action{border:1px solid #55577e;background:#222440;color:#e7e7fa;border-radius:9px;padding:8px 12px;font-size:12px;cursor:pointer}.winamp-log-card{width:min(100%,900px);max-height:88vh;overflow:hidden;display:flex;flex-direction:column;gap:10px;background:#191a32;border:1px solid #ffffff24;border-radius:18px;padding:22px;position:relative;box-shadow:0 20px 70px #000b}.winamp-log-card h2{margin:0;padding-right:36px}.winamp-log-card>p{margin:0;color:var(--muted);font-size:13px}.winamp-log-text{white-space:pre-wrap;overflow:auto;min-height:180px;max-height:60vh;background:#0d0e20;border:1px solid var(--line);border-radius:10px;padding:13px;color:#d9e4f7;font:12px/1.5 Consolas,monospace;overflow-wrap:anywhere}.winamp-log-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.winamp-log-actions span{font-size:12px;color:var(--cyan)}
+
+
+/* v1.69: separate drag-out handle for sending selected songs to WACUP */
+.queue-drag-out{flex:none!important;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid #6c6f9d;border-radius:7px;color:#b8a6ff!important;font-size:18px!important;cursor:grab;user-select:none;touch-action:none}
+.queue-drag-out:hover{background:#51477a;color:#fff!important;border-color:#b8a6ff}
+.queue-drag-out:active{cursor:grabbing}
