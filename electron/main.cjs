@@ -9,7 +9,9 @@ const execFileAsync = promisify(execFile);
 
 app.setName('Easy Music');
 const appRoot = path.resolve(__dirname, '..');
-const winampBridgePath = path.join(__dirname, 'winamp-ipc.ps1');
+const winampBridgePath = app.isPackaged
+  ? path.join(process.resourcesPath, 'winamp-ipc.ps1')
+  : path.join(__dirname, 'winamp-ipc.ps1');
 const youtubeAppReferer = 'https://com.ryoo.easymusic/';
 const invidiousInstances = [
   'https://invidious.nerdvpn.de',
@@ -72,6 +74,9 @@ async function runWinampBridge(data) {
   if (process.platform !== 'win32') return { ok: false, error: 'Winamp 연동은 Windows에서만 사용할 수 있습니다.' };
   const winampPath = findWinampPath();
   if (!winampPath) return { ok: false, error: 'Winamp 설치 경로를 찾을 수 없습니다.' };
+  if (!fs.existsSync(winampBridgePath)) {
+    return { ok: false, error: 'Winamp 브리지 스크립트를 찾을 수 없습니다: ' + winampBridgePath };
+  }
   const payload = Buffer.from(JSON.stringify({ ...data, winampPath }), 'utf8').toString('base64');
   try {
     const { stdout } = await execFileAsync('powershell.exe', [

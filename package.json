@@ -1,6 +1,6 @@
 {
   "name": "easy-music",
-  "version": "1.5.5",
+  "version": "1.5.6",
   "private": true,
   "description": "Easy Music desktop and Android application",
   "main": "electron/main.cjs",
@@ -24,6 +24,7 @@
     "productName": "Easy Music",
     "directories": {"output": "release"},
     "files": ["index.html","styles.css","app.js","manifest.json","assets/**/*","electron/**/*","package.json"],
+    "extraResources": [{"from": "electron/winamp-ipc.ps1", "to": "winamp-ipc.ps1"}],
     "win": {"target": [{"target": "zip","arch": ["x64"]}],"icon": "assets/icon.ico"}
   }
 }

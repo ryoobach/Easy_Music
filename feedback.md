@@ -868,3 +868,12 @@
 - 기존 앱 ID, 사용자 편성, 검색 기록, 재생 큐, localStorage 키, 웹/Android의 기본 재생 방식은 유지한다.
 - 앱 표시 버전 1.55, package.json 1.5.5, Android versionName, Windows x64 ZIP, Android APK, 웹 ZIP artifact 이름을 1.55로 통일한다.
 - 검증: JavaScript 구문 검사, Electron 구문 검사, PowerShell 스크립트 파싱, 세 GitHub Actions 빌드 및 실제 artifact 업로드를 확인한다. Winamp 실행·실제 스트림 재생·전환 위치는 사용자의 Windows PC에서 최종 확인한다.
+
+
+## 2026-11-30 — Easy Music v1.56: 패키지에서 Winamp PowerShell 브리지 경로 수정
+- 사용자 실기기 피드백: v1.55에서 Winamp 연결 실패. 오류 경로가 `resources\\app.asar\\electron\\winamp-ipc.ps1`로 표시되며 PowerShell `-File`이 스크립트를 찾지 못함.
+- 원인: electron-builder가 `electron/winamp-ipc.ps1`을 `app.asar` 내부에 패키징했지만, PowerShell은 Electron의 가상 ASAR 경로를 실제 파일 경로로 실행할 수 없음.
+- 수정: electron-builder `extraResources`로 브리지 스크립트를 앱 설치 폴더의 `resources/winamp-ipc.ps1`에 별도 복사하고, 패키징된 앱에서는 `process.resourcesPath`를 통해 실제 파일 경로를 사용한다. 개발 실행에서는 기존 소스 경로를 유지한다. 실행 전 파일 존재 여부도 확인해 명확한 오류를 반환한다.
+- Windows x64 ZIP 빌드 후 압축 내부에 `resources/winamp-ipc.ps1`이 실제 포함됐는지 자동 검증 단계를 추가한다.
+- 사용자 데이터, 편성, 검색 기록, 재생 큐, Winamp 단일 인스턴스, To Winamp 체크 상태, Android 앱 ID 및 기존 재생 로직은 유지한다.
+- 버전은 1.56으로 통일한다. Windows x64, Android APK, 웹 ZIP의 GitHub Actions 성공과 산출물 업로드를 확인한 뒤 빌드 성공으로 확정한다. 실제 Winamp 실행 및 음원 재생은 사용자 PC에서 재시험한다.

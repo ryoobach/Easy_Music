@@ -59,18 +59,18 @@ jobs:
           PY
           npx capacitor-assets generate --android
           npx cap sync android
-          sed -i 's/versionName ".*"/versionName "1.55"/' android/app/build.gradle
+          sed -i 's/versionName ".*"/versionName "1.56"/' android/app/build.gradle
       - name: Build installable debug APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Easy_Music_Android_v1.55.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Easy_Music_Android_v1.56.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_Android_v1.55
-          path: Easy_Music_Android_v1.55.apk
+          name: Easy_Music_Android_v1.56
+          path: Easy_Music_Android_v1.56.apk
           if-no-files-found: error
 
   windows-x64:
@@ -101,9 +101,18 @@ jobs:
         run: |
           $source = Get-ChildItem release -Filter '*win*.zip' | Select-Object -First 1
           if (-not $source) { throw 'Windows x64 ZIP was not generated.' }
-          Copy-Item $source.FullName Easy_Music_Windows_x64_v1.55.zip
+          Copy-Item $source.FullName Easy_Music_Windows_x64_v1.56.zip
+      - name: Verify external Winamp bridge resource
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path Easy_Music_Windows_x64_v1.56.zip).Path)
+          try {
+            $bridge = $archive.Entries | Where-Object { $_.FullName.Replace('\\','/').EndsWith('resources/winamp-ipc.ps1') } | Select-Object -First 1
+            if (-not $bridge) { throw 'Packaged Winamp bridge resource is missing outside app.asar.' }
+          } finally { $archive.Dispose() }
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_Windows_x64_v1.55
-          path: Easy_Music_Windows_x64_v1.55.zip
+          name: Easy_Music_Windows_x64_v1.56
+          path: Easy_Music_Windows_x64_v1.56.zip
           if-no-files-found: error
