@@ -24,7 +24,7 @@ try {
     "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
     "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
     "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe",
-    "$env:ProgramFiles(x86)\Microsoft\Edge\Application\msedge.exe",
+    "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
     "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe"
   )
   $browserPath = $browserCandidates | Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and [System.IO.File]::Exists($_) } | Select-Object -First 1
