@@ -971,8 +971,10 @@ function openBulkMenu(event,target){
       if(action==="deleteAll")deleteQueueItems("all");
       else if(action==="deleteSelected")deleteQueueItems("selected");
       else if(action==="selectAll"){
-        setSearchSelection(new Set(songSearchResults.map((_,i)=>i)));
-        $("songSearchStatus").textContent=songSearchResults.length+"곡을 모두 선택했습니다.";
+        const allIndices=songSearchResults.map((_,i)=>i);
+        searchSelectionAnchor=allIndices.length?0:-1;
+        setSearchSelection(allIndices);
+        $("songSearchStatus").textContent=allIndices.length+"곡 전체가 선택되었습니다. ("+searchSelectedIndices.size+"/"+songSearchResults.length+")";
       }
     });
     menu.append(button);
@@ -1144,8 +1146,11 @@ function renderSongSearchResults(){
     });
     row.addEventListener("click",event=>{
       if(event.target===check)return;
-      check.checked=!check.checked;
-      check.dispatchEvent(new Event("click",{bubbles:true}));
+      const selected=new Set(searchSelectedIndices);
+      if(selected.has(index))selected.delete(index);
+      else selected.add(index);
+      searchSelectionAnchor=index;
+      setSearchSelection(selected);
     });
     const title=document.createElement("span");title.className="search-result-title";title.textContent=item.title;
     const duration=document.createElement("span");duration.className="search-result-duration";duration.textContent=formatTrackDuration(item.durationSeconds);
