@@ -15,7 +15,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 1.57",
+    "앱 버전: 1.58",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "To Winamp 선택: " + Boolean(document.getElementById("winampOutput")?.checked),
@@ -140,6 +140,13 @@ async function setWinampOutput(enabled) {
     const youtubePosition = currentQueueIndex >= 0 && youtubePlayer?.getCurrentTime
       ? Math.max(0, Number(youtubePlayer.getCurrentTime()) || 0) : 0;
     const wasYoutubePlaying = Boolean(playerIsPlaying || youtubePlayer?.getPlayerState?.() === 1);
+    // Mute the embedded YouTube player immediately, before waiting for Winamp IPC.
+    if (youtubePlayer?.mute) {
+      youtubePlayer.mute();
+      recordDiagnosticLog("INFO", "Easy Music 음소거", "To Winamp 연결 요청 직후 YouTube 플레이어를 즉시 무음 처리했습니다.");
+    } else {
+      recordDiagnosticLog("WARN", "Easy Music 음소거 대기", "YouTube 플레이어가 아직 준비되지 않아 onReady에서 무음 처리합니다.");
+    }
     if (youtubePlayer?.pauseVideo) youtubePlayer.pauseVideo();
     const outgoingItems = winampQueueItems();
     recordDiagnosticLog("INFO", "Winamp 연결 및 재생목록 전송 시작", "곡 수=" + outgoingItems.length + ", 시작 인덱스=" + startIndex + ", 재생 위치=" + youtubePosition.toFixed(1) + "초");
@@ -152,6 +159,8 @@ async function setWinampOutput(enabled) {
       (result?.error ? "\n오류: " + result.error : "") +
       (Array.isArray(result?.logs) ? "\n" + result.logs.join("\n") : ""));
     if (!result?.ok) {
+      if (youtubePlayer?.unMute) youtubePlayer.unMute();
+      recordDiagnosticLog("WARN", "Easy Music 음소거 해제", "Winamp 연결 실패로 YouTube 소리를 복구했습니다.");
       if (startIndex >= 0) startYoutubeVideo(youtubeQueue[startIndex].id, wasYoutubePlaying, youtubePosition);
       throw new Error(result?.error || "Winamp 연결에 실패했습니다.");
     }
@@ -159,7 +168,6 @@ async function setWinampOutput(enabled) {
     currentQueueIndex = startIndex;
     lastWinampPositionSeconds = youtubePosition;
     lastWinampPlaying = wasYoutubePlaying;
-    if (youtubePlayer?.mute) youtubePlayer.mute();
     playerIsPlaying = startIndex >= 0;
     await native.winampVolume(Number($("youtubeVolume")?.value || 70));
     renderYoutubeQueue(); syncPlayToggle();
