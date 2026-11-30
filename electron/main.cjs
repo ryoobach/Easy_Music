@@ -78,13 +78,13 @@ function buildWinampPlaylist(items) {
   const lines = ['#EXTM3U'];
   for (const item of valid) {
     const id = String(item.id);
-    const title = String(item.title || 'YouTube 음악').replace(/[\\r\\n\\0]/g, ' ').slice(0, 240);
+    const title = String(item.title || 'YouTube 음악').replace(/[\r\n\0]/g, ' ').slice(0, 240);
     const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
     lines.push('#EXTINF:' + duration + ',' + title);
     // Resolve a fresh AAC URL when Winamp requests the local relay URL.
     lines.push(new URL('winamp-audio/' + id + '.m4a', appUrl).toString());
   }
-  return { content: '\uFEFF' + lines.join('\\r\\n') + '\\r\\n', count: valid.length, filePath: winampPlaylistPath() };
+  return { content: '\uFEFF' + lines.join('\r\n') + '\r\n', count: valid.length, filePath: winampPlaylistPath() };
 }
 ipcMain.handle('winamp:write-playlist', async (_event, payload = {}) => {
   try {
