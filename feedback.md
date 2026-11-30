@@ -825,3 +825,12 @@
 - 기존 Winamp 단일 인스턴스 확인, 사용자 체크 상태 저장, Android/웹 숨김 및 재생 동작은 유지한다. 사용자 편성·검색 기록·재생 큐·localStorage 및 Android 앱 ID는 보존한다.
 - v1.51로 성공 빌드 버전만 증가시키며 앱 화면, package.json, Android versionName, Windows ZIP, Android APK, 웹 ZIP의 버전을 모두 1.51로 통일한다.
 - 검증: Node 구문 검사, PowerShell 스크립트 파싱, GitHub Actions 및 산출물 업로드를 확인한다. 실제 Winamp 자동 실행과 음원 재생은 사용자 PC에서 재시험한다.
+
+
+## 2026-11-30 — Easy Music v1.52: To Winamp 체크 상태 유지
+- 사용자 실기기 피드백: To Winamp 체크 직후 체크가 간헐적으로 해제됨.
+- 원인: Winamp 연결/자동 연결 실패 catch 처리에서 체크를 강제로 해제하고 localStorage에 false를 저장하여 사용자 설정까지 지웠음.
+- 수정: 연결 실패 시 실제 송출 활성 상태(winampOutputActive)는 false로 유지하되, 사용자가 선택한 체크 상태와 저장값(true)은 유지한다. 오류 메시지에 Winamp 설치 상태 확인 및 체크를 껐다가 다시 켜 재시도하는 방법을 안내한다. 다음 앱 실행 시에도 자동 연결을 다시 시도한다.
+- v1.51의 빈 재생목록 최초 동기화/Winamp 실행 경로 수정은 유지한다.
+- 기존 앱 ID, 사용자 데이터, 편성, 검색 기록, 재생 큐, localStorage 키 및 Android/웹의 기존 재생 동작은 보존한다.
+- v1.52 빌드 성공 시에만 버전 증가 완료로 간주하며 모든 배포물의 버전 표기를 1.52로 통일한다.
