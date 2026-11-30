@@ -808,3 +808,11 @@
 - Windows x64 ZIP, Android APK, 웹 ZIP의 버전 표기를 1.50으로 통일한다.
 - GitHub Actions 성공과 세 산출물 업로드를 확인하기 전까지 1.50 빌드 성공으로 확정하지 않는다.
 - Winamp AAC 디코더 설치 상태와 실제 사용자 PC의 Winamp 재생은 별도 실기기 시험으로 확인한다.
+
+
+### v1.50 빌드 결과
+- 최종 애플리케이션 코드 커밋 f92c697675de1aa720cd2e2639f95b19a8fd592f에서 Windows x64와 Android APK 빌드가 모두 성공했다: 플랫폼 작업 [46375158726](https://github.com/ryoobach/Easy_Music/actions/runs/46375158726).
+- Windows x64 ZIP artifact Easy_Music_Windows_x64_v1.50 (ID 15355763453) 및 Android APK artifact Easy_Music_Android_v1.50 (ID 15355986932) 업로드를 확인했다.
+- 최신 코드의 웹 ZIP 빌드 및 업로드도 성공했다: 작업 [46375158550](https://github.com/ryoobach/Easy_Music/actions/runs/46375158550), artifact Easy_Music_v1.50_web (ID 15356042397).
+- v1.50의 웹 ZIP, Android APK, Windows x64 ZIP 세 산출물 생성이 확인되어 빌드 성공 버전으로 확정한다.
+- Winamp 실제 오디오 스트림 재생, 트랙 자동 전환 및 사용자 PC의 Winamp AAC 디코더 호환성은 사용자 PC에서 최종 시험한다.
