@@ -645,3 +645,12 @@
 - 수정 후 최종 소스 커밋에서 node --check app.js를 포함한 웹 검증과 ZIP 업로드가 성공했다: [웹 빌드 46353622397](https://github.com/ryoobach/Easy_Music/actions/runs/46353622397), artifact Easy_Music_v1.25_web (ID 15346879221).
 - Android APK 및 Windows x64 ZIP 통합 빌드도 성공했다: [플랫폼 빌드 46353622364](https://github.com/ryoobach/Easy_Music/actions/runs/46353622364). Android artifact Easy_Music_Android_v1.25 (ID 15347720371), Windows artifact Easy_Music_Windows_x64_v1.25 (ID 15346719823).
 - 최종 플랫폼 workflow의 Android APK 및 Windows x64 패키징 job이 모두 성공했고 두 artifact 업로드를 확인했다. v1.25는 웹 ZIP, Android APK, Windows x64 ZIP의 세 산출물이 모두 생성된 성공 버전으로 확정한다.
+
+
+## 2026-11-30 — 검색 결과 체크박스 및 검색어 초기화 (v1.26 후보)
+- 사용자 피드백: 검색 결과 옆 체크박스는 체크박스를 직접 클릭했을 때 선택 표시가 되어야 한다. 기존 일괄 추가는 동작하는 것으로 확인됨.
+- 수정: 체크박스의 표준 change 이벤트를 사용해 브라우저가 체크 상태를 먼저 변경하도록 하고, 변경된 선택 상태를 목록 선택 UI에 동기화한다. Shift 범위 선택은 유지한다.
+- 검색어는 검색 요청에 전달한 뒤 입력란을 비워, 다음에 검색창을 열었을 때 이전 검색어가 자동으로 남지 않도록 한다. 검색 히스토리 데이터는 변경하지 않는다.
+- 기존 검색 결과 필터, 중복 방지, 재생 중인 곡/위치, 사용자 편성 및 localStorage 저장 데이터는 보존한다.
+- 앱 표시 버전 1.26, package.json 1.2.6, 웹 ZIP/APK/Windows x64 artifact 이름을 1.26으로 통일한다.
+- 웹 검증, Android APK 및 Windows x64 ZIP 빌드와 artifact 업로드 확인 후에만 1.26 성공으로 확정한다.
