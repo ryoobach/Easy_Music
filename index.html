@@ -47,7 +47,7 @@
       <button id="playlistClose" class="playlist-close" type="button" aria-label="목록 닫기">×</button>
       <div class="playlist-brand"><img src="assets/icon.svg" alt="Easy Music 앱 아이콘"><strong>Easy Music</strong></div>
       <div class="playlist-heading"><div><h2 id="playlistTitle">노래 목록</h2><p>노래를 눌러 재생하고 드래그해 순서를 바꾸세요.</p></div><span id="queueCount" class="count">0곡</span></div>
-      <div class="playlist-add-row song-search-input-row"><input id="songSearchInput" type="search" placeholder="노래 제목 또는 가수명을 입력하세요." aria-label="노래 검색어"><button id="openSongSearch" class="primary" type="button">검색</button></div>
+      <div class="playlist-add-row song-search-input-row"><input id="songSearchInput" type="search" list="songSearchHistory" autocomplete="on" placeholder="노래 제목 또는 가수명을 입력하세요." aria-label="노래 검색어"><datalist id="songSearchHistory"></datalist><button id="openSongSearch" class="primary" type="button">검색</button></div>
       <p id="playerMessage" class="playlist-status" role="status">편성 조건 기반 자동 검색은 검색 서비스 연결 후 활성화됩니다.</p>
       <div id="youtubeQueue" class="youtube-queue"><p class="empty">아직 노래가 없습니다.</p></div>
       <div class="playlist-footer"><button id="playPauseToggle" class="play-pause-toggle" type="button" aria-label="재생">▶</button><span>재생 / 일시정지</span></div>
