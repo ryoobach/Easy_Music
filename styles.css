@@ -247,3 +247,7 @@
 .queue-item{user-select:none}
 .bulk-context-menu{z-index:80;min-width:148px}
 .bulk-context-menu button{white-space:nowrap}
+
+.queue-select-check{width:16px;height:16px;accent-color:#a58bff;flex:none;cursor:pointer}
+.queue-item.selected{background:#3c3767!important;outline:1px solid #a58bff}
+.queue-item .queue-grip{flex:none}
