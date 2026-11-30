@@ -36,16 +36,17 @@ function normalizeFilterText(value) {
 function parseSearchTopic(value) {
   const raw = String(value || "").trim();
   const exclusions = [];
-  const query = raw.replace(/-("([^"]+)"|([^\\s,;]+))/g, (match, quoted, phrase, word) => {
+  const query = raw.replace(/-("([^"]+)"|([^\s,;]+))/g, (match, quoted, phrase, word) => {
     const term = String(phrase || word || "").trim();
     if (term) exclusions.push(term);
     return " ";
-  }).replace(/\\s+/g, " ").trim();
+  }).replace(/\s+/g, " ").trim();
   return { query, exclusions };
 }
 function matchesTopicExclusions(value, exclusions) {
   const text = normalizeFilterText(value);
-  return exclusions.some(term => text.includes(normalizeFilterText(term)));
+  const safeExclusions = Array.isArray(exclusions) ? exclusions : [];
+  return safeExclusions.some(term => text.includes(normalizeFilterText(term)));
 }
 const WINAMP_OUTPUT_KEY = "easyMusic.winampOutput";
 function bindWinampOutputPreference() {
@@ -674,6 +675,7 @@ function isDprkPropagandaResult(x,title,description){
   return DPRK_PROPAGANDA_TITLE_FILTER.test(title)||DPRK_PROPAGANDA_CONTEXT_FILTER.test(combined);
 }
 function isSingleSongResult(x,topicExclusions=[]){
+  if (!Array.isArray(topicExclusions)) topicExclusions = [];
   if(!x||x.type!=="video"||!/^[A-Za-z0-9_-]{11}$/.test(x.videoId||""))return false;
   // Reject obvious unavailable/upcoming/live entries before they reach the playback queue.
   if(x.liveNow===true||x.isUpcoming===true||x.videoIsUnavailable===true||x.isListed===false||x.error)return false;
@@ -686,7 +688,7 @@ function isSingleSongResult(x,topicExclusions=[]){
     .replace(/&nbsp;/gi," ");
   const descriptionHead=description.slice(0,3500);
   if(isDprkPropagandaResult(x,title,descriptionHead))return false;
-  if(matchesTopicExclusions(title+"\\n"+descriptionHead,topicExclusions))return false;
+  if(matchesTopicExclusions(title+"\n"+descriptionHead,topicExclusions))return false;
   if(/트랙\s*리스트|track\s*list|set\s*list|재생\s*목록|여러\s*곡|수록곡|곡\s*모음|playlist|medley|non[- ]?stop|음악\s*예능|음악\s*토크|토크쇼|방송\s*클립|방송\s*하이라이트|패널|심사위원|출연진|출연자\s*토크|게스트\s*토크|인터뷰|리액션|예능\s*클립|behind\s*the\s*scenes|interview|reaction|talk\s*show|panelists?|highlight|preview|teaser/i.test(descriptionHead))return false;
   const chapterLines=description.match(/^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}\s+\S+/gm)||[];
   if(chapterLines.length>=2)return false;
@@ -1120,7 +1122,7 @@ async function runSongSearch(){
           const response=await fetch(url,{headers:{"Accept":"application/json"}});
           if(!response.ok)throw new Error("HTTP "+response.status);
           const data=await response.json();if(!Array.isArray(data))throw new Error("검색 응답 형식 오류");
-          for(const item of data.filter(isSingleSongResult)){
+          for(const item of data.filter(item=>isSingleSongResult(item, []))){
             const key=normalizeSongDedupeKey(item.title);
             if(seenIds.has(item.videoId)||(key&&seenTitles.has(key)))continue;
             seenIds.add(item.videoId);if(key)seenTitles.add(key);
