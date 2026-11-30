@@ -48,7 +48,7 @@ function matchesTopicExclusions(value, exclusions) {
   const safeExclusions = Array.isArray(exclusions) ? exclusions : [];
   return safeExclusions.some(term => text.includes(normalizeFilterText(term)));
 }
-const WINAMP_OUTPUT_KEY = "easyMusic.winampOutput";
+const WINAMP_OUTPUT_KEY = "easyMusic.winampOutput.v2";
 let winampOutputActive = false;
 let winampSyncChain = Promise.resolve();
 let winampTransitionChain = Promise.resolve();
@@ -149,7 +149,7 @@ function bindWinampOutputPreference() {
   }
   let savedPreference = null;
   try { savedPreference = localStorage.getItem(WINAMP_OUTPUT_KEY); } catch {}
-  toggle.checked = savedPreference === null ? true : savedPreference === "true";
+  toggle.checked = savedPreference === "true";
   toggle.addEventListener("change", async () => {
     try {
       await requestWinampOutput(toggle.checked);
