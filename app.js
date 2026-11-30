@@ -15,7 +15,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 1.56",
+    "앱 버전: 1.57",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "To Winamp 선택: " + Boolean(document.getElementById("winampOutput")?.checked),
@@ -114,16 +114,21 @@ function winampQueueItems() {
 }
 function syncWinampQueue(force = false) {
   const native = window.easyMusicNative;
-  if (!winampOutputActive || !native?.winampSync) return Promise.resolve({ ok: true, skipped: true });
+  if (!winampOutputActive || !native?.winampSync) {
+    recordDiagnosticLog("INFO", "Winamp 목록 동기화 건너뜀", "연결 비활성 또는 Windows 브리지 없음");
+    return Promise.resolve({ ok: true, skipped: true });
+  }
   const items = winampQueueItems();
-  winampSyncChain = winampSyncChain.catch(() => {}).then(() =>
-    native.winampSync({
-      items,
-      currentIndex: currentQueueIndex,
-      force,
-      playCurrent: playerIsPlaying
-    })
-  );
+  recordDiagnosticLog("INFO", "Winamp 목록 동기화 요청", "전달 대상 " + items.length + "곡, 현재 인덱스 " + currentQueueIndex + ", 전체 교체=" + force);
+  winampSyncChain = winampSyncChain.catch(() => {}).then(async () => {
+    const result = await native.winampSync({ items, currentIndex: currentQueueIndex, force, playCurrent: playerIsPlaying });
+    recordDiagnosticLog(result?.ok ? "INFO" : "ERROR", "Winamp 목록 동기화 응답",
+      "요청 " + items.length + "곡; 추가 " + (result?.added ?? result?.count ?? "미확인") + "곡; 교체=" + Boolean(result?.replace) +
+      (result?.error ? "\n오류: " + result.error : "") +
+      (Array.isArray(result?.logs) ? "\n" + result.logs.join("\n") : ""));
+    if (!result?.ok) throw new Error(result?.error || "Winamp 목록 동기화 실패");
+    return result;
+  }).catch(error => { recordDiagnosticLog("ERROR", "Winamp 목록 동기화 예외", error?.stack || error?.message || String(error)); throw error; });
   return winampSyncChain;
 }
 async function setWinampOutput(enabled) {
@@ -136,10 +141,16 @@ async function setWinampOutput(enabled) {
       ? Math.max(0, Number(youtubePlayer.getCurrentTime()) || 0) : 0;
     const wasYoutubePlaying = Boolean(playerIsPlaying || youtubePlayer?.getPlayerState?.() === 1);
     if (youtubePlayer?.pauseVideo) youtubePlayer.pauseVideo();
+    const outgoingItems = winampQueueItems();
+    recordDiagnosticLog("INFO", "Winamp 연결 및 재생목록 전송 시작", "곡 수=" + outgoingItems.length + ", 시작 인덱스=" + startIndex + ", 재생 위치=" + youtubePosition.toFixed(1) + "초");
     const result = await native.winampSync({
-      items: winampQueueItems(), currentIndex: startIndex, force: true,
+      items: outgoingItems, currentIndex: startIndex, force: true,
       playCurrent: startIndex >= 0, seekSeconds: youtubePosition
     });
+    recordDiagnosticLog(result?.ok ? "INFO" : "ERROR", "Winamp 연결/목록 전송 결과",
+      "성공=" + Boolean(result?.ok) + ", 추가=" + (result?.added ?? result?.count ?? "미확인") +
+      (result?.error ? "\n오류: " + result.error : "") +
+      (Array.isArray(result?.logs) ? "\n" + result.logs.join("\n") : ""));
     if (!result?.ok) {
       if (startIndex >= 0) startYoutubeVideo(youtubeQueue[startIndex].id, wasYoutubePlaying, youtubePosition);
       throw new Error(result?.error || "Winamp 연결에 실패했습니다.");
@@ -1349,6 +1360,23 @@ function addSearchResults(mode="selected"){
 }
 function addSelectedSearchResults(){addSearchResults("selected")}
 $("copyDiagnosticLog")?.addEventListener("click", copyDiagnosticLog);
+async function openWinampDiagnosticLog() {
+  const modal = $("winampDiagnosticModal"), output = $("winampDiagnosticText");
+  if (!modal || !output) return;
+  output.textContent = "Winamp 로그를 불러오는 중입니다…"; modal.classList.remove("hidden");
+  try {
+    const result = await window.easyMusicNative?.winampReadLog?.();
+    output.textContent = result?.content || "아직 Winamp 로그 파일이 없습니다. To Winamp 연결을 시도한 뒤 다시 확인해 주세요.";
+    if (result?.error) output.textContent += "\n\n로그 읽기 오류: " + result.error;
+  } catch (error) { output.textContent = "로그 파일 읽기 실패: " + (error?.message || String(error)); }
+}
+$("viewWinampLog")?.addEventListener("click", openWinampDiagnosticLog);
+$("closeWinampDiagnostic")?.addEventListener("click", () => $("winampDiagnosticModal")?.classList.add("hidden"));
+$("winampDiagnosticModal")?.addEventListener("click", event => { if (event.target === $("winampDiagnosticModal")) $("winampDiagnosticModal").classList.add("hidden"); });
+$("copyWinampDiagnostic")?.addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("winampDiagnosticText")?.textContent || ""); $("winampDiagnosticCopyStatus").textContent = "Winamp 로그 파일 내용을 복사했습니다."; }
+  catch (error) { $("winampDiagnosticCopyStatus").textContent = "복사 실패: " + (error?.message || String(error)); }
+});
 $("openSongSearch").addEventListener("click",()=>{openSongSearch();runSongSearch()});
 $("songSearchClose").addEventListener("click",closeSongSearch);
 $("songSearchModal").addEventListener("click",event=>{if(event.target===$("songSearchModal"))closeSongSearch()});
