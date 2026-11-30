@@ -19,7 +19,8 @@ public static class EasyMusicWinampNative {
     [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode)]
     public static extern IntPtr SendMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
     public static int Ipc(IntPtr hwnd, int wParam, int command) {
-        return SendMessage(hwnd, 0x0400, new IntPtr(wParam), new IntPtr(command)).ToInt32();
+        // SendMessage returns pointer-sized LRESULT. Winamp IPC values are 32-bit; preserve the low 32 bits without IntPtr.ToInt32() overflow on x64.
+        return unchecked((int)SendMessage(hwnd, 0x0400, new IntPtr(wParam), new IntPtr(command)).ToInt64());
     }
     public static long Enqueue(IntPtr hwnd, string url, string title, int length) {
         IntPtr filePtr = Marshal.StringToHGlobalUni(url);
@@ -81,6 +82,10 @@ switch ($action) {
     Start-Sleep -Milliseconds 300
     $afterCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
     Add-BridgeLog "SYNC 완료: Winamp 목록 곡 수=$afterCount"
+    if ($afterCount -ne $items.Count) {
+      [ordered]@{ ok = $false; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; error = "Winamp 목록 검증 실패: 요청 $($items.Count)곡, 실제 $afterCount곡"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+      exit 0
+    }
     $index = [int]$data.playIndex
     if ($index -ge 0 -and @($data.items).Count -gt $index) {
       [void][EasyMusicWinampNative]::Ipc($window, $index, 121)
@@ -106,6 +111,10 @@ switch ($action) {
     Start-Sleep -Milliseconds 300
     $afterCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
     Add-BridgeLog "APPEND 완료: Winamp 목록 곡 수=$afterCount"
+    if ($afterCount -lt ($beforeCount + $items.Count)) {
+      [ordered]@{ ok = $false; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; error = "Winamp 목록 검증 실패: 추가 요청 $($items.Count)곡, 실제 증가 $($afterCount - $beforeCount)곡"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+      exit 0
+    }
     [ordered]@{ ok = $true; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
   }
   'open-playlist' {
