@@ -1,52 +1,177 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, ipcMain } = require('electron');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const { Readable } = require('node:stream');
+const { execFile, execFileSync } = require('node:child_process');
+const { promisify } = require('node:util');
+const execFileAsync = promisify(execFile);
 
 app.setName('Easy Music');
-
 const appRoot = path.resolve(__dirname, '..');
-// YouTube requires desktop WebView clients to identify themselves with an HTTPS app ID.
+const winampBridgePath = path.join(__dirname, 'winamp-ipc.ps1');
 const youtubeAppReferer = 'https://com.ryoo.easymusic/';
+const invidiousInstances = [
+  'https://invidious.nerdvpn.de',
+  'https://yt.chocolatemoo53.com',
+  'https://invidious.tiekoetter.com',
+  'https://inv.nadeko.net'
+];
 const mimeTypes = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.ico': 'image/x-icon',
+  '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
   '.webmanifest': 'application/manifest+json'
 };
 let localServer;
 let appUrl;
+let mainWindow = null;
+let winampQueueIds = [];
+
+function findWinampPath() {
+  const candidates = [
+    path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Winamp', 'winamp.exe'),
+    path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Winamp', 'winamp.exe'),
+    path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Winamp', 'winamp.exe')
+  ];
+  for (const key of [
+    'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\winamp.exe',
+    'HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\winamp.exe',
+    'HKLM\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\App Paths\\winamp.exe'
+  ]) {
+    try {
+      const output = execFileSync('reg.exe', ['query', key, '/ve'], { encoding: 'utf8', windowsHide: true });
+      const match = output.match(/REG_SZ\s+(.+)$/mi);
+      if (match) candidates.unshift(match[1].trim().replace(/^"|"$/g, ''));
+    } catch {}
+  }
+  return candidates.find(candidate => candidate && fs.existsSync(candidate)) || null;
+}
+
+async function runWinampBridge(data) {
+  if (process.platform !== 'win32') return { ok: false, error: 'Winamp 연동은 Windows에서만 사용할 수 있습니다.' };
+  const winampPath = findWinampPath();
+  if (!winampPath) return { ok: false, error: 'Winamp 설치 경로를 찾을 수 없습니다.' };
+  const payload = Buffer.from(JSON.stringify({ ...data, winampPath }), 'utf8').toString('base64');
+  try {
+    const { stdout } = await execFileAsync('powershell.exe', [
+      '-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', winampBridgePath, '-Payload', payload
+    ], { windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024 });
+    const line = stdout.trim().split(/\r?\n/).filter(Boolean).pop();
+    return line ? JSON.parse(line) : { ok: false, error: 'Winamp 응답이 비어 있습니다.' };
+  } catch (error) {
+    return { ok: false, error: String(error.stderr || error.message || error).trim() };
+  }
+}
+
+ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
+  if (!appUrl) return { ok: false, error: 'Easy Music 로컬 서버가 준비되지 않았습니다.' };
+  const sourceItems = Array.isArray(payload.items) ? payload.items.slice(0, 500) : [];
+  const items = sourceItems.filter(item => /^[A-Za-z0-9_-]{11}$/.test(String(item.id || ''))).map(item => {
+    const id = String(item.id);
+    return {
+      id, url: new URL('winamp-audio/' + id + '.m4a', appUrl).toString(),
+      title: String(item.title || 'YouTube 음악').slice(0, 240),
+      length: Math.max(0, Math.min(86400, Number(item.durationSeconds) || 0))
+    };
+  });
+  const ids = items.map(item => item.id);
+  const replace = Boolean(payload.force) || ids.length < winampQueueIds.length ||
+    winampQueueIds.some((id, index) => ids[index] !== id);
+  const additions = replace ? items : items.slice(winampQueueIds.length);
+  if (replace) {
+    const requestedIndex = Number.isInteger(payload.currentIndex) ? payload.currentIndex : -1;
+    const playIndex = payload.playCurrent && requestedIndex >= 0 && requestedIndex < items.length ? requestedIndex : -1;
+    const result = await runWinampBridge({ action: 'sync', items, playIndex });
+    if (!result.ok) return result;
+  } else if (additions.length) {
+    const result = await runWinampBridge({ action: 'append', items: additions });
+    if (!result.ok) return result;
+  }
+  winampQueueIds = ids;
+  return { ok: true, replace, added: additions.length };
+});
+ipcMain.handle('winamp:play', async (_event, payload = {}) => {
+  const index = Number(payload.index);
+  if (!Number.isInteger(index) || index < 0 || index >= winampQueueIds.length) {
+    return { ok: false, error: '재생할 Winamp 목록 위치가 올바르지 않습니다.' };
+  }
+  return runWinampBridge({ action: 'play', index });
+});
+ipcMain.handle('winamp:toggle', () => runWinampBridge({ action: 'toggle' }));
+ipcMain.handle('winamp:pause', () => runWinampBridge({ action: 'pause' }));
+ipcMain.handle('winamp:volume', (_event, payload = {}) => {
+  const volume = Math.max(0, Math.min(255, Math.round((Number(payload.volume) || 0) * 2.55)));
+  return runWinampBridge({ action: 'volume', volume });
+});
+ipcMain.handle('winamp:status', () => runWinampBridge({ action: 'status' }));
+
+async function handleWinampAudio(req, res, videoId) {
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Invalid video id');
+    return;
+  }
+  let lastError = 'Winamp에서 재생할 수 있는 AAC 오디오 스트림을 찾지 못했습니다.';
+  for (const base of invidiousInstances) {
+    try {
+      const metadataResponse = await fetch(base + '/api/v1/videos/' + encodeURIComponent(videoId) + '?region=KR', {
+        headers: { Accept: 'application/json' }
+      });
+      if (!metadataResponse.ok) { lastError = '음원 정보 요청 실패: HTTP ' + metadataResponse.status; continue; }
+      const metadata = await metadataResponse.json();
+      const formats = Array.isArray(metadata.adaptiveFormats) ? metadata.adaptiveFormats : [];
+      const audioFormats = formats.filter(format => /^audio\/mp4\b/i.test(String(format.type || '')) && format.url)
+        .sort((a, b) => (Number(b.bitrate) || 0) - (Number(a.bitrate) || 0));
+      if (!audioFormats.length) { lastError = 'Winamp 호환 AAC 오디오 형식이 없습니다.'; continue; }
+      for (const format of audioFormats.slice(0, 2)) {
+        const requestHeaders = {};
+        if (req.headers.range) requestHeaders.Range = req.headers.range;
+        const upstream = await fetch(format.url, {
+          method: req.method === 'HEAD' ? 'HEAD' : 'GET', headers: requestHeaders, redirect: 'follow'
+        });
+        if (!upstream.ok) { lastError = '오디오 스트림 요청 실패: HTTP ' + upstream.status; continue; }
+        const headers = {
+          'Content-Type': upstream.headers.get('content-type') || format.type || 'audio/mp4',
+          'Cache-Control': 'no-store',
+          'Accept-Ranges': upstream.headers.get('accept-ranges') || 'bytes'
+        };
+        for (const name of ['content-length', 'content-range', 'etag', 'last-modified']) {
+          const value = upstream.headers.get(name);
+          if (value) headers[name] = value;
+        }
+        res.writeHead(upstream.status, headers);
+        if (req.method === 'HEAD' || !upstream.body) { res.end(); return; }
+        const stream = Readable.fromWeb(upstream.body);
+        stream.on('error', () => res.destroy());
+        res.on('close', () => { if (!res.writableEnded) stream.destroy(); });
+        stream.pipe(res);
+        return;
+      }
+    } catch (error) { lastError = String(error.message || error); }
+  }
+  res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(lastError);
+}
 
 function startLocalServer() {
   return new Promise((resolve, reject) => {
     localServer = http.createServer((req, res) => {
       let pathname;
-      try {
-        pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
-      } catch {
-        res.writeHead(400).end('Bad request');
+      try { pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname); }
+      catch { res.writeHead(400).end('Bad request'); return; }
+      if (pathname.startsWith('/winamp-audio/')) {
+        void handleWinampAudio(req, res, pathname.slice('/winamp-audio/'.length).replace(/\.m4a$/i, ''));
         return;
       }
       if (pathname === '/') pathname = '/index.html';
       const filePath = path.resolve(appRoot, '.' + pathname);
       const relative = path.relative(appRoot, filePath);
-      if (relative.startsWith('..') || path.isAbsolute(relative)) {
-        res.writeHead(403).end('Forbidden');
-        return;
-      }
+      if (relative.startsWith('..') || path.isAbsolute(relative)) { res.writeHead(403).end('Forbidden'); return; }
       fs.readFile(filePath, (error, data) => {
-        if (error) {
-          res.writeHead(error.code === 'ENOENT' ? 404 : 500).end('Not found');
-          return;
-        }
+        if (error) { res.writeHead(error.code === 'ENOENT' ? 404 : 500).end('Not found'); return; }
         res.writeHead(200, {
           'Content-Type': mimeTypes[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
-          'Cache-Control': 'no-store',
-          'X-Content-Type-Options': 'nosniff'
+          'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'
         });
         res.end(data);
       });
@@ -54,7 +179,7 @@ function startLocalServer() {
     localServer.once('error', reject);
     localServer.listen(0, '127.0.0.1', () => {
       const address = localServer.address();
-      appUrl = `http://127.0.0.1:${address.port}/`;
+      appUrl = 'http://127.0.0.1:' + address.port + '/';
       resolve();
     });
   });
@@ -62,58 +187,53 @@ function startLocalServer() {
 
 function createWindow() {
   const win = new BrowserWindow({
-    width: 1180,
-    height: 820,
-    minWidth: 360,
-    minHeight: 600,
-    title: 'Easy Music',
-    autoHideMenuBar: true,
-    backgroundColor: '#101126',
+    width: 1180, height: 820, minWidth: 360, minHeight: 600,
+    title: 'Easy Music', autoHideMenuBar: true, backgroundColor: '#101126',
     icon: path.join(__dirname, '..', 'assets', 'app-icon.png'),
     webPreferences: {
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true, nodeIntegration: false, sandbox: true,
       autoplayPolicy: 'no-user-gesture-required'
     }
   });
-  // Explicitly forward the app origin as Referer for YouTube's embedded player.
+  mainWindow = win;
+  win.on('closed', () => { if (mainWindow === win) mainWindow = null; });
   win.webContents.session.webRequest.onBeforeSendHeaders({
     urls: [
-      'https://www.youtube.com/*',
-      'https://youtube.com/*',
-      'https://*.youtube.com/*',
-      'https://*.youtube-nocookie.com/*',
-      'https://*.ytimg.com/*',
-      'https://*.googlevideo.com/*'
+      'https://www.youtube.com/*', 'https://youtube.com/*', 'https://*.youtube.com/*',
+      'https://*.youtube-nocookie.com/*', 'https://*.ytimg.com/*', 'https://*.googlevideo.com/*'
     ]
   }, (details, callback) => {
     const requestHeaders = { ...details.requestHeaders, Referer: youtubeAppReferer };
     callback({ requestHeaders });
   });
-
   win.loadURL(appUrl);
 }
 
-app.whenReady().then(async () => {
-  await startLocalServer();
-  createWindow();
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
-  });
-}).catch(error => {
-  console.error('Easy Music local server failed:', error);
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
   app.quit();
-});
-
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
-});
-
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  });
+  app.whenReady().then(async () => {
+    await startLocalServer();
+    createWindow();
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  }).catch(error => {
+    console.error('Easy Music local server failed:', error);
+    app.quit();
+  });
+}
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 app.on('before-quit', () => {
   if (localServer) {
-    // Release pending HTTP keep-alive connections before quitting so the
-    // packaged app does not retain handles to its installation folder.
     localServer.closeAllConnections();
     localServer.close();
     localServer = null;
