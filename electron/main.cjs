@@ -99,6 +99,7 @@ async function ensureWinampAudioFile(videoId) {
             await pipeline(Readable.fromWeb(upstream.body), fs.createWriteStream(tempPath));
             const stat = fs.statSync(tempPath);
             if (!stat.size) throw new Error('다운로드한 AAC 파일이 비어 있습니다.');
+            fs.rmSync(filePath, { force: true });
             fs.renameSync(tempPath,filePath);
             appendWinampDiagnostic('AAC 원본 다운로드 및 캐시 완료: id=' + videoId + ', bytes=' + stat.size + ', bitrate=' + (format.bitrate || 'unknown'));
             return filePath;
