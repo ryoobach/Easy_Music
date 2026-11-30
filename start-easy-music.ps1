@@ -96,17 +96,34 @@ try {
     }
   }
 } finally {
-  # Kill only processes launched with this unique profile. The user's regular
-  # Chrome/Edge sessions use another profile and are never touched.
-  if (Test-Path $profileRoot) {
-    $ownedProcesses = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-      Where-Object { $_.CommandLine -and $_.CommandLine.Contains($profileRoot) }
+  # The browser may leave helper processes alive briefly after its window closes.
+  # Match only this launch's unique profile; never touch the user's normal browser.
+  try {
+    $ownedProcesses = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+      Where-Object { $_.CommandLine -and $_.CommandLine.Contains($profileRoot) })
     foreach ($owned in $ownedProcesses) {
-      Stop-Process -Id $owned.ProcessId -Force -ErrorAction SilentlyContinue
+      # /T terminates Chromium's complete child-process tree, releasing profile locks.
+      & taskkill.exe /PID $owned.ProcessId /T /F 2>$null | Out-Null
     }
-  }
-  $listener.Stop()
-  if (Test-Path $profileRoot) {
-    Remove-Item -LiteralPath $profileRoot -Recurse -Force -ErrorAction SilentlyContinue
+    $deadline = [DateTime]::UtcNow.AddSeconds(8)
+    do {
+      Start-Sleep -Milliseconds 150
+      $remaining = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -and $_.CommandLine.Contains($profileRoot) })
+    } while ($remaining.Count -gt 0 -and [DateTime]::UtcNow -lt $deadline)
+  } catch {
+    Write-Host "Browser cleanup warning: $($_.Exception.Message)"
+  } finally {
+    $listener.Stop()
+    if (Test-Path $profileRoot) {
+      # Retry briefly because Windows may release the final handle asynchronously.
+      for ($attempt = 0; $attempt -lt 8 -and (Test-Path $profileRoot); $attempt++) {
+        try {
+          Remove-Item -LiteralPath $profileRoot -Recurse -Force -ErrorAction Stop
+        } catch {
+          Start-Sleep -Milliseconds 250
+        }
+      }
+    }
   }
 }
