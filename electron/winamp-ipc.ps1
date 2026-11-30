@@ -61,6 +61,15 @@ function Ensure-WinampWindow {
   }
   throw 'Winamp 창이 제한 시간 안에 준비되지 않았습니다.'
 }
+function Wait-WinampPlaylistCount([IntPtr]$Window, [int]$Expected, [int]$TimeoutMilliseconds = 2000) {
+  $deadline = [DateTime]::UtcNow.AddMilliseconds($TimeoutMilliseconds)
+  $actual = [EasyMusicWinampNative]::Ipc($Window, 0, 124)
+  while ($actual -lt $Expected -and [DateTime]::UtcNow -lt $deadline) {
+    Start-Sleep -Milliseconds 100
+    $actual = [EasyMusicWinampNative]::Ipc($Window, 0, 124)
+  }
+  return $actual
+}
 $action = [string]$data.action
 $window = Find-WinampWindow
 if ($action -ne 'status' -and $window -eq [IntPtr]::Zero) { $window = Ensure-WinampWindow }
@@ -79,8 +88,7 @@ switch ($action) {
       $result = [EasyMusicWinampNative]::Enqueue($window, [string]$item.url, $title, [int]$item.length)
       Add-BridgeLog "곡 전달 호출: title=$title; length=$([int]$item.length); IPC 결과=$result"
     }
-    Start-Sleep -Milliseconds 300
-    $afterCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
+    $afterCount = Wait-WinampPlaylistCount $window $items.Count 2000
     Add-BridgeLog "SYNC 완료: Winamp 목록 곡 수=$afterCount"
     if ($afterCount -ne $items.Count) {
       [ordered]@{ ok = $false; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; error = "Winamp 목록 검증 실패: 요청 $($items.Count)곡, 실제 $afterCount곡"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
