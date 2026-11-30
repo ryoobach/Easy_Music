@@ -47,15 +47,25 @@
       <button id="playlistClose" class="playlist-close" type="button" aria-label="목록 닫기">×</button>
       <div class="playlist-brand"><img src="assets/icon.svg" alt="Easy Music 앱 아이콘"><strong>Easy Music</strong></div>
       <div class="playlist-heading"><div><h2 id="playlistTitle">노래 목록</h2><p>노래를 눌러 재생하고 드래그해 순서를 바꾸세요.</p></div><span id="queueCount" class="count">0곡</span></div>
-      <div class="playlist-add-row"><input id="youtubeUrl" type="url" inputmode="url" placeholder="YouTube 영상 주소 (검색 연동 준비 중)" aria-label="YouTube 영상 주소"><button id="loadYoutube" class="primary" type="button">목록에 추가</button></div>
+      <div class="playlist-add-row"><button id="openSongSearch" class="primary" type="button">검색</button></div>
       <p id="playerMessage" class="playlist-status" role="status">편성 조건 기반 자동 검색은 검색 서비스 연결 후 활성화됩니다.</p>
       <div id="youtubeQueue" class="youtube-queue"><p class="empty">아직 노래가 없습니다.</p></div>
       <div class="playlist-footer"><button id="playPauseToggle" class="play-pause-toggle" type="button" aria-label="재생">▶</button><span>재생 / 일시정지</span></div>
     </section>
   </div>
+  <div id="songSearchModal" class="song-search-modal hidden" role="dialog" aria-modal="true" aria-labelledby="songSearchTitle">
+    <section class="song-search-card">
+      <button id="songSearchClose" class="playlist-close" type="button" aria-label="검색 창 닫기">×</button>
+      <div class="playlist-heading"><div><h2 id="songSearchTitle">노래 검색</h2><p>검색 결과에서 원하는 곡을 선택하세요.</p></div></div>
+      <div class="song-search-input-row"><input id="songSearchInput" type="search" placeholder="노래 제목 또는 가수명을 입력하세요." aria-label="노래 검색어"><button id="runSongSearch" class="primary" type="button">검색</button></div>
+      <p id="songSearchStatus" class="playlist-status" role="status">검색어를 입력하고 검색해 주세요.</p>
+      <div id="songSearchResults" class="song-search-results"><p class="empty">검색 결과가 여기에 표시됩니다.</p></div>
+      <div class="song-search-footer"><button id="addSelectedSearchResults" class="primary wide" type="button">선택한 곡을 현재 클립에 추가</button></div>
+    </section>
+  </div>
 </main>
 <footer>Ryoo Jaesang &amp; 최피디</footer>
-<div id="aboutModal" class="modal"><div class="modal-card"><button type="button" id="closeAbout" class="about-close" aria-label="앱 정보 닫기">×</button><div class="about-health-style"><img class="about-icon" src="assets/icon.svg" alt="Easy Music 앱 아이콘"><div class="about-app-info"><h2>Easy Music</h2><p class="version">버전 1.23</p><p class="development-date">개발일 2026.11.30</p><p class="creator-line"><img class="creator-brand-icon" src="assets/our-icon.png" alt="최피디 JS 아이콘">Ryoo Jaesang &amp; 최피디</p></div></div></div></div>
+<div id="aboutModal" class="modal"><div class="modal-card"><button type="button" id="closeAbout" class="about-close" aria-label="앱 정보 닫기">×</button><div class="about-health-style"><img class="about-icon" src="assets/icon.svg" alt="Easy Music 앱 아이콘"><div class="about-app-info"><h2>Easy Music</h2><p class="version">버전 1.24</p><p class="development-date">개발일 2026.11.30</p><p class="creator-line"><img class="creator-brand-icon" src="assets/our-icon.png" alt="최피디 JS 아이콘">Ryoo Jaesang &amp; 최피디</p></div></div></div></div>
 <div id="contextMenu" class="context-menu hidden"><button data-action="edit">수정</button><button data-action="delete">삭제</button></div>
 <div id="fileProtocolNotice" role="alert" style="display:none;position:fixed;z-index:10000;top:12px;left:12px;right:12px;padding:16px 18px;border:2px solid #f0b429;border-radius:14px;background:#fff7df;color:#342600;box-shadow:0 8px 28px #0005;font-size:15px;line-height:1.55"><strong>Easy Music 실행 방법</strong><br>지금은 index.html을 직접 열었습니다. 이 방식에서는 YouTube 오류 153이 발생할 수 있습니다.<br>이 창을 닫고 압축을 푼 폴더에서 <strong>00_실행하기.cmd</strong>를 더블클릭해 주세요.</div>
 <script>if (window.location.protocol === "file:") { document.getElementById("fileProtocolNotice").style.display = "block"; }</script>
