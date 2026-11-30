@@ -1049,3 +1049,12 @@
 ### 검증 기준
 - Node/Electron 구문 검사, Windows PowerShell 5.1 브리지 검사, Windows x64 ZIP, Android APK, 웹 ZIP 및 SHA-256 artifact 업로드를 GitHub Actions에서 확인한다.
 - Winamp 5.9.2의 M3U 파일 열기, 곡 제목 유지 및 실제 음성 출력은 사용자 PC에서 최종 확인한다.
+
+
+### v1.67 빌드 결과
+- GitHub Actions 세 워크플로가 모두 성공했다.
+- Windows x64 ZIP 및 Android APK: [Android and Windows x64 작업 46532196936](https://github.com/ryoobach/Easy_Music/actions/runs/46532196936). artifact `Easy_Music_Windows_x64_v1.67`, `Easy_Music_Android_v1.67`에 각각 SHA-256 체크섬을 포함해 업로드했다.
+- 웹 ZIP: [Easy Music Build 작업 46532196906](https://github.com/ryoobach/Easy_Music/actions/runs/46532196906), artifact `Easy_Music_v1.67_web`.
+- 독립 Android APK: [Android APK 작업 46532196864](https://github.com/ryoobach/Easy_Music/actions/runs/46532196864), artifact `Easy_Music_v1.67_android`.
+- 정적 검증, Windows PowerShell 5.1 브리지 구문 검사, Windows 패키징 및 산출물 업로드까지 모두 성공하여 v1.67을 성공 빌드로 확정한다.
+- Winamp 5.9.2에서 일반 M3U 파일을 열고 곡 제목이 유지되는지, 실제 음성이 출력되는지는 사용자 PC에서 확인해야 한다.
