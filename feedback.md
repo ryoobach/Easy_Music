@@ -816,3 +816,12 @@
 - 최신 코드의 웹 ZIP 빌드 및 업로드도 성공했다: 작업 [46375158550](https://github.com/ryoobach/Easy_Music/actions/runs/46375158550), artifact Easy_Music_v1.50_web (ID 15356042397).
 - v1.50의 웹 ZIP, Android APK, Windows x64 ZIP 세 산출물 생성이 확인되어 빌드 성공 버전으로 확정한다.
 - Winamp 실제 오디오 스트림 재생, 트랙 자동 전환 및 사용자 PC의 Winamp AAC 디코더 호환성은 사용자 PC에서 최종 시험한다.
+
+
+## 2026-11-30 — Easy Music v1.51: Winamp 빈 재생목록 상태에서 자동 실행 누락 수정
+- 사용자 실기기 피드백: Windows x64 v1.50 실행 시 Winamp가 자동으로 실행되지 않음.
+- 원인: Electron의 Winamp 동기화는 최초 호출에서 재생목록 항목이 0개이고 내부 큐도 비어 있으면 변경 사항이 없다고 판단해 PowerShell 브리지 호출을 생략했다. 그 결과 브리지의 Winamp 실행/기존 인스턴스 탐색 절차도 실행되지 않았다.
+- 수정: Electron 메인 프로세스에 Winamp 재생목록 초기화 여부를 별도로 기록한다. 앱 시작 시 To Winamp 자동 연결이 수행하는 첫 동기화는 큐가 비어 있어도 반드시 전체 동기화 경로를 거치게 하여 Winamp를 실행하거나 기존 창을 재사용한다. 이후에는 기존처럼 변경된 항목만 추가/동기화한다.
+- 기존 Winamp 단일 인스턴스 확인, 사용자 체크 상태 저장, Android/웹 숨김 및 재생 동작은 유지한다. 사용자 편성·검색 기록·재생 큐·localStorage 및 Android 앱 ID는 보존한다.
+- v1.51로 성공 빌드 버전만 증가시키며 앱 화면, package.json, Android versionName, Windows ZIP, Android APK, 웹 ZIP의 버전을 모두 1.51로 통일한다.
+- 검증: Node 구문 검사, PowerShell 스크립트 파싱, GitHub Actions 및 산출물 업로드를 확인한다. 실제 Winamp 자동 실행과 음원 재생은 사용자 PC에서 재시험한다.
