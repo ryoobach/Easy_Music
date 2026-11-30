@@ -709,3 +709,8 @@
 - 검색 결과의 개별 선택, Shift 범위 선택, 선택 곡 추가 기능은 유지. 재생 불가 곡이 재생 실패 후 자동 삭제되는 기존 동작은 변경하지 않음.
 - 앱 표시 버전 1.28, package.json 1.2.8, Android APK 및 Windows x64 ZIP, 웹 ZIP artifact 버전을 1.28로 통일.
 - 전체 선택 체크 표시, 웹 JavaScript/HTML 검증, Android APK 및 Windows x64 ZIP 빌드와 artifact 업로드를 확인한 뒤에만 1.28 성공으로 확정.
+
+
+## 2026-11-30 — 메인 창 제작자 표기 아이콘
+- 메인 창 하단의 "Ryoo Jaesang & 최피디" 앞에도 앱 정보 창과 동일한 우리 아이콘(assets/our-icon.png)을 표시.
+- 제작자 표기 문구와 기존 순서는 유지하고, 아이콘 크기·간격을 작게 적용해 하단 중앙 정렬.

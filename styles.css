@@ -259,3 +259,8 @@
 /* v1.28: reinforce checked state in Android WebView */
 .search-result-row input[type="checkbox"]:checked{accent-color:#a58bff;opacity:1;visibility:visible}
 .search-result-row.selected input[type="checkbox"]{outline:1px solid #a58bff;outline-offset:2px}
+
+
+/* Main window creator credit with the shared brand icon */
+.main-footer{display:flex;align-items:center;justify-content:center;gap:9px;text-align:center;padding:25px;color:#7f809f;font-size:12px}
+.main-footer-brand-icon{width:25px;height:25px;display:block;flex:none;border-radius:50%;object-fit:contain;background:#101126;border:1px solid #a58bff;padding:2px}
