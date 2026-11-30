@@ -844,3 +844,13 @@
 - 기존 드래그 순서 변경, 현재 재생곡 표시, Winamp 연동, 사용자 편성/검색 기록/재생 큐/localStorage 및 Android 앱 ID는 보존한다.
 - v1.52의 웹 ZIP, Windows x64 ZIP, Android APK 빌드 및 업로드 성공을 확인했으므로 이번 변경 버전은 v1.53으로 한다. 앱 표시 버전, package.json, Android versionName, 세 workflow의 산출물 이름을 1.53으로 통일한다.
 - JavaScript 구문 검사와 GitHub Actions의 웹 ZIP, Windows x64 ZIP, Android APK 생성 및 업로드 성공을 확인한다. 실제 마우스 조작과 Winamp 재생은 사용자 PC에서 시험한다.
+
+
+## 2026-11-30 — Easy Music v1.54: Winamp 실행 및 재생 위치 보존
+- 사용자 실기기 피드백: Windows x64에서 To Winamp를 체크해도 Winamp가 실행되지 않으며, 체크를 해제하면 현재 재생 중인 곡이 처음부터 다시 시작됨.
+- 원인 확인: Winamp 연결 초기화 함수가 앱 초기화 과정에서 두 번 호출되어 자동 연결 타이머와 체크박스 이벤트가 중복 등록되어 있었음. 중복 초기화 호출을 제거해 연결/동기화가 한 번만 수행되도록 함.
+- Winamp 창 탐색을 보강: 기본 설치 경로와 레지스트리 외에 PATH 및 실행 중인 Winamp 프로세스 경로를 추가 탐색하고, 창 클래스 검색이 실패하면 실행 중인 Winamp 프로세스의 메인 창 핸들을 확인한다.
+- 송출 전환 시 현재 곡의 재생 위치를 전달한다. YouTube에서 Winamp로 전환할 때 현재 YouTube 재생 초를 Winamp IPC_JUMPTOTIME으로 전달하고, Winamp에서 Easy Music으로 돌아올 때 Winamp IPC_GETOUTPUTTIME으로 현재 재생 초와 곡 인덱스를 읽어 YouTube의 startSeconds로 이어 재생한다. 일시정지 상태도 가능한 범위에서 유지한다.
+- Winamp 상태 응답에 positionSeconds를 추가하고 기존 IPC, 앱 ID, 사용자 데이터, 재생 큐, 설정, 웹/Android의 기본 재생 동작은 유지한다.
+- v1.53의 Windows x64 ZIP, Android APK, 웹 ZIP 모두 GitHub Actions 성공 및 artifact 업로드를 확인했다. 따라서 이번 변경은 v1.54로 올리고 앱 표시 버전, package.json, Android versionName, workflow 산출물 이름을 1.54로 일치시킨다.
+- 실제 Winamp 실행/곡 전환/재생 위치 복귀는 사용자의 Windows PC에서 최종 확인한다.
