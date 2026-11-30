@@ -241,3 +241,9 @@
 .song-search-footer{flex:none;padding-top:14px;margin-top:12px;border-top:1px solid #ffffff18}
 .song-search-footer .primary{width:100%}
 @media(max-width:480px){.song-search-card{padding:18px 14px}.song-search-input-row{gap:6px}.song-search-input-row input{font-size:13px}.song-search-input-row button{padding:9px 12px}}
+
+/* v1.25 bulk selection */
+.queue-item.selected,.search-result-row.selected{background:#3c3767!important;outline:1px solid #a58bff}
+.queue-item{user-select:none}
+.bulk-context-menu{z-index:80;min-width:148px}
+.bulk-context-menu button{white-space:nowrap}
