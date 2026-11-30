@@ -1043,20 +1043,14 @@ function renderSongSearchResults(){
   songSearchResults.forEach((item,index)=>{
     const row=document.createElement("label");row.className="search-result-row";
     const check=document.createElement("input");check.type="checkbox";check.className="search-result-check";check.value=String(index);
-    check.addEventListener("click",event=>{
-      event.preventDefault();
+    check.addEventListener("change",event=>{
       const selected=new Set([...list.querySelectorAll(".search-result-check:checked")].map(x=>Number(x.value)));
       if(event.shiftKey&&searchSelectionAnchor>=0){
         const lo=Math.min(searchSelectionAnchor,index),hi=Math.max(searchSelectionAnchor,index);
         if(!event.ctrlKey&&!event.metaKey)selected.clear();
         for(let i=lo;i<=hi;i++)selected.add(i);
-      }else if(event.ctrlKey||event.metaKey){
-        if(selected.has(index))selected.delete(index);else selected.add(index);
-        searchSelectionAnchor=index;
-      }else{
-        if(selected.has(index))selected.delete(index);else selected.add(index);
-        searchSelectionAnchor=index;
       }
+      searchSelectionAnchor=index;
       setSearchSelection(selected);
     });
     const title=document.createElement("span");title.className="search-result-title";title.textContent=item.title;
@@ -1072,6 +1066,7 @@ function renderSongSearchResults(){
 async function runSongSearch(){
   const query=$("songSearchInput").value.trim();
   if(!query){$("songSearchInput").focus();$("songSearchStatus").textContent="검색어를 입력해 주세요.";return}
+  $("songSearchInput").value="";
   const button=$("openSongSearch");button.disabled=true;
   $("songSearchResults").replaceChildren();
   $("songSearchStatus").textContent="노래 검색 중입니다. 잠시 기다려 주세요.";
