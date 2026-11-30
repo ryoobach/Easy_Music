@@ -902,10 +902,7 @@ function openBulkMenu(event,target){
       if(action==="deleteAll")deleteQueueItems("all");
       else if(action==="deleteSelected")deleteQueueItems("selected");
       else if(action==="selectAll"){
-        const allIndices=songSearchResults.map((_,index)=>index);
-        searchSelectionAnchor=allIndices.length?0:-1;
-        setSearchSelection(allIndices);
-        $("songSearchStatus").textContent=allIndices.length+"곡 전체가 체크되었습니다. ("+searchSelectedIndices.size+"/"+songSearchResults.length+")";
+        selectAllSearchResults();
       }
     });
     menu.append(button);
@@ -1042,6 +1039,16 @@ function updateSearchAddButton(){
   const button=$("addSelectedSearchResults");
   button.textContent=count+"곡 추가";
   button.disabled=count===0;
+  const selectAllButton=$("selectAllSearchResults");
+  if(selectAllButton)selectAllButton.disabled=songSearchResults.length===0;
+}
+function selectAllSearchResults(){
+  const allIndices=songSearchResults.map((_,index)=>index);
+  searchSelectionAnchor=allIndices.length?0:-1;
+  setSearchSelection(allIndices);
+  $("songSearchStatus").textContent=allIndices.length
+    ?allIndices.length+"곡 전체가 선택되었습니다. ("+searchSelectedIndices.size+"/"+songSearchResults.length+")"
+    :"선택할 검색 결과가 없습니다.";
 }
 function setSearchSelection(indices){
   const values=Array.from(indices??[],value=>Number(value));
@@ -1176,6 +1183,7 @@ $("songSearchModal").addEventListener("click",event=>{if(event.target===$("songS
 
 $("songSearchInput").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();openSongSearch();runSongSearch()}});
 $("addSelectedSearchResults").addEventListener("click",addSelectedSearchResults);
+$("selectAllSearchResults").addEventListener("click",selectAllSearchResults);
 updateSearchAddButton();
 presetQueues=loadPresetQueues();youtubeQueue=loadYoutubeQueue();renderYoutubeQueue();syncPlayToggle();
 requestAnimationFrame(()=>setTimeout(()=>enrichQueueDurations(),700));
