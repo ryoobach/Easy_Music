@@ -573,7 +573,7 @@ requestAnimationFrame(()=>showAbout());
 const YT_QUEUE_KEY="easyMusic.youtubeQueue";
 const PRESET_QUEUES_KEY="easyMusic.presetQueues";
 const PRESET_QUEUE_FILTER_VERSION="11";
-let youtubeQueue=[],currentQueueIndex=-1,youtubePlayer=null,youtubeApiReady=false,pendingVideoId=null,pendingAutoPlay=false,currentVideoId=null,activePlaylistPresetId=null,playerIsPlaying=false,queuePressTimer=null,queueLongPressed=false,draggedQueueIndex=-1,consecutivePlaybackErrors=0;
+let youtubeQueue=[],currentQueueIndex=-1,youtubePlayer=null,youtubeApiReady=false,pendingVideoId=null,pendingAutoPlay=false,currentVideoId=null,activePlaylistPresetId=null,playerIsPlaying=false,draggedQueueIndex=-1,consecutivePlaybackErrors=0;
 let queueSelectedIndices=new Set(),queueSelectionAnchor=-1,bulkMenuTarget=null,bulkMenuTimer=null;
 let presetQueues={};
 let searchFilterGeneration=0;
@@ -926,16 +926,13 @@ function updateQueueSelection(){
     if(check)check.checked=queueSelectedIndices.has(i);
   });
 }
-function selectQueueIndex(index,event){
+function selectQueueIndex(index,event,checked){
   if(event.shiftKey&&queueSelectionAnchor>=0){
     const lo=Math.min(queueSelectionAnchor,index),hi=Math.max(queueSelectionAnchor,index);
-    if(!event.ctrlKey&&!event.metaKey)queueSelectedIndices.clear();
     for(let i=lo;i<=hi;i++)queueSelectedIndices.add(i);
-  }else if(event.ctrlKey||event.metaKey){
-    if(queueSelectedIndices.has(index))queueSelectedIndices.delete(index);else queueSelectedIndices.add(index);
-    queueSelectionAnchor=index;
   }else{
-    queueSelectedIndices.clear();queueSelectedIndices.add(index);queueSelectionAnchor=index;
+    if(checked)queueSelectedIndices.add(index);else queueSelectedIndices.delete(index);
+    queueSelectionAnchor=index;
   }
   updateQueueSelection();
 }
@@ -947,22 +944,16 @@ function renderYoutubeQueue(){
   youtubeQueue.forEach((item,i)=>{
     const row=document.createElement("div");row.className="queue-item"+(i===currentQueueIndex?" active":"")+(queueSelectedIndices.has(i)?" selected":"");row.draggable=true;row.dataset.index=i;
     const select=document.createElement("input");select.type="checkbox";select.className="queue-select-check";select.checked=queueSelectedIndices.has(i);select.setAttribute("aria-label","곡 선택");
-    select.addEventListener("click",event=>{event.stopPropagation();event.preventDefault();selectQueueIndex(i,event);select.checked=queueSelectedIndices.has(i)});
+    let shiftSelecting=false;
+    select.addEventListener("click",event=>{event.stopPropagation();shiftSelecting=event.shiftKey});
+    select.addEventListener("change",event=>{event.stopPropagation();selectQueueIndex(i,{shiftKey:shiftSelecting},select.checked);shiftSelecting=false});
     const grip=document.createElement("span");grip.className="queue-grip";grip.textContent="⠿";
     const title=document.createElement("span");title.className="queue-title";title.textContent=item.title||("YouTube 곡 "+(i+1));
     const duration=document.createElement("span");duration.className="queue-duration";duration.textContent=formatTrackDuration(item.durationSeconds)||"—:—";duration.setAttribute("aria-label",duration.textContent==="—:—"?"재생시간 확인 중":"재생시간 "+duration.textContent);
     row.append(select,grip,title,duration);
     row.addEventListener("click",event=>{
-      if(queueLongPressed){queueLongPressed=false;return}
-      if(event.shiftKey||event.ctrlKey||event.metaKey){selectQueueIndex(i,event);return}
-      queueSelectedIndices.clear();queueSelectionAnchor=i;updateQueueSelection();playQueueItem(i);
+      if(event.target.closest(".queue-title"))playQueueItem(i);
     });
-    row.addEventListener("pointerdown",event=>{
-      if(event.button!==0)return;
-      queueLongPressed=false;clearTimeout(queuePressTimer);
-      queuePressTimer=setTimeout(()=>{queueLongPressed=true;openBulkMenu(event,"queue")},550);
-    });
-    ["pointerup","pointerleave","pointercancel"].forEach(t=>row.addEventListener(t,()=>clearTimeout(queuePressTimer)));
     row.addEventListener("contextmenu",event=>{event.preventDefault();openBulkMenu(event,"queue")});
     row.addEventListener("dragstart",()=>{draggedQueueIndex=i;row.classList.add("dragging")});
     row.addEventListener("dragover",event=>event.preventDefault());
@@ -981,18 +972,16 @@ function openBulkMenu(event,target){
   bulkMenuTarget=target;
   const menu=$("bulkContextMenu");
   menu.replaceChildren();
-  const actions=target==="queue"
-    ?[["deleteAll","일괄 삭제"],["deleteSelected","선택 삭제"]]
-    :[["selectAll","전체 선택"]];
+  const actions=[["selectAll","전체 선택"],["deleteSelected","삭제"]];
   actions.forEach(([action,label])=>{
     const button=document.createElement("button");button.type="button";button.dataset.action=action;button.textContent=label;
     button.addEventListener("click",()=>{
       menu.classList.add("hidden");
-      if(action==="deleteAll")deleteQueueItems("all");
-      else if(action==="deleteSelected")deleteQueueItems("selected");
-      else if(action==="selectAll"){
-        selectAllSearchResults();
-      }
+      if(action==="selectAll"){
+        queueSelectedIndices=new Set(youtubeQueue.map((_,i)=>i));
+        queueSelectionAnchor=youtubeQueue.length?0:-1;
+        updateQueueSelection();
+      }else if(action==="deleteSelected")deleteQueueItems("selected");
     });
     menu.append(button);
   });
@@ -1000,10 +989,10 @@ function openBulkMenu(event,target){
   const x=Math.min(event.clientX,window.innerWidth-160),y=Math.min(event.clientY,window.innerHeight-110);
   menu.style.left=Math.max(6,x)+"px";menu.style.top=Math.max(6,y)+"px";
 }
-function deleteQueueItems(mode){
-  const indices=mode==="all"?youtubeQueue.map((_,i)=>i):[...queueSelectedIndices].sort((a,b)=>a-b);
-  if(!indices.length){playerMessage("삭제할 곡을 먼저 선택해 주세요.");return}
-  const label=mode==="all"?"목록의 모든 "+indices.length+"곡": "선택한 "+indices.length+"곡";
+function deleteQueueItems(){
+  const indices=[...queueSelectedIndices].sort((a,b)=>a-b);
+  if(!indices.length){playerMessage("삭제할 곡을 먼저 체크하거나 우클릭 메뉴에서 전체 선택해 주세요.");return}
+  const label="선택한 "+indices.length+"곡";
   if(!confirm(label+"을 삭제할까요?"))return;
   const removedBefore=indices.filter(i=>i<currentQueueIndex).length;
   const currentRemoved=indices.includes(currentQueueIndex);
