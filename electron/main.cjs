@@ -177,6 +177,23 @@ ipcMain.handle('winamp:write-playlist', async (_event, payload = {}) => {
     return { ok: false, error: String(error.message || error) };
   }
 });
+ipcMain.handle('winamp:drag-playlist', async (event, payload = {}) => {
+  try {
+    if (process.platform !== 'win32') return { ok: false, error: 'WACUP 드래그 전달은 Windows 앱에서만 사용할 수 있습니다.' };
+    const playlist = await buildWinampPlaylist(payload.items);
+    if (!playlist.count) return { ok: false, error: '끌어다 놓을 곡이 없습니다.' };
+    const dragDirectory = fs.mkdtempSync(path.join(app.getPath('temp'), 'EasyMusic-WACUP-'));
+    const dragPath = path.join(dragDirectory, 'Easy_Music_WACUP_Drag.m3u');
+    fs.writeFileSync(dragPath, playlist.content, 'utf8');
+    const iconPath = path.join(__dirname, '..', 'assets', 'app-icon.png');
+    event.sender.startDrag({ file: dragPath, icon: iconPath });
+    appendWinampDiagnostic('WACUP 드래그 재생목록 준비: 곡 수=' + playlist.count + ', 경로=' + dragPath);
+    return { ok: true, count: playlist.count };
+  } catch (error) {
+    appendWinampDiagnostic('WACUP 드래그 전달 실패: ' + String(error.message || error));
+    return { ok: false, error: String(error.message || error) };
+  }
+});
 ipcMain.handle('winamp:open-playlist', async () => {
   const filePath = winampPlaylistPath();
   if (!fs.existsSync(filePath)) return { ok: false, error: 'Winamp 재생목록 파일이 아직 생성되지 않았습니다.' };
