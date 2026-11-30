@@ -220,6 +220,9 @@
 .song-search-input-row input{flex:1;min-width:0;background:#111229;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px 12px;font:inherit}
 .song-search-input-row button{white-space:nowrap;padding:10px 16px}
 .song-search-card .playlist-status{flex:none;min-height:18px;margin:9px 0}
+.song-search-selection-tools{display:flex;justify-content:flex-end;flex:none;margin:0 0 6px}
+.song-search-selection-tools button{padding:7px 12px;font-size:12px;background:#353657;border:1px solid #65678e;border-radius:9px;color:var(--text)}
+.song-search-selection-tools button:disabled{opacity:.45;cursor:not-allowed}
 .song-search-results{display:grid;align-content:start;gap:7px;min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:2px 3px}
 .search-result-row{display:flex;align-items:center;gap:10px;min-height:48px;padding:9px 11px;background:#222440;border:1px solid #353657;border-radius:10px;cursor:pointer}
 .search-result-row input{appearance:auto;-webkit-appearance:checkbox;display:block;width:20px;height:20px;min-width:20px;min-height:20px;flex:0 0 20px;opacity:1;visibility:visible;pointer-events:auto;accent-color:#8f7af0}
