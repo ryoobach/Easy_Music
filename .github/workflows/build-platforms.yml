@@ -81,6 +81,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Validate isolated browser launcher syntax
+        shell: pwsh
+        run: |
+          $null = [scriptblock]::Create((Get-Content start-easy-music.ps1 -Raw))
+          if ((Get-Content start-easy-music.ps1 -Raw) -notmatch '--user-data-dir=') { throw 'Dedicated browser profile option is missing.' }
       - name: Install dependencies and prepare icon
         run: |
           npm install
