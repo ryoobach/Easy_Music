@@ -177,41 +177,38 @@ ipcMain.handle('winamp:write-playlist', async (_event, payload = {}) => {
     return { ok: false, error: String(error.message || error) };
   }
 });
-ipcMain.handle('winamp:drag-playlist', async (event, payload = {}) => {
+ipcMain.on('winamp:drag-playlist-sync', (event, payload = {}) => {
   try {
-    if (process.platform !== 'win32') return { ok: false, error: 'WACUP 드래그 전달은 Windows 앱에서만 사용할 수 있습니다.' };
+    if (process.platform !== 'win32') throw new Error('WACUP 드래그 전달은 Windows 앱에서만 사용할 수 있습니다.');
     const items = (Array.isArray(payload.items) ? payload.items : []).slice(0, 500);
-    if (!items.length) return { ok: false, error: '끌어다 놓을 곡이 없습니다.' };
+    if (!items.length) throw new Error('끌어다 놓을 곡이 없습니다.');
     const cacheDir = winampAudioCacheDir();
-    const cachedPaths = [];
+    const entries = [];
     for (const item of items) {
       const id = String(item?.id || '');
       if (!/^[A-Za-z0-9_-]{11}$/.test(id)) continue;
       let cachedPath = winampAudioFilePath(id, item.title);
       if (!fs.existsSync(cachedPath)) {
-        try {
-          const legacyName = fs.readdirSync(cacheDir).find(name => name === id + '.m4a' || name.endsWith(' [' + id + '].m4a'));
-          cachedPath = legacyName ? path.join(cacheDir, legacyName) : '';
-        } catch { cachedPath = ''; }
+        const legacyName = fs.readdirSync(cacheDir).find(name => name === id + '.m4a' || name.endsWith(' [' + id + '].m4a'));
+        cachedPath = legacyName ? path.join(cacheDir, legacyName) : '';
       }
-      if (!cachedPath || !fs.existsSync(cachedPath)) {
-        return { ok: false, error: '선택한 곡의 AAC 파일을 준비하고 있습니다. 잠시 기다린 뒤 다시 끌어 주세요.' };
-      }
+      if (!cachedPath || !fs.existsSync(cachedPath)) throw new Error('선택한 곡의 AAC 파일이 아직 준비되지 않았습니다. 잠시 후 다시 끌어 주세요.');
       const title = String(item.title || 'YouTube 음악').replace(/[\r\n\0]/g, ' ').slice(0, 240);
       const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
-      cachedPaths.push('#EXTINF:' + duration + ',' + title, cachedPath);
+      entries.push('#EXTINF:' + duration + ',' + title, cachedPath);
     }
-    if (!cachedPaths.length) return { ok: false, error: '유효한 곡을 찾지 못했습니다.' };
+    if (!entries.length) throw new Error('유효한 곡을 찾지 못했습니다.');
     const dragDirectory = fs.mkdtempSync(path.join(app.getPath('temp'), 'EasyMusic-WACUP-'));
     const dragPath = path.join(dragDirectory, 'Easy_Music_WACUP_Drag.m3u');
-    fs.writeFileSync(dragPath, '\uFEFF' + ['#EXTM3U', ...cachedPaths].join('\r\n') + '\r\n', 'utf8');
+    fs.writeFileSync(dragPath, '\uFEFF' + ['#EXTM3U', ...entries].join('\r\n') + '\r\n', 'utf8');
     const iconPath = path.join(__dirname, '..', 'assets', 'app-icon.png');
     event.sender.startDrag({ file: dragPath, icon: iconPath });
-    appendWinampDiagnostic('WACUP 드래그 재생목록 준비: 곡 수=' + (cachedPaths.length / 2) + ', 경로=' + dragPath);
-    return { ok: true, count: cachedPaths.length / 2 };
+    const count = entries.length / 2;
+    appendWinampDiagnostic('WACUP 드래그 재생목록 준비: 곡 수=' + count + ', 경로=' + dragPath);
+    event.returnValue = { ok: true, count };
   } catch (error) {
     appendWinampDiagnostic('WACUP 드래그 전달 실패: ' + String(error.message || error));
-    return { ok: false, error: String(error.message || error) };
+    event.returnValue = { ok: false, error: String(error.message || error) };
   }
 });
 ipcMain.handle('winamp:open-playlist', async () => {
