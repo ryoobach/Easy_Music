@@ -1028,10 +1028,8 @@ $("playPauseToggle").addEventListener("click",()=>{if(!youtubePlayer){if(youtube
 let songSearchResults=[];
 function openSongSearch(){
   $("songSearchModal").classList.remove("hidden");
-  $("songSearchInput").value=String(state.presets.find(p=>p.id===activePlaylistPresetId)?.topic||"");
   $("songSearchResults").replaceChildren();
-  $("songSearchStatus").textContent="검색어를 입력하고 검색해 주세요.";
-  $("songSearchInput").focus();
+  $("songSearchStatus").textContent="검색을 준비하고 있습니다…";
 }
 function closeSongSearch(){$("songSearchModal").classList.add("hidden")}
 let searchSelectionAnchor=-1;
@@ -1074,7 +1072,7 @@ function renderSongSearchResults(){
 async function runSongSearch(){
   const query=$("songSearchInput").value.trim();
   if(!query){$("songSearchInput").focus();$("songSearchStatus").textContent="검색어를 입력해 주세요.";return}
-  const button=$("runSongSearch");button.disabled=true;
+  const button=$("openSongSearch");button.disabled=true;
   $("songSearchResults").replaceChildren();
   $("songSearchStatus").textContent="노래 검색 중입니다. 잠시 기다려 주세요.";
   songSearchResults=[];const seenIds=new Set(),seenTitles=new Set(),errors=[];
@@ -1126,11 +1124,11 @@ function addSearchResults(mode="selected"){
   if(fresh.length)closeSongSearch();
 }
 function addSelectedSearchResults(){addSearchResults("selected")}
-$("openSongSearch").addEventListener("click",openSongSearch);
+$("openSongSearch").addEventListener("click",()=>{openSongSearch();runSongSearch()});
 $("songSearchClose").addEventListener("click",closeSongSearch);
 $("songSearchModal").addEventListener("click",event=>{if(event.target===$("songSearchModal"))closeSongSearch()});
-$("runSongSearch").addEventListener("click",runSongSearch);
-$("songSearchInput").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();runSongSearch()}});
+
+$("songSearchInput").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();openSongSearch();runSongSearch()}});
 $("addSelectedSearchResults").addEventListener("click",addSelectedSearchResults);
 presetQueues=loadPresetQueues();youtubeQueue=loadYoutubeQueue();renderYoutubeQueue();syncPlayToggle();
 requestAnimationFrame(()=>setTimeout(()=>enrichQueueDurations(),700));
