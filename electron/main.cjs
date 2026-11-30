@@ -70,7 +70,7 @@ ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
   const items = sourceItems.filter(item => /^[A-Za-z0-9_-]{11}$/.test(String(item.id || ''))).map(item => {
     const id = String(item.id);
     return {
-      id, url: new URL('winamp-audio/' + id, appUrl).toString(),
+      id, url: new URL('winamp-audio/' + id + '.m4a', appUrl).toString(),
       title: String(item.title || 'YouTube 음악').slice(0, 240),
       length: Math.max(0, Math.min(86400, Number(item.durationSeconds) || 0))
     };
@@ -160,7 +160,7 @@ function startLocalServer() {
       try { pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname); }
       catch { res.writeHead(400).end('Bad request'); return; }
       if (pathname.startsWith('/winamp-audio/')) {
-        void handleWinampAudio(req, res, pathname.slice('/winamp-audio/'.length));
+        void handleWinampAudio(req, res, pathname.slice('/winamp-audio/'.length).replace(/\.m4a$/i, ''));
         return;
       }
       if (pathname === '/') pathname = '/index.html';
