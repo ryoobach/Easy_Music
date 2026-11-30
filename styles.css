@@ -218,3 +218,26 @@
 .playlist-brand strong{font-size:18px;line-height:1.2;font-weight:800;color:#fff;letter-spacing:.1px}
 .playlist-heading{margin-bottom:14px}
 @media(max-width:600px){.playlist-brand{gap:8px;margin-bottom:9px}.playlist-brand img{width:32px;height:32px}.playlist-brand strong{font-size:16px}}
+
+/* v1.24: highlight the current queue item even while paused */
+.queue-item.active{background:#39436b;border:2px solid var(--cyan);box-shadow:0 0 0 1px #54d8ed55}
+.queue-item.active .queue-title{font-weight:800;color:#fff}
+.queue-item.active .queue-duration{color:#fff;font-weight:700}
+
+/* v1.24: dedicated song search window */
+.song-search-modal{position:fixed;inset:0;z-index:40;background:rgba(5,6,18,.86);display:grid;place-items:center;padding:14px}
+.song-search-modal.hidden{display:none!important}
+.song-search-card{position:relative;width:min(100%,620px);height:min(84vh,780px);display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(150deg,#252344,#17182e);border:1px solid #ffffff25;border-radius:20px;padding:22px;box-shadow:0 24px 80px #000b}
+.song-search-card .playlist-heading{flex:none;margin:0 38px 14px 0}
+.song-search-input-row{display:flex;gap:8px;flex:none}
+.song-search-input-row input{flex:1;min-width:0;background:#111229;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px 12px;font:inherit}
+.song-search-input-row button{white-space:nowrap;padding:10px 16px}
+.song-search-card .playlist-status{flex:none;min-height:18px;margin:9px 0}
+.song-search-results{display:grid;align-content:start;gap:7px;min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:2px 3px}
+.search-result-row{display:flex;align-items:center;gap:10px;min-height:48px;padding:9px 11px;background:#222440;border:1px solid #353657;border-radius:10px;cursor:pointer}
+.search-result-row input{width:18px;height:18px;flex:none;accent-color:#8f7af0}
+.search-result-title{flex:1;min-width:0;font-size:13px;overflow-wrap:anywhere}
+.search-result-duration{flex:none;color:#bfc2df;font-size:12px;font-variant-numeric:tabular-nums}
+.song-search-footer{flex:none;padding-top:14px;margin-top:12px;border-top:1px solid #ffffff18}
+.song-search-footer .primary{width:100%}
+@media(max-width:480px){.song-search-card{padding:18px 14px}.song-search-input-row{gap:6px}.song-search-input-row input{font-size:13px}.song-search-input-row button{padding:9px 12px}}
