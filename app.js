@@ -1,4 +1,6 @@
-const $ = id => document.getElementById(id);\n\nconst diagnosticLogEntries = [];
+const $ = id => document.getElementById(id);
+
+const diagnosticLogEntries = [];
 function recordDiagnosticLog(level, message, detail = "") {
   const entry = {
     time: new Date().toLocaleString("ko-KR", { hour12: false }),
