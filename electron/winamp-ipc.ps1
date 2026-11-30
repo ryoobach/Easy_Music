@@ -75,6 +75,7 @@ switch ($action) {
     if ($index -ge 0 -and @($data.items).Count -gt $index) {
       [void][EasyMusicWinampNative]::Ipc($window, $index, 121)
       [void][EasyMusicWinampNative]::Ipc($window, 0, 102)
+      Start-Sleep -Milliseconds 250
       $seekSeconds = [Math]::Max(0, [double]$data.seekSeconds)
       if ($seekSeconds -gt 0) {
         $seekMilliseconds = [int][Math]::Min(2147483647, [Math]::Round($seekSeconds * 1000))
@@ -118,7 +119,9 @@ switch ($action) {
     $state = [EasyMusicWinampNative]::Ipc($window, 0, 104)
     $index = [EasyMusicWinampNative]::Ipc($window, 0, 125)
     $volume = [EasyMusicWinampNative]::Ipc($window, -666, 122)
-    $positionSeconds = [EasyMusicWinampNative]::Ipc($window, 0, 105)
+    $positionMilliseconds = [EasyMusicWinampNative]::Ipc($window, 0, 105)
+    # IPC_GETOUTPUTTIME (mode 0) returns milliseconds, while the renderer seeks in seconds.
+    $positionSeconds = [Math]::Max(0, [double]$positionMilliseconds / 1000.0)
     [ordered]@{ ok = $true; playing = ($state -eq 1); paused = ($state -eq 3); index = $index; volume = $volume; positionSeconds = $positionSeconds } | ConvertTo-Json -Compress
   }
   default { throw "지원하지 않는 Winamp 작업입니다: $action" }

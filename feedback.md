@@ -854,3 +854,17 @@
 - Winamp 상태 응답에 positionSeconds를 추가하고 기존 IPC, 앱 ID, 사용자 데이터, 재생 큐, 설정, 웹/Android의 기본 재생 동작은 유지한다.
 - v1.53의 Windows x64 ZIP, Android APK, 웹 ZIP 모두 GitHub Actions 성공 및 artifact 업로드를 확인했다. 따라서 이번 변경은 v1.54로 올리고 앱 표시 버전, package.json, Android versionName, workflow 산출물 이름을 1.54로 일치시킨다.
 - 실제 Winamp 실행/곡 전환/재생 위치 복귀는 사용자의 Windows PC에서 최종 확인한다.
+
+
+## 2026-11-30 — Easy Music v1.55: Winamp 알 수 없는 재생시간 및 전환 위치 보정
+- 사용자 피드백: Winamp가 최초 실행되지 않고, 체크 해제 후에도 실행되지 않음. Winamp 송출 해제 시 YouTube 곡이 처음부터 다시 시작되는 문제가 v1.54에서도 지속됨. 일부 검색·재생 항목에서 재생시간 정보가 비어 있는 현상도 함께 점검.
+- 원인 및 수정:
+  - Winamp IPC_GETOUTPUTTIME(모드 0)은 재생 위치를 밀리초로 반환하는데, v1.54는 이를 초로 오인해 YouTube seekTo에 전달했다. 응답 단계에서 1000으로 나눠 초 단위로 변환.
+  - Winamp IPC_ENQUEUEFILEW의 길이 정보가 없을 때 0초로 전달하면 Winamp가 0초 트랙으로 취급할 수 있으므로, 미확인 길이는 API 규격의 unknown 값(-1)으로 전달한다. 확인된 길이만 양수 초 단위로 전달.
+  - YouTube 검색 결과의 재생시간 정보가 없다는 이유만으로 개별 곡을 제외하지 않는다. 길이가 확인된 경우에만 1분 미만·7분 초과 필터를 적용하고, 미확인 길이는 기존 메타데이터 보충 절차로 다시 조회한다.
+  - YouTube에서 Winamp로 전환하기 전에 YouTube 재생을 먼저 일시정지해 Winamp 실행·재생목록 구성 시간 때문에 전환 위치가 어긋나지 않게 한다. Winamp 상태 폴링에서 최신 재생 위치와 재생 상태를 저장하고, 상태 조회가 실패하면 마지막 위치를 복원 대체값으로 사용한다.
+  - Winamp 연결/해제 요청을 직렬화해 앱 시작 자동 연결과 사용자의 체크 변경이 겹칠 때 요청 순서가 뒤바뀌지 않도록 한다.
+  - Winamp 경로 검색에 사용자/컴퓨터 설치 제거 레지스트리의 InstallLocation 및 추가 설치 경로를 포함한다.
+- 기존 앱 ID, 사용자 편성, 검색 기록, 재생 큐, localStorage 키, 웹/Android의 기본 재생 방식은 유지한다.
+- 앱 표시 버전 1.55, package.json 1.5.5, Android versionName, Windows x64 ZIP, Android APK, 웹 ZIP artifact 이름을 1.55로 통일한다.
+- 검증: JavaScript 구문 검사, Electron 구문 검사, PowerShell 스크립트 파싱, 세 GitHub Actions 빌드 및 실제 artifact 업로드를 확인한다. Winamp 실행·실제 스트림 재생·전환 위치는 사용자의 Windows PC에서 최종 확인한다.

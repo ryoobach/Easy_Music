@@ -51,6 +51,9 @@ function matchesTopicExclusions(value, exclusions) {
 const WINAMP_OUTPUT_KEY = "easyMusic.winampOutput";
 let winampOutputActive = false;
 let winampSyncChain = Promise.resolve();
+let winampTransitionChain = Promise.resolve();
+let lastWinampPositionSeconds = 0;
+let lastWinampPlaying = false;
 function winampQueueItems() {
   return youtubeQueue.map(item => ({
     id: item.id,
@@ -80,29 +83,31 @@ async function setWinampOutput(enabled) {
     const startIndex = currentQueueIndex >= 0 ? currentQueueIndex : (youtubeQueue.length ? 0 : -1);
     const youtubePosition = currentQueueIndex >= 0 && youtubePlayer?.getCurrentTime
       ? Math.max(0, Number(youtubePlayer.getCurrentTime()) || 0) : 0;
+    const wasYoutubePlaying = Boolean(playerIsPlaying || youtubePlayer?.getPlayerState?.() === 1);
+    if (youtubePlayer?.pauseVideo) youtubePlayer.pauseVideo();
     const result = await native.winampSync({
-      items: winampQueueItems(),
-      currentIndex: startIndex,
-      force: true,
-      playCurrent: startIndex >= 0,
-      seekSeconds: youtubePosition
+      items: winampQueueItems(), currentIndex: startIndex, force: true,
+      playCurrent: startIndex >= 0, seekSeconds: youtubePosition
     });
-    if (!result?.ok) throw new Error(result?.error || "Winamp 연결에 실패했습니다.");
+    if (!result?.ok) {
+      if (startIndex >= 0) startYoutubeVideo(youtubeQueue[startIndex].id, wasYoutubePlaying, youtubePosition);
+      throw new Error(result?.error || "Winamp 연결에 실패했습니다.");
+    }
     winampOutputActive = true;
     currentQueueIndex = startIndex;
-    if (youtubePlayer?.pauseVideo) youtubePlayer.pauseVideo();
+    lastWinampPositionSeconds = youtubePosition;
+    lastWinampPlaying = wasYoutubePlaying;
     if (youtubePlayer?.mute) youtubePlayer.mute();
     playerIsPlaying = startIndex >= 0;
     await native.winampVolume(Number($("youtubeVolume")?.value || 70));
-    renderYoutubeQueue();
-    syncPlayToggle();
+    renderYoutubeQueue(); syncPlayToggle();
     if (startIndex >= 0 && youtubeQueue.length - startIndex - 1 <= 5) refillPresetQueue();
     playerMessage(startIndex >= 0
       ? "Winamp 재생목록에 곡을 보내고 현재 위치부터 재생합니다."
       : "Winamp가 실행됐습니다. 곡을 추가하면 Winamp 재생목록으로 보냅니다.");
   } else {
-    let resumeSeconds = 0;
-    let resumePlaying = playerIsPlaying;
+    let resumeSeconds = lastWinampPositionSeconds;
+    let resumePlaying = lastWinampPlaying;
     try {
       const status = await native?.winampStatus?.();
       if (status?.ok) {
@@ -112,18 +117,23 @@ async function setWinampOutput(enabled) {
         resumePlaying = Boolean(status.playing);
       }
     } catch {}
-    if (native?.winampPause) await native.winampPause();
+    try { if (native?.winampPause) await native.winampPause(); } catch {}
     winampOutputActive = false;
     if (youtubePlayer?.unMute) youtubePlayer.unMute();
     if (currentQueueIndex >= 0 && youtubeQueue[currentQueueIndex]) {
       startYoutubeVideo(youtubeQueue[currentQueueIndex].id, resumePlaying, resumeSeconds);
     }
     playerIsPlaying = resumePlaying;
+    lastWinampPositionSeconds = 0; lastWinampPlaying = false;
     syncPlayToggle();
     playerMessage("Winamp 송출을 해제했습니다. 현재 곡의 재생 위치에서 이어 듣습니다.");
   }
   try { localStorage.setItem(WINAMP_OUTPUT_KEY, String(enabled)); } catch {}
   if (toggle) toggle.checked = enabled;
+}
+function requestWinampOutput(enabled) {
+  winampTransitionChain = winampTransitionChain.catch(() => {}).then(() => setWinampOutput(enabled));
+  return winampTransitionChain;
 }
 function bindWinampOutputPreference() {
   const toggle = $("winampOutput");
@@ -142,7 +152,7 @@ function bindWinampOutputPreference() {
   toggle.checked = savedPreference === null ? true : savedPreference === "true";
   toggle.addEventListener("change", async () => {
     try {
-      await setWinampOutput(toggle.checked);
+      await requestWinampOutput(toggle.checked);
     } catch (error) {
       winampOutputActive = false;
       toggle.checked = true;
@@ -151,7 +161,7 @@ function bindWinampOutputPreference() {
     }
   });
   if (toggle.checked) {
-    setTimeout(() => setWinampOutput(true).catch(error => {
+    setTimeout(() => requestWinampOutput(true).catch(error => {
       winampOutputActive = false;
       toggle.checked = true;
       try { localStorage.setItem(WINAMP_OUTPUT_KEY, "true"); } catch {}
@@ -813,7 +823,7 @@ function isSingleSongResult(x,topicExclusions=[]){
   if(chapterLines.length>=2)return false;
   const seconds=Number(x.lengthSeconds);
   // Keep individual tracks only: reject short clips and any known video longer than 7 minutes.
-  if(!Number.isFinite(seconds)||seconds<60||seconds>7*60)return false;
+  if(seconds>0&&(seconds<60||seconds>7*60))return false;
   return true;
 }
 async function searchPresetSongs(p,excludeIds=[],startPage=1,limit=20,excludeTitles=[]){
@@ -1308,6 +1318,8 @@ async function pollWinampStatus(){
         if(youtubeQueue.length-currentQueueIndex-1<=5)refillPresetQueue();
       }
       const playing=Boolean(status.playing);
+      lastWinampPositionSeconds=Math.max(0,Number(status.positionSeconds)||0);
+      lastWinampPlaying=playing;
       if(playerIsPlaying!==playing){playerIsPlaying=playing;syncPlayToggle()}
     }
   }catch(error){}finally{winampStatusChecking=false}

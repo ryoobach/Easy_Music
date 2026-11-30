@@ -33,7 +33,10 @@ function findWinampPath() {
   const candidates = [
     path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Winamp', 'winamp.exe'),
     path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Winamp', 'winamp.exe'),
-    path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Winamp', 'winamp.exe')
+    path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Winamp', 'winamp.exe'),
+    path.join(process.env.APPDATA || '', 'Winamp', 'winamp.exe'),
+    'C:\\Winamp\\winamp.exe',
+    'D:\\Winamp\\winamp.exe'
   ];
   for (const key of [
     'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\winamp.exe',
@@ -46,6 +49,12 @@ function findWinampPath() {
       if (match) candidates.unshift(match[1].trim().replace(/^"|"$/g, ''));
     } catch {}
   }
+  try {
+    const discovered = execFileSync('powershell.exe', ['-NoLogo', '-NoProfile', '-Command',
+      "$roots = @('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'); Get-ItemProperty $roots -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -match 'Winamp' -and $_.InstallLocation } | ForEach-Object { Join-Path $_.InstallLocation 'winamp.exe' }"],
+      { encoding: 'utf8', windowsHide: true, timeout: 7000 });
+    candidates.unshift(...discovered.split(/\r?\n/).map(value => value.trim()).filter(Boolean));
+  } catch {}
   try {
     const located = execFileSync('where.exe', ['winamp.exe'], { encoding: 'utf8', windowsHide: true });
     candidates.unshift(...located.split(/\r?\n/).map(value => value.trim()).filter(Boolean));
@@ -83,7 +92,7 @@ ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
     return {
       id, url: new URL('winamp-audio/' + id + '.m4a', appUrl).toString(),
       title: String(item.title || 'YouTube 음악').slice(0, 240),
-      length: Math.max(0, Math.min(86400, Number(item.durationSeconds) || 0))
+      length: Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1
     };
   });
   const ids = items.map(item => item.id);
