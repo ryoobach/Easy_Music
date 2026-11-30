@@ -556,8 +556,8 @@ function resetAutomaticSearchQueuesForExcludedWords() {
   persistActiveQueue();
   renderYoutubeQueue();
   playerMessage(currentItem
-    ? "제외단어를 변경했습니다. 현재 곡이 끝나면 새 조건으로 검색합니다."
-    : "제외단어를 변경했습니다. 목록을 다시 열면 새 조건으로 검색합니다.");
+    ? "검색 조건을 변경했습니다. 현재 곡이 끝나면 새 조건으로 검색합니다."
+    : "검색 조건을 변경했습니다. 목록을 다시 열면 새 조건으로 검색합니다.");
 }
 function loadYoutubeQueue(){try{const v=JSON.parse(localStorage.getItem(YT_QUEUE_KEY)||"[]");if(!Array.isArray(v))return[];const seen=new Set();return v.filter(x=>{if(!x||!/^[A-Za-z0-9_-]{11}$/.test(x.id)||seen.has(x.id)||isKnownUnplayable(x.id))return false;seen.add(x.id);return true})}catch{return[]}}
 function saveYoutubeQueue(){localStorage.setItem(YT_QUEUE_KEY,JSON.stringify(youtubeQueue))}
