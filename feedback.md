@@ -977,3 +977,8 @@
 - v1.62 빌드 결과와 실제 산출물 업로드 여부는 GitHub Actions 완료 후 기록한다.
 
 - 추가 확인: 독립 Android 워크플로에도 1.60 검증 문자열이 남아 있어 v1.62 검증과 APK 이름을 1.62로 정렬했다. 이전 독립 Android 실행은 이 구버전 검증 문자열에서 실패했으며, 앱 코드 오류는 아니었다.
+
+- v1.62 Windows x64 ZIP 빌드 및 업로드 성공: [GitHub Actions 46399735113](https://github.com/ryoobach/Easy_Music/actions/runs/46399735113).
+- Windows x64 산출물 artifact: `Easy_Music_Windows_x64_v1.62` (ZIP 및 SHA-256 체크섬 포함).
+- v1.62 웹 검증 및 웹 ZIP 빌드 성공: [GitHub Actions 46399840973](https://github.com/ryoobach/Easy_Music/actions/runs/46399840973).
+- Android APK 빌드는 별도 작업에서 진행 중이며, 완료 결과를 확인한 뒤 추가 기록한다.
