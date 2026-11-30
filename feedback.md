@@ -1002,3 +1002,12 @@
 ### 검증 상태
 - GitHub Actions에서 JavaScript/Electron 구문 검사, PowerShell 파싱, Windows x64 ZIP, Android APK, 웹 ZIP 및 체크섬 산출물 업로드를 확인할 예정.
 - Winamp 실기기에서 IPC 목록 수 검증, AAC 스트림 재생, YouTube↔Winamp 전환은 사용자 PC에서 최종 확인해야 함.
+
+
+## 2026-11-30 — v1.63 실기기 오류 분석 및 v1.64 PowerShell 인코딩 수정
+- 사용자 v1.63 진단 로그에서 Winamp IPC 브리지의 PowerShell ParserError 확인. 오류는 APPEND 명령 자체나 Winamp IPC 호출이 아니라, 스크립트 105행의 한글 문자열을 포함한 따옴표 문자열을 PowerShell이 잘못 해석하면서 시작되었고 이후 switch 구문까지 연쇄 파싱 실패함.
+- 원인: Electron은 Windows PowerShell 5.1(`powershell.exe`)로 .ps1 파일을 직접 실행한다. Windows PowerShell 5.1은 BOM 없는 UTF-8 스크립트를 시스템 ANSI 코드페이지로 해석할 수 있다. 한글 문자열의 CP949 오해석 과정에서 문자열 내 바이트가 백슬래시 등으로 해석되어 닫는 따옴표가 깨질 수 있다. GitHub Actions의 PowerShell 7 파서 검사만으로는 이 런타임 호환성 문제가 검출되지 않았다.
+- 수정: `electron/winamp-ipc.ps1` 파일을 UTF-8 BOM 포함 형식으로 저장해 Windows PowerShell 5.1이 UTF-8로 정확히 읽도록 한다. IPC 동작과 기존 x64 IntPtr 변환 수정은 그대로 유지한다.
+- 빌드 검증 보완: Windows PowerShell 5.1 자체로 브리지 스크립트의 전체 구문을 파싱하는 검증을 추가해 실제 실행 엔진과 동일한 파서에서 확인한다.
+- v1.63은 패키징은 되었으나 실기기 실행에서 실패한 상태로 기록한다. 수정 빌드 버전은 v1.64로 올리며 앱/패키지/웹/Android 버전 문자열을 모두 정렬한다.
+- v1.64 빌드와 실제 Winamp 재생 검증은 완료 후 별도로 기록한다.
