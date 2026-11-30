@@ -27,6 +27,7 @@ let localServer;
 let appUrl;
 let mainWindow = null;
 let winampQueueIds = [];
+let winampQueueInitialized = false;
 
 function findWinampPath() {
   const candidates = [
@@ -76,7 +77,7 @@ ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
     };
   });
   const ids = items.map(item => item.id);
-  const replace = Boolean(payload.force) || ids.length < winampQueueIds.length ||
+  const replace = !winampQueueInitialized || Boolean(payload.force) || ids.length < winampQueueIds.length ||
     winampQueueIds.some((id, index) => ids[index] !== id);
   const additions = replace ? items : items.slice(winampQueueIds.length);
   if (replace) {
@@ -89,6 +90,7 @@ ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
     if (!result.ok) return result;
   }
   winampQueueIds = ids;
+  winampQueueInitialized = true;
   return { ok: true, replace, added: additions.length };
 });
 ipcMain.handle('winamp:play', async (_event, payload = {}) => {
