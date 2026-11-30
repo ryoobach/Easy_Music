@@ -1058,3 +1058,23 @@
 - 독립 Android APK: [Android APK 작업 46532196864](https://github.com/ryoobach/Easy_Music/actions/runs/46532196864), artifact `Easy_Music_v1.67_android`.
 - 정적 검증, Windows PowerShell 5.1 브리지 구문 검사, Windows 패키징 및 산출물 업로드까지 모두 성공하여 v1.67을 성공 빌드로 확정한다.
 - Winamp 5.9.2에서 일반 M3U 파일을 열고 곡 제목이 유지되는지, 실제 음성이 출력되는지는 사용자 PC에서 확인해야 한다.
+
+
+## 2026-12-01 — Easy Music v1.68: Winamp M3U 로드 경로 수정
+### v1.67 실기기 피드백
+- 사용자가 To Winamp를 체크하고 클립을 생성했을 때 Winamp 재생목록에 곡이 전달되지 않고 YouTube 영상 재생도 시작되지 않는다고 보고했다.
+- 코드 분석 결과 v1.67은 M3U 파일을 생성하면서도 실제 자동 연동에서는 M3U를 열지 않고 개별 M4A 파일을 IPC_ENQUEUEFILEW로 직접 전송하고 있었다. 수동 M3U 열기와 앱의 To Winamp 동작이 서로 다른 경로였다.
+- Winamp IPC SDK 설명은 IPC_ENQUEUEFILEW 구조체의 title이 NULL이면 filename을 playlist/"thing"으로 처리하고, NULL이 아니면 일반 미디어 파일로 간주한다고 명시한다. 기존 open-playlist 구현은 M3U 경로를 전달하면서 title에 "Easy Music 재생목록"을 넣어 플레이리스트로 인식되지 않을 수 있는 오류가 있었다.
+
+### v1.68 수정
+- To Winamp 전체 동기화 및 새 클립 추가를 개별 M4A IPC 전달 대신 일반 M3U 파일 생성 후 Winamp에 M3U 파일 자체를 전달하는 단일 경로로 통일한다.
+- IPC_ENQUEUEFILEW의 title 포인터가 NULL일 때 IntPtr.Zero를 전달하고 해제할 때도 NULL 안전성을 보장한다.
+- M3U 전달 후 고정 350ms만 기다리던 방식을 기대 곡 수가 Winamp 목록에 반영될 때까지 최대 5초간 확인하도록 변경한다.
+- 이미 재생 중인 큐를 갱신할 때 Winamp의 실제 재생 인덱스와 위치를 조회해 M3U 재로드 후 이어 재생하도록 한다.
+- 최초 To Winamp 연결 시 AAC 캐시와 M3U 파일을 준비하는 동안 YouTube 영상을 먼저 음소거/정지하지 않는다. Winamp가 목록 로드를 성공적으로 확인한 뒤에만 YouTube 재생을 정지하고 Winamp로 전환한다. 실패하면 YouTube 재생이 유지된다.
+- 기존 사용자 설정, 큐, 저장 편성, 앱 ID 및 Winamp 단일 인스턴스 정책을 유지한다.
+- 앱/패키지/Windows/Android/Web 버전을 1.68로 정렬한다.
+
+### 검증
+- Node/Electron 구문 검사, Windows PowerShell 5.1 브리지 파싱, Windows x64 ZIP, Android APK, 웹 ZIP 및 SHA-256 산출물 업로드를 GitHub Actions에서 확인한다.
+- Winamp 5.9.2에서 M3U가 실제 목록에 로드되고 AAC가 재생되는지는 사용자 PC에서 최종 확인한다.

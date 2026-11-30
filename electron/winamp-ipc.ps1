@@ -24,7 +24,7 @@ public static class EasyMusicWinampNative {
     }
     public static long Enqueue(IntPtr hwnd, string url, string title, int length) {
         IntPtr filePtr = Marshal.StringToHGlobalUni(url);
-        IntPtr titlePtr = Marshal.StringToHGlobalUni(title);
+        IntPtr titlePtr = title == null ? IntPtr.Zero : Marshal.StringToHGlobalUni(title);
         IntPtr structPtr = IntPtr.Zero;
         try {
             EnqueueFileWithMetaStructW item = new EnqueueFileWithMetaStructW();
@@ -34,7 +34,7 @@ public static class EasyMusicWinampNative {
             return SendMessage(hwnd, 0x0400, structPtr, new IntPtr(1100)).ToInt64();
         } finally {
             if (structPtr != IntPtr.Zero) Marshal.FreeHGlobal(structPtr);
-            Marshal.FreeHGlobal(filePtr); Marshal.FreeHGlobal(titlePtr);
+            Marshal.FreeHGlobal(filePtr); if (titlePtr != IntPtr.Zero) Marshal.FreeHGlobal(titlePtr);
         }
     }
 }
@@ -127,16 +127,29 @@ switch ($action) {
   'open-playlist' {
     $playlistPath = [string]$data.path
     if (-not $playlistPath -or -not (Test-Path -LiteralPath $playlistPath)) { throw 'Winamp M3U 재생목록 파일을 찾을 수 없습니다.' }
+    $expectedCount = [Math]::Max(0, [int]$data.expectedCount)
     [void][EasyMusicWinampNative]::Ipc($window, 0, 101)
-    $result = [EasyMusicWinampNative]::Enqueue($window, $playlistPath, 'Easy Music 재생목록', -1)
-    Add-BridgeLog "M3U 파일 전달: path=$playlistPath; IPC 결과=$result"
-    Start-Sleep -Milliseconds 350
-    $count = [EasyMusicWinampNative]::Ipc($window, 0, 124)
-    if ($count -gt 0) {
-      [void][EasyMusicWinampNative]::Ipc($window, 0, 121)
-      [void][EasyMusicWinampNative]::Ipc($window, 0, 102)
+    # NULL title marks this as a playlist ("thing"), not a media file.
+    $result = [EasyMusicWinampNative]::Enqueue($window, $playlistPath, $null, -1)
+    Add-BridgeLog "M3U 파일 전달(제목 NULL): path=$playlistPath; IPC 결과=$result; 기대 곡 수=$expectedCount"
+    $count = Wait-WinampPlaylistCount $window $expectedCount 5000
+    Add-BridgeLog "M3U 로드 확인: 기대 곡 수=$expectedCount; 실제 Winamp 목록=$count"
+    if ($expectedCount -gt 0 -and $count -ne $expectedCount) {
+      [ordered]@{ ok = $false; count = $count; error = "M3U 목록 로드 실패: 기대 $expectedCount곡, 실제 $count곡"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+      exit 0
     }
-    [ordered]@{ ok = ($count -gt 0); count = $count; error = $(if ($count -le 0) { 'Winamp가 M3U 파일의 곡을 목록에 추가하지 못했습니다.' } else { $null }); logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+    $playIndex = [int]$data.playIndex
+    if ($playIndex -ge 0 -and $playIndex -lt $count) {
+      [void][EasyMusicWinampNative]::Ipc($window, $playIndex, 121)
+      [void][EasyMusicWinampNative]::Ipc($window, 0, 102)
+      $seekSeconds = [Math]::Max(0, [double]$data.seekSeconds)
+      if ($seekSeconds -gt 0) {
+        Start-Sleep -Milliseconds 300
+        $seekMilliseconds = [int][Math]::Min(2147483647, [Math]::Round($seekSeconds * 1000))
+        [void][EasyMusicWinampNative]::Ipc($window, $seekMilliseconds, 106)
+      }
+    }
+    [ordered]@{ ok = ($expectedCount -eq 0 -or $count -eq $expectedCount); count = $count; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
   }
   'play' {
     $index = [int]$data.index

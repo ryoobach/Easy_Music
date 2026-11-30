@@ -229,38 +229,41 @@ async function runWinampBridge(data) {
 }
 
 ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
-  if (!appUrl) return { ok: false, error: 'Easy Music 로컬 서버가 준비되지 않았습니다.' };
   const sourceItems = Array.isArray(payload.items) ? payload.items.slice(0, 500) : [];
-  const items = [];
-  for (const item of sourceItems) {
-    const id = String(item?.id || '');
-    if (!/^[A-Za-z0-9_-]{11}$/.test(id)) continue;
-    const localFilePath = await ensureWinampAudioFile(id, item?.title);
-    items.push({
-      id, url: localFilePath,
-      title: String(item.title || 'YouTube 음악').slice(0, 240),
-      length: Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1
-    });
-  }
-  const ids = items.map(item => item.id);
+  const items = sourceItems.filter(item => /^[A-Za-z0-9_-]{11}$/.test(String(item?.id || '')));
+  const ids = items.map(item => String(item.id));
   const replace = !winampQueueInitialized || Boolean(payload.force) || ids.length < winampQueueIds.length ||
     winampQueueIds.some((id, index) => ids[index] !== id);
   const additions = replace ? items : items.slice(winampQueueIds.length);
-  if (replace) {
-    const requestedIndex = Number.isInteger(payload.currentIndex) ? payload.currentIndex : -1;
-    const playIndex = payload.playCurrent && requestedIndex >= 0 && requestedIndex < items.length ? requestedIndex : -1;
-    const result = await runWinampBridge({
-      action: 'sync', items, playIndex,
-      seekSeconds: Math.max(0, Number(payload.seekSeconds) || 0)
-    });
-    if (!result.ok) return result;
-  } else if (additions.length) {
-    const result = await runWinampBridge({ action: 'append', items: additions });
-    if (!result.ok) return result;
+
+  // Use the same classic M3U route that users can open manually. Winamp's
+  // IPC_ENQUEUEFILEW treats a path as a playlist only when its title pointer is NULL.
+  const playlist = await buildWinampPlaylist(items);
+  fs.mkdirSync(path.dirname(playlist.filePath), { recursive: true });
+  const tempPath = playlist.filePath + '.tmp';
+  fs.writeFileSync(tempPath, playlist.content, 'utf8');
+  fs.renameSync(tempPath, playlist.filePath);
+  appendWinampDiagnostic('Winamp M3U 재생목록 생성: 곡 수=' + playlist.count + ', 경로=' + playlist.filePath);
+
+  let playIndex = -1;
+  if (payload.playCurrent && Number.isInteger(payload.currentIndex) &&
+      payload.currentIndex >= 0 && payload.currentIndex < items.length) playIndex = payload.currentIndex;
+  let seekSeconds = Math.max(0, Number(payload.seekSeconds) || 0);
+  if (!replace && payload.playCurrent) {
+    const status = await runWinampBridge({ action: 'status' });
+    if (status?.ok) {
+      if (Number.isInteger(status.index) && status.index >= 0 && status.index < items.length) playIndex = status.index;
+      seekSeconds = Math.max(0, Number(status.positionSeconds) || 0);
+    }
   }
+  const result = await runWinampBridge({
+    action: 'open-playlist', path: playlist.filePath,
+    expectedCount: playlist.count, playIndex, seekSeconds
+  });
+  if (!result?.ok) return result;
   winampQueueIds = ids;
   winampQueueInitialized = true;
-  return { ok: true, replace, added: additions.length };
+  return { ok: true, replace, added: additions.length, count: playlist.count, path: playlist.filePath, logs: result.logs || [] };
 });
 ipcMain.handle('winamp:play', async (_event, payload = {}) => {
   const index = Number(payload.index);

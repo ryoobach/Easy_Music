@@ -15,7 +15,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 1.67",
+    "앱 버전: 1.68",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "To Winamp 선택: " + Boolean(document.getElementById("winampOutput")?.checked),
@@ -174,14 +174,8 @@ async function setWinampOutput(enabled) {
     const youtubePosition = currentQueueIndex >= 0 && youtubePlayer?.getCurrentTime
       ? Math.max(0, Number(youtubePlayer.getCurrentTime()) || 0) : 0;
     const wasYoutubePlaying = Boolean(playerIsPlaying || youtubePlayer?.getPlayerState?.() === 1);
-    // Mute the embedded YouTube player immediately, before waiting for Winamp IPC.
-    if (youtubePlayer?.mute) {
-      youtubePlayer.mute();
-      recordDiagnosticLog("INFO", "Easy Music 음소거", "To Winamp 연결 요청 직후 YouTube 플레이어를 즉시 무음 처리했습니다.");
-    } else {
-      recordDiagnosticLog("WARN", "Easy Music 음소거 대기", "YouTube 플레이어가 아직 준비되지 않아 onReady에서 무음 처리합니다.");
-    }
-    if (youtubePlayer?.pauseVideo) youtubePlayer.pauseVideo();
+    // Keep YouTube playing while AAC cache files and the M3U are prepared.
+    // Switch routing only after Winamp confirms that the playlist was loaded.
     const outgoingItems = winampQueueItems();
     const playlistFile = await native.winampWritePlaylist({ items: outgoingItems });
     if (!playlistFile?.ok) throw new Error(playlistFile?.error || "Winamp M3U 파일 생성 실패");
@@ -200,6 +194,9 @@ async function setWinampOutput(enabled) {
       if (startIndex >= 0) startYoutubeVideo(youtubeQueue[startIndex].id, wasYoutubePlaying, youtubePosition);
       throw new Error(result?.error || "Winamp 연결에 실패했습니다.");
     }
+    if (youtubePlayer?.mute) youtubePlayer.mute();
+    if (youtubePlayer?.pauseVideo) youtubePlayer.pauseVideo();
+    recordDiagnosticLog("INFO", "YouTube 재생 전환", "Winamp M3U 로드 확인 후 YouTube 플레이어를 일시정지하고 음소거했습니다.");
     winampOutputActive = true;
     currentQueueIndex = startIndex;
     lastWinampPositionSeconds = youtubePosition;
