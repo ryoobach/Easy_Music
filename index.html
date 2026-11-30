@@ -26,17 +26,12 @@
       <p class="hint">24시간을 30분씩 나눈 시간표입니다. 구간의 시작과 끝을 차례로 선택하세요.</p>
       <div id="timelineHours" class="timeline-hours" aria-hidden="true"></div><div id="timeline" class="timeline" aria-label="하루 48개 30분 선택 구간"></div><div class="timeline-legend"><span>00</span><span>06</span><span>12</span><span>18</span><span>24시</span></div>
     </div>
-    <div class="topic-search-field"><label for="searchTopic">검색 주제</label><input id="searchTopic" type="text" maxlength="160" placeholder="예: 7080 추억의 팝송, 비 오는 날 듣기 좋은 재즈"></div>
+    <div class="topic-search-field"><label for="searchTopic">검색 주제</label><input id="searchTopic" type="text" maxlength="160" placeholder="예: 로니 제임스 디오 -라이브 -인터뷰 -메들리"></div>
     <div class="fields">
       <div class="field"><div class="field-body"><button type="button" id="random-languages" class="random-toggle" aria-pressed="false">랜덤</button><div id="languages" class="chips"></div></div></div>
       <div class="field"><div class="field-body"><button type="button" id="random-bpm" class="random-toggle" aria-pressed="false">랜덤</button><div class="bpm-grid"><div class="bpm-row"><small>최고 BPM <strong id="maxBpmValue">130</strong></small><div id="maxBpm" class="chips compact"></div></div><div class="bpm-row"><small>최저 BPM <strong id="minBpmValue">80</strong></small><div id="minBpm" class="chips compact"></div></div></div></div>
       <div class="field"><div class="field-body"><button type="button" id="random-vocals" class="random-toggle" aria-pressed="false">랜덤</button><div id="vocals" class="chips"></div></div></div>
       <div class="field"><div class="field-body"><button type="button" id="random-genres" class="random-toggle" aria-pressed="false">랜덤</button><div id="genres" class="chips"></div></div></div>
-    </div>
-    <div class="excluded-words-panel">
-      <div class="excluded-words-heading"><label for="excludedWordInput">검색 단어 조건</label><span>+포함 단어 · -제외 단어 (여러 조건을 함께 입력)</span></div>
-      <div class="excluded-word-entry"><input id="excludedWordInput" type="text" placeholder='+Live +Rock -Remix -Cover · 문구는 따옴표로 묶기' aria-label="포함 및 제외 검색 단어 입력"><button id="addExcludedWord" type="button" class="primary">＋ 조건 추가</button></div>
-      <div id="excludedWordList" class="excluded-word-list" aria-live="polite"></div>
     </div>
     <button id="addPreset" class="primary wide">＋ 리스트에 추가</button>
   </section>

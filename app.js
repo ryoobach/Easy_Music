@@ -29,93 +29,22 @@ function loadState() {
   }
 }
 const state = loadState();
-const SEARCH_TERMS_KEY = "easyMusic.searchTerms";
-const LEGACY_EXCLUDED_WORDS_KEY = "easyMusic.excludedWords";
-function loadExcludedWords() {
-  try {
-    const current = JSON.parse(localStorage.getItem(SEARCH_TERMS_KEY) || "null");
-    if (Array.isArray(current)) return current
-      .filter(item => item && (item.sign === "+" || item.sign === "-") && String(item.word || "").trim())
-      .map(item => ({ sign: item.sign, word: String(item.word).trim() }));
-    const legacy = JSON.parse(localStorage.getItem(LEGACY_EXCLUDED_WORDS_KEY) || "[]");
-    return Array.isArray(legacy) ? [...new Set(legacy.map(v => String(v).trim()).filter(Boolean))]
-      .map(word => ({ sign: "-", word })) : [];
-  } catch { return []; }
-}
-let excludedWords = loadExcludedWords();
-function saveExcludedWords() {
-  try { localStorage.setItem(SEARCH_TERMS_KEY, JSON.stringify(excludedWords)); } catch {}
-}
 function normalizeFilterText(value) {
   return String(value || "").normalize("NFKC").toLocaleLowerCase();
 }
-function matchesUserExcludedWords(value) {
+function parseSearchTopic(value) {
+  const raw = String(value || "").trim();
+  const exclusions = [];
+  const query = raw.replace(/-("([^"]+)"|([^\\s,;]+))/g, (match, quoted, phrase, word) => {
+    const term = String(phrase || word || "").trim();
+    if (term) exclusions.push(term);
+    return " ";
+  }).replace(/\\s+/g, " ").trim();
+  return { query, exclusions };
+}
+function matchesTopicExclusions(value, exclusions) {
   const text = normalizeFilterText(value);
-  const included = excludedWords.filter(item => item.sign === "+");
-  const excluded = excludedWords.filter(item => item.sign === "-");
-  if (excluded.some(item => text.includes(normalizeFilterText(item.word)))) return true;
-  return included.length > 0 && !included.some(item => text.includes(normalizeFilterText(item.word)));
-}
-function renderExcludedWords() {
-  const list = $("excludedWordList");
-  if (!list) return;
-  list.replaceChildren();
-  if (!excludedWords.length) {
-    const empty = document.createElement("span");
-    empty.className = "excluded-word-empty";
-    empty.textContent = "등록된 검색 단어가 없습니다.";
-    list.append(empty);
-    return;
-  }
-  excludedWords.forEach(term => {
-    const chip = document.createElement("button");
-    chip.type = "button";
-    chip.className = "excluded-word-chip " + (term.sign === "+" ? "included" : "excluded");
-    chip.textContent = term.sign + term.word + " ×";
-    chip.title = "눌러서 검색 단어 삭제";
-    chip.setAttribute("aria-label", term.sign + term.word + " 검색 단어 삭제");
-    chip.addEventListener("click", () => {
-      excludedWords = excludedWords.filter(item => item !== term);
-      saveExcludedWords();
-      renderExcludedWords();
-      resetAutomaticSearchQueuesForExcludedWords();
-    });
-    list.append(chip);
-  });
-}
-function addExcludedWords() {
-  const input = $("excludedWordInput");
-  const raw = input.value.trim();
-  if (!raw) { input.focus(); return; }
-  const parsed = [...raw.matchAll(/([+-])(?:"([^"]+)"|([^\s,;]+))/g)]
-    .map(match => ({ sign: match[1], word: (match[2] || match[3] || "").trim() }))
-    .filter(item => item.word);
-  const additions = parsed.length ? parsed : raw.split(/[,;\n]+/)
-    .map(word => ({ sign: "-", word: word.trim() })).filter(item => item.word);
-  const existing = new Set(excludedWords.map(item => item.sign + normalizeFilterText(item.word)));
-  const fresh = additions.filter(item => {
-    const key = item.sign + normalizeFilterText(item.word);
-    if (existing.has(key)) return false;
-    existing.add(key);
-    return true;
-  });
-  if (!fresh.length) {
-    alert("이미 등록된 검색 단어입니다.");
-    input.select();
-    return;
-  }
-  excludedWords = [...excludedWords, ...fresh];
-  saveExcludedWords();
-  renderExcludedWords();
-  input.value = "";
-  resetAutomaticSearchQueuesForExcludedWords();
-}
-function bindExcludedWords() {
-  $("addExcludedWord").addEventListener("click", addExcludedWords);
-  $("excludedWordInput").addEventListener("keydown", event => {
-    if (event.key === "Enter") { event.preventDefault(); addExcludedWords(); }
-  });
-  renderExcludedWords();
+  return exclusions.some(term => text.includes(normalizeFilterText(term)));
 }
 const WINAMP_OUTPUT_KEY = "easyMusic.winampOutput";
 function bindWinampOutputPreference() {
@@ -543,7 +472,6 @@ window.addEventListener("click", event => {
   if (!event.target.closest("#contextMenu") && !event.target.closest(".preset")) $("contextMenu").classList.add("hidden");
 });
 bindWinampOutputPreference();
-bindExcludedWords();
 renderAllChips();
 renderBpm("minBpm", bpmMin, 80);
 renderBpm("maxBpm", bpmMax, 130);
@@ -612,7 +540,7 @@ function loadPresetQueues(){
       if(!Array.isArray(items))continue;
       const seen=new Set(),seenTitles=new Set();
       clean[key]=items.filter(item=>{
-        if(!item||!/^[A-Za-z0-9_-]{11}$/.test(item.id||"")||seen.has(item.id)||isKnownUnplayable(item.id)||COMPILATION_TITLE_FILTER.test(String(item.title||""))||matchesUserExcludedWords(item.title||""))return false;
+        if(!item||!/^[A-Za-z0-9_-]{11}$/.test(item.id||"")||seen.has(item.id)||isKnownUnplayable(item.id)||COMPILATION_TITLE_FILTER.test(String(item.title||"")))return false;
         const titleKey=normalizeSongDedupeKey(item.title);
         if(titleKey&&seenTitles.has(titleKey))return false;
         seen.add(item.id);if(titleKey)seenTitles.add(titleKey);return true;
@@ -697,7 +625,7 @@ function startYoutubeVideo(id,autoPlay=false){currentVideoId=id;pendingAutoPlay=
 function syncPlayToggle(){const b=$("playPauseToggle");if(!b)return;b.textContent=playerIsPlaying?"Ⅱ":"▶";b.setAttribute("aria-label",playerIsPlaying?"일시정지":"재생");b.title=playerIsPlaying?"일시정지":"재생"}
 const SEARCH_INSTANCES=["https://invidious.nerdvpn.de","https://yt.chocolatemoo53.com","https://invidious.tiekoetter.com","https://inv.nadeko.net"];
 function buildPresetSearchQueries(p){
-  const topic=String(p.topic||"").trim();
+  const topic=parseSearchTopic(p.topic).query;
   const groups=["languages","vocals","genres"]
     .map(key=>(Array.isArray(p[key])?p[key]:[]).map(value=>String(value).trim()).filter(Boolean))
     .filter(values=>values.length);
@@ -744,7 +672,7 @@ function isDprkPropagandaResult(x,title,description){
   const combined=title+"\n"+description.slice(0,1800)+"\n"+author;
   return DPRK_PROPAGANDA_TITLE_FILTER.test(title)||DPRK_PROPAGANDA_CONTEXT_FILTER.test(combined);
 }
-function isSingleSongResult(x){
+function isSingleSongResult(x,topicExclusions=[]){
   if(!x||x.type!=="video"||!/^[A-Za-z0-9_-]{11}$/.test(x.videoId||""))return false;
   // Reject obvious unavailable/upcoming/live entries before they reach the playback queue.
   if(x.liveNow===true||x.isUpcoming===true||x.videoIsUnavailable===true||x.isListed===false||x.error)return false;
@@ -757,7 +685,7 @@ function isSingleSongResult(x){
     .replace(/&nbsp;/gi," ");
   const descriptionHead=description.slice(0,3500);
   if(isDprkPropagandaResult(x,title,descriptionHead))return false;
-  if(matchesUserExcludedWords(title+"\\n"+descriptionHead))return false;
+  if(matchesTopicExclusions(title+"\\n"+descriptionHead,topicExclusions))return false;
   if(/트랙\s*리스트|track\s*list|set\s*list|재생\s*목록|여러\s*곡|수록곡|곡\s*모음|playlist|medley|non[- ]?stop|음악\s*예능|음악\s*토크|토크쇼|방송\s*클립|방송\s*하이라이트|패널|심사위원|출연진|출연자\s*토크|게스트\s*토크|인터뷰|리액션|예능\s*클립|behind\s*the\s*scenes|interview|reaction|talk\s*show|panelists?|highlight|preview|teaser/i.test(descriptionHead))return false;
   const chapterLines=description.match(/^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}\s+\S+/gm)||[];
   if(chapterLines.length>=2)return false;
@@ -768,7 +696,7 @@ function isSingleSongResult(x){
 }
 async function searchPresetSongs(p,excludeIds=[],startPage=1,limit=20,excludeTitles=[]){
   const generation=searchFilterGeneration;
-  const queries=buildPresetSearchQueries(p),errors=[];
+  const queries=buildPresetSearchQueries(p),topicExclusions=parseSearchTopic(p.topic).exclusions,errors=[];
   const seen=new Set([...excludeIds,...Object.keys(unplayableVideos)]);
   const seenTitles=new Set(excludeTitles.map(normalizeSongDedupeKey).filter(Boolean));
   const items=[];
@@ -781,7 +709,7 @@ async function searchPresetSongs(p,excludeIds=[],startPage=1,limit=20,excludeTit
         if(!response.ok)throw new Error("HTTP "+response.status);
         const data=await response.json();
         if(!Array.isArray(data))throw new Error("검색 응답 형식 오류");
-        for(const x of data.filter(isSingleSongResult)){
+        for(const x of data.filter(x=>isSingleSongResult(x,topicExclusions))){
           const title=x.title||"제목 없는 음악";
           const titleKey=normalizeSongDedupeKey(title);
           if(seen.has(x.videoId)||isKnownUnplayable(x.videoId)||(titleKey&&seenTitles.has(titleKey)))continue;
