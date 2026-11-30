@@ -1105,3 +1105,10 @@
 - Node/Electron 구문 검사, Windows PowerShell 5.1 브리지 검사, Windows x64 ZIP, Android APK, 웹 ZIP 및 체크섬 업로드를 GitHub Actions에서 확인한다.
 - WACUP에서 단일 곡과 다중 선택 곡을 외부 드롭했을 때 기존 재생목록 뒤에 추가되는지, 실제 AAC 음성이 재생되는지는 사용자 PC에서 최종 확인한다.
 - Electron의 네이티브 드래그는 실제 Windows/WACUP 조합에서 최종 확인이 필요하다.
+
+### v1.69 중간 빌드 결과
+- 웹 ZIP 성공: [Easy Music Build 46537861956](https://github.com/ryoobach/Easy_Music/actions/runs/46537861956), artifact 업로드 확인.
+- Windows x64 ZIP 성공: [Easy Music Android and Windows x64 46537862078](https://github.com/ryoobach/Easy_Music/actions/runs/46537862078), artifact `Easy_Music_Windows_x64_v1.69` 업로드 확인.
+- Windows x64의 격리 브라우저 구문 검사 및 Windows PowerShell 5.1 Winamp 브리지 검사가 통과했다.
+- 같은 버전의 Android APK 작업은 현재 Gradle 패키징 진행 중이며, 완료 및 artifact 업로드 후 최종 결과를 추가한다.
+- 독립 Android APK 작업 [46537710400](https://github.com/ryoobach/Easy_Music/actions/runs/46537710400)은 앱 코드 오류가 아니라 해당 실행 시점에 워크플로 검증문이 아직 `버전 1.68`을 요구해 실패했다. 이후 워크플로 검증문을 1.69로 정렬했으며, 통합 Windows/Android 작업에서 Android APK를 다시 빌드하고 있다.
