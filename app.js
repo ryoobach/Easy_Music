@@ -1073,12 +1073,6 @@ function renderSongSearchResults(){
     const row=document.createElement("div");row.className="search-result-row";
     const check=document.createElement("input");check.type="checkbox";check.className="search-result-check";check.value=String(index);check.setAttribute("aria-label",item.title+" 선택");check.setAttribute("aria-checked","false");
     check.addEventListener("click",event=>{
-      if(longPressed){
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        longPressed=false;
-        return;
-      }
       event.stopPropagation();
       const selected=new Set(searchSelectedIndices);
       if(event.shiftKey&&searchSelectionAnchor>=0){
@@ -1094,7 +1088,6 @@ function renderSongSearchResults(){
       setSearchSelection(selected);
     });
     row.addEventListener("click",event=>{
-      if(longPressed){longPressed=false;return}
       if(event.target===check)return;
       const selected=new Set(searchSelectedIndices);
       if(selected.has(index))selected.delete(index);
@@ -1105,16 +1098,7 @@ function renderSongSearchResults(){
     const title=document.createElement("span");title.className="search-result-title";title.textContent=item.title;
     const duration=document.createElement("span");duration.className="search-result-duration";duration.textContent=formatTrackDuration(item.durationSeconds);
     row.append(check,title,duration);
-    let pressTimer=null;
-    let longPressed=false;
-    row.addEventListener("pointerdown",event=>{
-      if(event.button!==0)return;
-      longPressed=false;
-      clearTimeout(pressTimer);
-      pressTimer=setTimeout(()=>{longPressed=true;openBulkMenu(event,"search")},550);
-    });
-    ["pointerup","pointerleave","pointercancel"].forEach(type=>row.addEventListener(type,()=>clearTimeout(pressTimer)));
-    row.addEventListener("contextmenu",event=>{event.preventDefault();longPressed=true;openBulkMenu(event,"search")});
+    // 검색 결과 전체 선택은 검색창 상단의 전용 버튼으로만 제공한다.
     list.append(row);
   });
 }
