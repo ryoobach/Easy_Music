@@ -239,7 +239,11 @@
 .search-result-title{flex:1;min-width:0;font-size:13px;overflow-wrap:anywhere}
 .search-result-duration{flex:none;color:#bfc2df;font-size:12px;font-variant-numeric:tabular-nums}
 .song-search-footer{flex:none;padding-top:14px;margin-top:12px;border-top:1px solid #ffffff18}
-.song-search-footer .primary{width:100%}
+.song-search-footer{display:flex;gap:8px}
+.song-search-footer .primary{flex:1;min-width:0}
+.song-search-footer .secondary-action{background:#353657;border:1px solid #65678e}
+.search-result-row{user-select:none}
+.search-result-row input{cursor:pointer;pointer-events:auto;position:relative;z-index:1}
 @media(max-width:480px){.song-search-card{padding:18px 14px}.song-search-input-row{gap:6px}.song-search-input-row input{font-size:13px}.song-search-input-row button{padding:9px 12px}}
 
 /* v1.25 bulk selection */
