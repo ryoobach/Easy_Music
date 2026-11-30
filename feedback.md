@@ -960,3 +960,18 @@
 
 ### 빌드 및 검증
 - GitHub Actions 빌드 결과 확인 후 기록한다.
+
+
+## 2026-11-30 — v1.61 빌드 성공 및 v1.62 후속 보완
+- v1.61 Android APK 및 Windows x64 ZIP 빌드 성공: [GitHub Actions 46399223325](https://github.com/ryoobach/Easy_Music/actions/runs/46399223325).
+- 산출물: Android artifact `Easy_Music_Android_v1.61`, Windows x64 artifact `Easy_Music_Windows_x64_v1.61`.
+- v1.61 성공 이후 수동 파일 열기 동작을 기존 Winamp 인스턴스의 IPC로 처리하도록 변경해 Winamp 중복 실행 가능성을 줄였다.
+- 저장된 편성 큐를 다시 열 때에도 M3U 파일을 즉시 새로 생성하도록 보완했다.
+- M3U 파일의 CRLF 줄바꿈과 곡 제목의 줄바꿈 문자 제거를 바로잡았다.
+- v1.61 이후의 후속 수정은 성공 빌드 버전 증가 규칙에 따라 v1.62로 빌드한다.
+- 중간 파일별 커밋 시점에 구버전 검증 워크플로가 실행되어 버전 문자열 검사에서 실패한 작업이 있었으나, 최종 검증 워크플로 버전을 맞춘 뒤 검증은 통과했다.
+
+## 2026-11-30 — v1.62 버전 정렬
+- 앱 정보, package.json, Android APK, Windows x64 ZIP 및 웹 ZIP의 버전 표기를 1.62로 정렬한다.
+- v1.61에서 추가한 M3U AAC 중계 재생목록과 기존 Winamp 인스턴스 열기 기능을 유지한다.
+- v1.62 빌드 결과와 실제 산출물 업로드 여부는 GitHub Actions 완료 후 기록한다.
