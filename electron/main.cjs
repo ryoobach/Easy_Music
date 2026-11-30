@@ -3,6 +3,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
 const { execFile, execFileSync } = require('node:child_process');
 const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
@@ -71,9 +72,47 @@ function findWinampPath() {
 }
 
 
+const winampAudioDownloads = new Map();
+function winampAudioCacheDir() { return path.join(app.getPath('userData'), 'WinampAudio'); }
+async function ensureWinampAudioFile(videoId) {
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) throw new Error('잘못된 YouTube 영상 ID입니다.');
+  const directory = winampAudioCacheDir();
+  fs.mkdirSync(directory, { recursive: true });
+  const filePath = path.join(directory, videoId + '.m4a');
+  try { const stat = fs.statSync(filePath); if (stat.isFile() && stat.size > 0) { appendWinampDiagnostic('AAC 원본 캐시 재사용: id=' + videoId + ', bytes=' + stat.size); return filePath; } } catch {}
+  if (winampAudioDownloads.has(videoId)) return winampAudioDownloads.get(videoId);
+  const downloadPromise = (async () => {
+    let lastError = 'AAC 오디오 파일을 내려받지 못했습니다.';
+    for (const base of invidiousInstances) {
+      try {
+        const metadataResponse = await fetch(base + '/api/v1/videos/' + encodeURIComponent(videoId) + '?region=KR', { headers: { Accept: 'application/json' } });
+        if (!metadataResponse.ok) { lastError = '음원 정보 요청 실패: HTTP ' + metadataResponse.status; continue; }
+        const metadata = await metadataResponse.json();
+        const formats = Array.isArray(metadata.adaptiveFormats) ? metadata.adaptiveFormats : [];
+        const audioFormats = formats.filter(format => /^audio\/mp4\b/i.test(String(format.type || '')) && format.url).sort((a,b) => (Number(b.bitrate)||0) - (Number(a.bitrate)||0));
+        if (!audioFormats.length) { lastError = 'AAC 오디오 형식이 없습니다.'; continue; }
+        for (const format of audioFormats.slice(0,2)) {
+          const tempPath = filePath + '.' + process.pid + '.part';
+          try {
+            const upstream = await fetch(format.url, { method:'GET', redirect:'follow' });
+            if (!upstream.ok || !upstream.body) { lastError = 'AAC 다운로드 응답 실패: HTTP ' + upstream.status; continue; }
+            await pipeline(Readable.fromWeb(upstream.body), fs.createWriteStream(tempPath));
+            const stat = fs.statSync(tempPath);
+            if (!stat.size) throw new Error('다운로드한 AAC 파일이 비어 있습니다.');
+            fs.renameSync(tempPath,filePath);
+            appendWinampDiagnostic('AAC 원본 다운로드 및 캐시 완료: id=' + videoId + ', bytes=' + stat.size + ', bitrate=' + (format.bitrate || 'unknown'));
+            return filePath;
+          } catch(error) { try { fs.rmSync(tempPath,{force:true}); } catch {} lastError = String(error.message || error); appendWinampDiagnostic('AAC 원본 다운로드 실패: id=' + videoId + ', source=' + base + ', ' + lastError); }
+        }
+      } catch(error) { lastError = String(error.message || error); appendWinampDiagnostic('AAC 메타데이터 조회 실패: id=' + videoId + ', source=' + base + ', ' + lastError); }
+    }
+    throw new Error(lastError);
+  })();
+  winampAudioDownloads.set(videoId,downloadPromise);
+  try { return await downloadPromise; } finally { winampAudioDownloads.delete(videoId); }
+}
 function winampPlaylistPath() { return path.join(app.getPath('downloads'), 'Easy_Music_Winamp_Playlist.m3u8'); }
-function buildWinampPlaylist(items) {
-  if (!appUrl) throw new Error('Easy Music 로컬 오디오 서버가 준비되지 않았습니다.');
+async function buildWinampPlaylist(items) {
   const valid = (Array.isArray(items) ? items : []).slice(0, 500).filter(item => /^[A-Za-z0-9_-]{11}$/.test(String(item?.id || '')));
   const lines = ['#EXTM3U'];
   for (const item of valid) {
@@ -81,14 +120,14 @@ function buildWinampPlaylist(items) {
     const title = String(item.title || 'YouTube 음악').replace(/[\r\n\0]/g, ' ').slice(0, 240);
     const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
     lines.push('#EXTINF:' + duration + ',' + title);
-    // Resolve a fresh AAC URL when Winamp requests the local relay URL.
-    lines.push(new URL('winamp-audio/' + id + '.m4a', appUrl).toString());
+    // Download original AAC/M4A once; pass its local path to Winamp without transcoding.
+    lines.push(await ensureWinampAudioFile(id));
   }
   return { content: '\uFEFF' + lines.join('\r\n') + '\r\n', count: valid.length, filePath: winampPlaylistPath() };
 }
 ipcMain.handle('winamp:write-playlist', async (_event, payload = {}) => {
   try {
-    const playlist = buildWinampPlaylist(payload.items);
+    const playlist = await buildWinampPlaylist(payload.items);
     fs.mkdirSync(path.dirname(playlist.filePath), { recursive: true });
     const tempPath = playlist.filePath + '.tmp';
     fs.writeFileSync(tempPath, playlist.content, 'utf8');
@@ -154,14 +193,17 @@ async function runWinampBridge(data) {
 ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
   if (!appUrl) return { ok: false, error: 'Easy Music 로컬 서버가 준비되지 않았습니다.' };
   const sourceItems = Array.isArray(payload.items) ? payload.items.slice(0, 500) : [];
-  const items = sourceItems.filter(item => /^[A-Za-z0-9_-]{11}$/.test(String(item.id || ''))).map(item => {
-    const id = String(item.id);
-    return {
-      id, url: new URL('winamp-audio/' + id + '.m4a', appUrl).toString(),
+  const items = [];
+  for (const item of sourceItems) {
+    const id = String(item?.id || '');
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id)) continue;
+    const localFilePath = await ensureWinampAudioFile(id);
+    items.push({
+      id, url: localFilePath,
       title: String(item.title || 'YouTube 음악').slice(0, 240),
       length: Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1
-    };
-  });
+    });
+  }
   const ids = items.map(item => item.id);
   const replace = !winampQueueInitialized || Boolean(payload.force) || ids.length < winampQueueIds.length ||
     winampQueueIds.some((id, index) => ids[index] !== id);
