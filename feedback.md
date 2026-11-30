@@ -1086,3 +1086,22 @@
 - Windows x64 및 동반 Android APK 빌드 성공: [Easy Music Android and Windows x64 46535538545](https://github.com/ryoobach/Easy_Music/actions/runs/46535538545), artifacts `Easy_Music_Windows_x64_v1.68`, `Easy_Music_Android_v1.68`. Windows x64 작업은 외부 sharp 다운로드 URL의 일시적 만료(HTTP 618)로 첫 시도 실패 후 실패한 작업만 재실행해 성공했다.
 - Node/Electron 구문 검사, Windows PowerShell 5.1 브리지 파싱, Windows x64 패키징 및 artifact 업로드 성공.
 - 빌드 성공으로 v1.68을 확정한다. Winamp 5.9.2 실기기에서 자동 M3U 로드 및 AAC 음성 출력은 사용자 최종 확인 대기.
+
+
+## 2026-12-01 — Easy Music v1.69: WACUP으로 노래 목록 드래그앤드롭
+### 사용자 요청
+- Easy Music 노래 목록의 한 곡 또는 여러 선택 곡을 WACUP 재생목록으로 드래그앤드롭해 재생할 수 있도록 한다.
+- 기존 WACUP 재생목록은 유지하고, 전달한 곡을 추가하는 동작을 우선한다.
+
+### 구현 내용
+- Windows Electron에서 각 노래 행에 WACUP 전용 드래그 손잡이(♫)를 추가한다. 기존 목록 내부 곡 순서 변경용 드래그 손잡이와 분리해 기존 재정렬 기능을 보존한다.
+- 현재 곡만 드래그하거나, Shift/체크박스로 여러 곡을 선택한 상태에서 드래그하면 선택한 곡을 원래 순서대로 하나의 일반 M3U 파일로 묶어 전달한다.
+- Electron 메인 프로세스가 기존 AAC/M4A 캐시를 재사용하고 누락된 곡은 준비한 뒤 임시 M3U 파일을 생성해 네이티브 파일 드래그로 WACUP에 전달한다. MP3 변환은 하지 않는다.
+- 기존 사용자 설정, 재생 큐, 앱 ID, YouTube 재생 경로, Winamp 동기화 및 기존 목록 내부 재정렬 기능은 유지한다.
+- Windows가 아닌 플랫폼에서는 WACUP 전용 드래그 손잡이의 기능을 안내하고 기존 목록 기능은 그대로 둔다.
+- 앱/패키지/웹/Android/Windows 버전은 1.69로 정렬한다.
+
+### 검증 예정
+- Node/Electron 구문 검사, Windows PowerShell 5.1 브리지 검사, Windows x64 ZIP, Android APK, 웹 ZIP 및 체크섬 업로드를 GitHub Actions에서 확인한다.
+- WACUP에서 단일 곡과 다중 선택 곡을 외부 드롭했을 때 기존 재생목록 뒤에 추가되는지, 실제 AAC 음성이 재생되는지는 사용자 PC에서 최종 확인한다.
+- Electron의 네이티브 드래그는 실제 Windows/WACUP 조합에서 최종 확인이 필요하다.
