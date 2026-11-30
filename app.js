@@ -42,9 +42,10 @@ async function copyDiagnosticLog() {
     const status = document.getElementById("diagnosticCopyStatus");
     if (status) status.textContent = "진단 로그를 클립보드에 복사했습니다.";
   } catch (error) {
-    recordDiagnosticLog("ERROR", "진단 로그 복사 실패", error?.stack || error?.message || String(error));
+    recordDiagnosticLog("WARN", "진단 로그 클립보드 복사 제한", error?.stack || error?.message || String(error));
     const status = document.getElementById("diagnosticCopyStatus");
-    if (status) status.textContent = "복사 실패: 브라우저의 클립보드 권한을 확인해 주세요.";
+    if (status) status.textContent = "직접 복사 창을 열었습니다. Ctrl+A 후 Ctrl+C를 눌러 주세요.";
+    window.prompt("브라우저가 자동 복사를 차단했습니다. 아래 내용을 선택해 Ctrl+C로 복사하세요.", text);
   }
 }
 window.addEventListener("error", event => recordDiagnosticLog("ERROR", event.message || "JavaScript 오류", (event.filename || "") + ":" + (event.lineno || "") + ":" + (event.colno || "") + (event.error?.stack ? "\\n" + event.error.stack : "")));
@@ -1397,8 +1398,15 @@ $("viewWinampLog")?.addEventListener("click", openWinampDiagnosticLog);
 $("closeWinampDiagnostic")?.addEventListener("click", () => $("winampDiagnosticModal")?.classList.add("hidden"));
 $("winampDiagnosticModal")?.addEventListener("click", event => { if (event.target === $("winampDiagnosticModal")) $("winampDiagnosticModal").classList.add("hidden"); });
 $("copyWinampDiagnostic")?.addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText($("winampDiagnosticText")?.textContent || ""); $("winampDiagnosticCopyStatus").textContent = "Winamp 로그 파일 내용을 복사했습니다."; }
-  catch (error) { $("winampDiagnosticCopyStatus").textContent = "복사 실패: " + (error?.message || String(error)); }
+  const logText = $("winampDiagnosticText")?.textContent || "";
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
+    await navigator.clipboard.writeText(logText);
+    $("winampDiagnosticCopyStatus").textContent = "Winamp 로그 파일 내용을 복사했습니다.";
+  } catch (error) {
+    $("winampDiagnosticCopyStatus").textContent = "직접 복사 창을 열었습니다. Ctrl+A 후 Ctrl+C를 눌러 주세요.";
+    window.prompt("브라우저가 자동 복사를 차단했습니다. 아래 내용을 선택해 Ctrl+C로 복사하세요.", logText);
+  }
 });
 $("openSongSearch").addEventListener("click",()=>{openSongSearch();runSongSearch()});
 $("songSearchClose").addEventListener("click",closeSongSearch);
