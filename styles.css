@@ -255,3 +255,4 @@
 .main-footer{display:flex;align-items:center;justify-content:center;gap:9px;text-align:center;padding:25px;color:#7f809f;font-size:12px}
 .main-footer-brand-icon{width:25px;height:25px;display:block;flex:none;border-radius:50%;object-fit:contain;background:#101126;border:1px solid #a58bff;padding:2px}
 
+\n\n/* v1.56: one-touch diagnostic log copy for support */\n.diagnostic-tools{display:flex;align-items:center;gap:10px;flex:none;margin:-4px 0 10px;min-height:32px}.diagnostic-tools button{padding:7px 11px;font-size:11px;background:#353657;border:1px solid #65678e;border-radius:9px;color:var(--text);cursor:pointer;white-space:nowrap}.diagnostic-tools span{min-width:0;color:var(--cyan);font-size:11px;line-height:1.35}@media(max-width:420px){.diagnostic-tools{align-items:flex-start;flex-direction:column;gap:4px}}\n
