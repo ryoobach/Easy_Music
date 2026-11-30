@@ -671,12 +671,10 @@ function createYoutubePlayer(){
         const frame=youtubePlayer.getIframe();
         if(frame)frame.setAttribute("referrerpolicy","strict-origin-when-cross-origin");
         if(winampOutputActive)youtubePlayer.mute();else youtubePlayer.setVolume(Number($("youtubeVolume")?.value||70));
-        if(pendingAutoPlay){
-          pendingAutoPlay=false;
-          if(pendingStartSeconds>0)youtubePlayer.seekTo(pendingStartSeconds,true);
-          pendingStartSeconds=0;
-          youtubePlayer.playVideo();
-        }else playerMessage("영상이 준비됐습니다. 아래 음표 버튼으로 재생하세요.")
+        if(pendingStartSeconds>0)youtubePlayer.seekTo(pendingStartSeconds,true);
+        pendingStartSeconds=0;
+        if(pendingAutoPlay){pendingAutoPlay=false;youtubePlayer.playVideo()}
+        else playerMessage("영상이 준비됐습니다. 아래 음표 버튼으로 재생하세요.")
       },
       onStateChange:e=>{
         if(winampOutputActive)return;
