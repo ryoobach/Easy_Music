@@ -15,7 +15,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 1.60",
+    "앱 버전: 1.61",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "To Winamp 선택: " + Boolean(document.getElementById("winampOutput")?.checked),
@@ -113,6 +113,19 @@ function winampQueueItems() {
     durationSeconds: Number(item.durationSeconds) || 0
   }));
 }
+async function writeWinampPlaylistFile() {
+  const native = window.easyMusicNative;
+  if (!native?.winampWritePlaylist) return { ok: false, skipped: true };
+  try {
+    const result = await native.winampWritePlaylist({ items: winampQueueItems() });
+    recordDiagnosticLog(result?.ok ? "INFO" : "ERROR", "Winamp M3U 파일 생성",
+      "곡 수=" + (result?.count ?? 0) + ", 경로=" + (result?.path || "") + (result?.error ? ", 오류=" + result.error : ""));
+    return result;
+  } catch (error) {
+    recordDiagnosticLog("ERROR", "Winamp M3U 파일 생성 예외", error?.stack || error?.message || String(error));
+    return { ok: false, error: error?.message || String(error) };
+  }
+}
 function syncWinampQueue(force = false) {
   const native = window.easyMusicNative;
   if (!winampOutputActive || !native?.winampSync) {
@@ -170,6 +183,8 @@ async function setWinampOutput(enabled) {
     }
     if (youtubePlayer?.pauseVideo) youtubePlayer.pauseVideo();
     const outgoingItems = winampQueueItems();
+    const playlistFile = await native.winampWritePlaylist({ items: outgoingItems });
+    if (!playlistFile?.ok) throw new Error(playlistFile?.error || "Winamp M3U 파일 생성 실패");
     recordDiagnosticLog("INFO", "Winamp 연결 및 재생목록 전송 시작", "곡 수=" + outgoingItems.length + ", 시작 인덱스=" + startIndex + ", 재생 위치=" + youtubePosition.toFixed(1) + "초");
     const result = await native.winampSync({
       items: outgoingItems, currentIndex: startIndex, force: true,
@@ -1004,6 +1019,7 @@ async function openPlaylistPopup(presetId){
     const found=await searchPresetSongs(preset||{},[],1,2);
     if(activePlaylistPresetId!==presetId)return;
     youtubeQueue=found.items;
+    void writeWinampPlaylistFile();
     queueRefillPage=found.nextPage||2;
     presetQueues[presetId]=youtubeQueue.slice();
     savePresetQueues();
@@ -1018,7 +1034,7 @@ async function openPlaylistPopup(presetId){
 }
 function openPresetPlaylist(presetId){openPlaylistPopup(presetId)}
 function closePlaylistPopup(){$("playlistModal").classList.add("hidden")}
-function persistActiveQueue(){if(activePlaylistPresetId){presetQueues[activePlaylistPresetId]=youtubeQueue.slice();savePresetQueues()}else saveYoutubeQueue();if(winampOutputActive)syncWinampQueue().catch(error=>playerMessage('Winamp 재생목록 갱신 실패: '+error.message))}
+function persistActiveQueue(){if(activePlaylistPresetId){presetQueues[activePlaylistPresetId]=youtubeQueue.slice();savePresetQueues()}else saveYoutubeQueue();void writeWinampPlaylistFile();if(winampOutputActive)syncWinampQueue().catch(error=>playerMessage("Winamp 재생목록 갱신 실패: "+error.message))}
 function removeQueueItem(i){
   if(i<0||i>=youtubeQueue.length)return;
   youtubeQueue.splice(i,1);
@@ -1418,6 +1434,31 @@ async function openWinampDiagnosticLog() {
     if (result?.error) output.textContent += "\n\n로그 읽기 오류: " + result.error;
   } catch (error) { output.textContent = "로그 파일 읽기 실패: " + (error?.message || String(error)); }
 }
+
+async function prepareWinampPlaylistFile() {
+  const native = window.easyMusicNative;
+  if (!native?.winampWritePlaylist) throw new Error("Winamp 파일 기능은 Windows 데스크톱 앱에서만 사용할 수 있습니다.");
+  const result = await native.winampWritePlaylist({ items: winampQueueItems() });
+  if (!result?.ok) throw new Error(result?.error || "재생목록 파일 생성 실패");
+  if (!result.count) throw new Error("재생목록에 곡이 없습니다. 먼저 노래를 목록에 추가해 주세요.");
+  return result;
+}
+$("openWinampPlaylist")?.addEventListener("click", async () => {
+  try {
+    const file = await prepareWinampPlaylistFile();
+    const opened = await window.easyMusicNative.winampOpenPlaylist();
+    if (!opened?.ok) throw new Error(opened?.error || "Winamp에서 파일을 열지 못했습니다.");
+    playerMessage("Winamp에 재생목록 파일을 전달했습니다. (" + file.count + "곡)");
+  } catch (error) { playerMessage("Winamp 파일 열기 실패: " + (error?.message || String(error))); }
+});
+$("showWinampPlaylist")?.addEventListener("click", async () => {
+  try {
+    await prepareWinampPlaylistFile();
+    const shown = await window.easyMusicNative.winampShowPlaylist();
+    if (!shown?.ok) throw new Error(shown?.error || "파일 위치를 열지 못했습니다.");
+  } catch (error) { playerMessage("Winamp 파일 위치 열기 실패: " + (error?.message || String(error))); }
+});
+
 $("viewWinampLog")?.addEventListener("click", openWinampDiagnosticLog);
 $("closeWinampDiagnostic")?.addEventListener("click", () => $("winampDiagnosticModal")?.classList.add("hidden"));
 $("winampDiagnosticModal")?.addEventListener("click", event => { if (event.target === $("winampDiagnosticModal")) $("winampDiagnosticModal").classList.add("hidden"); });
@@ -1440,7 +1481,7 @@ $("songSearchInput").addEventListener("keydown",event=>{if(event.key==="Enter"){
 $("addSelectedSearchResults").addEventListener("click",addSelectedSearchResults);
 $("selectAllSearchResults").addEventListener("click",selectAllSearchResults);
 updateSearchAddButton();
-presetQueues=loadPresetQueues();youtubeQueue=loadYoutubeQueue();renderYoutubeQueue();syncPlayToggle();bindWinampOutputPreference();
+presetQueues=loadPresetQueues();youtubeQueue=loadYoutubeQueue();renderYoutubeQueue();void writeWinampPlaylistFile();syncPlayToggle();bindWinampOutputPreference();
 let winampStatusChecking=false;
 async function pollWinampStatus(){
   if(!winampOutputActive||winampStatusChecking||!window.easyMusicNative?.winampStatus)return;
