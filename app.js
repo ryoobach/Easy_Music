@@ -729,6 +729,9 @@ function isDprkPropagandaResult(x,title,description){
 }
 function isSingleSongResult(x){
   if(!x||x.type!=="video"||!/^[A-Za-z0-9_-]{11}$/.test(x.videoId||""))return false;
+  // Reject obvious unavailable/upcoming/live entries before they reach the playback queue.
+  if(x.liveNow===true||x.isUpcoming===true||x.videoIsUnavailable===true||x.isListed===false||x.error)return false;
+  if(isKnownUnplayable(x.videoId))return false;
   const title=String(x.title||"");
   if(COMPILATION_TITLE_FILTER.test(title))return false;
   const description=String(x.description||x.descriptionHtml||"")
@@ -978,7 +981,7 @@ function playQueueItem(i){
   currentQueueIndex=(i+youtubeQueue.length)%youtubeQueue.length;
   const item=youtubeQueue[currentQueueIndex];
   startYoutubeVideo(item.id,true);renderYoutubeQueue();playerMessage("재생 준비 중: "+(item.title||"YouTube 음악"));
-  if(youtubeQueue.length-currentQueueIndex-1<=15)refillPresetQueue();
+  if(youtubeQueue.length-currentQueueIndex-1<=5)refillPresetQueue();
 }
 async function refillPresetQueue(force=false){
   if(!activePlaylistPresetId)return;
@@ -991,10 +994,15 @@ async function refillPresetQueue(force=false){
   const page=queueRefillPage;
   queueRefillPromise=(async()=>{
     try{
-      const found=await searchPresetSongs(preset,excluded,page,20,excludedTitles);
+      const found=await searchPresetSongs(preset,excluded,page,10,excludedTitles);
       if(activePlaylistPresetId!==presetId)return;
       const known=new Set(youtubeQueue.map(item=>item.id));
-      const fresh=found.items.filter(item=>!known.has(item.id));
+      const knownTitles=new Set(youtubeQueue.map(item=>normalizeSongDedupeKey(item.title)).filter(Boolean));
+      const fresh=found.items.filter(item=>{
+        const titleKey=normalizeSongDedupeKey(item.title);
+        if(known.has(item.id)||(titleKey&&knownTitles.has(titleKey))||isKnownUnplayable(item.id))return false;
+        known.add(item.id);if(titleKey)knownTitles.add(titleKey);return true;
+      });
       if(fresh.length){
         youtubeQueue.push(...fresh);queueRefillPage=found.nextPage||page+1;
         persistActiveQueue();renderYoutubeQueue();
