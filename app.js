@@ -15,7 +15,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 1.58",
+    "앱 버전: 1.59",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "To Winamp 선택: " + Boolean(document.getElementById("winampOutput")?.checked),
@@ -176,6 +176,11 @@ async function setWinampOutput(enabled) {
       ? "Winamp 재생목록에 곡을 보내고 현재 위치부터 재생합니다."
       : "Winamp가 실행됐습니다. 곡을 추가하면 Winamp 재생목록으로 보냅니다.");
   } else {
+    // Switch routing to YouTube immediately so a clip click during the
+    // Winamp shutdown/status wait cannot be sent to the still-closing Winamp.
+    winampOutputActive = false;
+    if (youtubePlayer?.unMute) youtubePlayer.unMute();
+    recordDiagnosticLog("INFO", "Winamp 송출 해제 시작", "YouTube 재생 경로를 먼저 활성화했습니다.");
     let resumeSeconds = lastWinampPositionSeconds;
     let resumePlaying = lastWinampPlaying;
     try {
@@ -188,8 +193,6 @@ async function setWinampOutput(enabled) {
       }
     } catch {}
     try { if (native?.winampPause) await native.winampPause(); } catch {}
-    winampOutputActive = false;
-    if (youtubePlayer?.unMute) youtubePlayer.unMute();
     if (currentQueueIndex >= 0 && youtubeQueue[currentQueueIndex]) {
       startYoutubeVideo(youtubeQueue[currentQueueIndex].id, resumePlaying, resumeSeconds);
     }
@@ -818,7 +821,16 @@ function startYoutubeVideo(id,autoPlay=false,startSeconds=0){
   $("youtubePlayerWrap").classList.remove("hidden");
   if(youtubePlayer&&youtubePlayer.loadVideoById){
     const video={videoId:id,startSeconds:pendingStartSeconds};
-    if(autoPlay)youtubePlayer.loadVideoById(video);else youtubePlayer.cueVideoById(video);
+    if(autoPlay){
+      youtubePlayer.loadVideoById(video);
+      // Explicitly issue play after loading. This also covers the case where
+      // the player was created while Winamp output was active and then reused.
+      youtubePlayer.playVideo();
+      recordDiagnosticLog("INFO", "YouTube 곡 재생 명령", "loadVideoById 후 playVideo 호출: "+id);
+    }else{
+      youtubePlayer.cueVideoById(video);
+      recordDiagnosticLog("INFO", "YouTube 곡 큐 등록", "cueVideoById 호출: "+id);
+    }
     pendingStartSeconds=0;
     return;
   }
@@ -1117,6 +1129,7 @@ async function playQueueItem(i){
   if(!youtubeQueue.length)return;
   currentQueueIndex=(i+youtubeQueue.length)%youtubeQueue.length;
   const item=youtubeQueue[currentQueueIndex];
+  recordDiagnosticLog("INFO", "클립 재생 선택", "index="+currentQueueIndex+", Winamp 활성="+winampOutputActive+", player 준비="+Boolean(youtubePlayer)+", videoId="+item.id);
   if(winampOutputActive){
     try{
       const synced=await syncWinampQueue();
@@ -1127,7 +1140,9 @@ async function playQueueItem(i){
       playerMessage("Winamp 재생 중: "+(item.title||"YouTube 음악"));
     }catch(error){playerMessage("Winamp 재생 실패: "+error.message)}
   }else{
-    startYoutubeVideo(item.id,true);renderYoutubeQueue();playerMessage("재생 준비 중: "+(item.title||"YouTube 음악"));
+    startYoutubeVideo(item.id,true);
+    renderYoutubeQueue();
+    playerMessage("재생 준비 중: "+(item.title||"YouTube 음악"));
   }
   if(youtubeQueue.length-currentQueueIndex-1<=5)refillPresetQueue();
 }
