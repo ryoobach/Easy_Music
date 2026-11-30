@@ -44,6 +44,7 @@
       <div class="playlist-heading"><div><h2 id="playlistTitle">노래 목록</h2><p>체크박스로 곡을 선택하고 제목을 눌러 재생하세요. Shift로 구간 선택, 우클릭으로 전체 선택·삭제하세요.</p></div><span id="queueCount" class="count">0곡</span></div>
       <div class="playlist-add-row song-search-input-row"><input id="songSearchInput" type="search" list="songSearchHistory" autocomplete="on" placeholder="노래 제목 또는 가수명을 입력하세요." aria-label="노래 검색어"><datalist id="songSearchHistory"></datalist><button id="openSongSearch" class="primary" type="button">검색</button></div>
       <p id="playerMessage" class="playlist-status" role="status">편성 조건 기반 자동 검색은 검색 서비스 연결 후 활성화됩니다.</p>
+      <div class="diagnostic-tools"><button id="copyDiagnosticLog" class="secondary-action" type="button">오류 로그 복사</button><span id="diagnosticCopyStatus" role="status" aria-live="polite"></span></div>
       <div id="youtubeQueue" class="youtube-queue"><p class="empty">아직 노래가 없습니다.</p></div>
       <div class="playlist-footer"><button id="playPauseToggle" class="play-pause-toggle" type="button" aria-label="재생">▶</button><span>재생 / 일시정지</span></div>
     </section>
