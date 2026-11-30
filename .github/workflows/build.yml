@@ -29,7 +29,7 @@ jobs:
           grep -q 'path: Easy_Music_v1.23_web.zip' .github/workflows/build.yml
           grep -q '검색 단어 조건' index.html
           grep -q 'searchTopic' index.html
-          grep -q '([+-])' app.js
+          grep -Fq '([+-])' app.js
           ! grep -q 'id="decades"' index.html
       - uses: actions/setup-node@v4
         with:
