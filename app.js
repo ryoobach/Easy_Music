@@ -1044,6 +1044,32 @@ $("playPauseToggle").addEventListener("click",()=>{
   playerMessage("재생할 노래가 없습니다.");
 });
 
+const SONG_SEARCH_HISTORY_KEY="easyMusic.songSearchHistory";
+const SONG_SEARCH_HISTORY_LIMIT=20;
+function loadSongSearchHistory(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(SONG_SEARCH_HISTORY_KEY)||"[]");
+    return Array.isArray(saved)?[...new Set(saved.map(value=>String(value).trim()).filter(Boolean))].slice(0,SONG_SEARCH_HISTORY_LIMIT):[];
+  }catch{return []}
+}
+let songSearchHistory=loadSongSearchHistory();
+function renderSongSearchHistory(){
+  const list=$("songSearchHistory");
+  if(!list)return;
+  list.replaceChildren();
+  songSearchHistory.forEach(query=>{
+    const option=document.createElement("option");
+    option.value=query;
+    list.append(option);
+  });
+}
+function rememberSongSearch(query){
+  const value=String(query||"").trim();
+  if(!value)return;
+  songSearchHistory=[value,...songSearchHistory.filter(item=>item!==value)].slice(0,SONG_SEARCH_HISTORY_LIMIT);
+  try{localStorage.setItem(SONG_SEARCH_HISTORY_KEY,JSON.stringify(songSearchHistory))}catch{}
+  renderSongSearchHistory();
+}
 let songSearchResults=[];
 function openSongSearch(){
   $("songSearchModal").classList.remove("hidden");
@@ -1068,6 +1094,7 @@ function setSearchSelection(indices){
     check.closest(".search-result-row").classList.toggle("selected",selected);
   });
   updateSearchAddButton();
+renderSongSearchHistory();
 }
 function renderSongSearchResults(){
   const list=$("songSearchResults");list.replaceChildren();searchSelectionAnchor=-1;searchSelectedIndices.clear();updateSearchAddButton();
@@ -1108,6 +1135,7 @@ function renderSongSearchResults(){
 async function runSongSearch(){
   const query=$("songSearchInput").value.trim();
   if(!query){$("songSearchInput").focus();$("songSearchStatus").textContent="검색어를 입력해 주세요.";return}
+  rememberSongSearch(query);
   $("songSearchInput").value="";
   const button=$("openSongSearch");button.disabled=true;
   $("songSearchResults").replaceChildren();
