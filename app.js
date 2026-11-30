@@ -902,10 +902,12 @@ function renderYoutubeQueue(){
   if(!youtubeQueue.length){const p=document.createElement("p");p.className="empty";p.textContent="아직 노래가 없습니다.";list.append(p);return}
   youtubeQueue.forEach((item,i)=>{
     const row=document.createElement("div");row.className="queue-item"+(i===currentQueueIndex?" active":"")+(queueSelectedIndices.has(i)?" selected":"");row.draggable=true;row.dataset.index=i;
+    const select=document.createElement("input");select.type="checkbox";select.className="queue-select-check";select.checked=queueSelectedIndices.has(i);select.setAttribute("aria-label","곡 선택");
+    select.addEventListener("click",event=>{event.stopPropagation();event.preventDefault();selectQueueIndex(i,event);select.checked=queueSelectedIndices.has(i)});
     const grip=document.createElement("span");grip.className="queue-grip";grip.textContent="⠿";
     const title=document.createElement("span");title.className="queue-title";title.textContent=item.title||("YouTube 곡 "+(i+1));
     const duration=document.createElement("span");duration.className="queue-duration";duration.textContent=formatTrackDuration(item.durationSeconds)||"—:—";duration.setAttribute("aria-label",duration.textContent==="—:—"?"재생시간 확인 중":"재생시간 "+duration.textContent);
-    row.append(grip,title,duration);
+    row.append(select,grip,title,duration);
     row.addEventListener("click",event=>{
       if(queueLongPressed){queueLongPressed=false;return}
       if(event.shiftKey||event.ctrlKey||event.metaKey){selectQueueIndex(i,event);return}
