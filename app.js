@@ -1009,6 +1009,7 @@ async function openPlaylistPopup(presetId){
   }
   activePlaylistPresetId=presetId;
   youtubeQueue=Array.isArray(presetQueues[presetId])?presetQueues[presetId].slice():[];
+  void writeWinampPlaylistFile();
   currentQueueIndex=-1;
   queueRefillPromise=null;
   queueRefillPage=Math.max(2,Math.floor(youtubeQueue.length/20)+1);
