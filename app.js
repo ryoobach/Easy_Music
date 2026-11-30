@@ -15,7 +15,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 1.59",
+    "앱 버전: 1.60",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "To Winamp 선택: " + Boolean(document.getElementById("winampOutput")?.checked),
@@ -131,6 +131,26 @@ function syncWinampQueue(force = false) {
     return result;
   }).catch(error => { recordDiagnosticLog("ERROR", "Winamp 목록 동기화 예외", error?.stack || error?.message || String(error)); throw error; });
   return winampSyncChain;
+}
+
+async function syncWinampQueueAfterChange(reason) {
+  if (!winampOutputActive) return true;
+  recordDiagnosticLog("INFO", "새 클립 Winamp 동기화 시작", reason || "재생목록 변경");
+  try {
+    await syncWinampQueue();
+    recordDiagnosticLog("INFO", "새 클립 Winamp 동기화 완료", reason || "재생목록 변경");
+    return true;
+  } catch (error) {
+    recordDiagnosticLog("ERROR", "새 클립 Winamp 동기화 실패", (reason || "재생목록 변경") + "\\n" + (error?.stack || error?.message || String(error)));
+    playerMessage("Winamp에 새 곡을 전달하지 못했습니다. YouTube 재생으로 자동 전환합니다.");
+    try {
+      await requestWinampOutput(false);
+    } catch (fallbackError) {
+      recordDiagnosticLog("ERROR", "YouTube 재생 복구 실패", fallbackError?.stack || fallbackError?.message || String(fallbackError));
+      if (youtubePlayer?.unMute) youtubePlayer.unMute();
+    }
+    return false;
+  }
 }
 async function setWinampOutput(enabled) {
   const toggle = $("winampOutput");
@@ -1170,6 +1190,7 @@ async function refillPresetQueue(force=false){
       if(fresh.length){
         youtubeQueue.push(...fresh);queueRefillPage=found.nextPage||page+1;
         persistActiveQueue();renderYoutubeQueue();
+        await syncWinampQueueAfterChange("자동 검색으로 "+fresh.length+"곡 추가");
         playerMessage(fresh.length+"곡을 미리 추가했습니다. 재생은 계속됩니다.");
       }else queueRefillPage=found.nextPage||page+1;
     }catch(error){
@@ -1362,7 +1383,7 @@ async function runSongSearch(){
   }catch(error){$("songSearchStatus").textContent="검색에 실패했습니다. "+error.message}
   finally{button.disabled=false}
 }
-function addSearchResults(mode="selected"){
+async function addSearchResults(mode="selected"){
   const selected=mode==="all"?songSearchResults.slice():[...searchSelectedIndices].sort((a,b)=>a-b)
     .map(index=>songSearchResults[index]).filter(Boolean);
   if(!selected.length){$("songSearchStatus").textContent=mode==="all"?"추가할 검색 결과가 없습니다.":"현재 클립에 추가할 곡을 먼저 선택해 주세요.";return}
@@ -1373,7 +1394,10 @@ function addSearchResults(mode="selected"){
     if(ids.has(item.id)||(key&&titles.has(key)))return false;
     ids.add(item.id);if(key)titles.add(key);return true;
   });
-  if(fresh.length){youtubeQueue.push(...fresh);persistActiveQueue();renderYoutubeQueue();enrichQueueDurations()}
+  if(fresh.length){
+    youtubeQueue.push(...fresh);persistActiveQueue();renderYoutubeQueue();enrichQueueDurations();
+    await syncWinampQueueAfterChange("검색 결과에서 "+fresh.length+"곡 추가");
+  }
   $("songSearchStatus").textContent=fresh.length
     ?fresh.length+"곡을 현재 클립의 재생 대기열 뒤에 추가했습니다."+(fresh.length<selected.length?" 중복 "+(selected.length-fresh.length)+"곡은 제외했습니다.":"")
     :"선택한 곡은 이미 현재 클립에 들어 있습니다.";
