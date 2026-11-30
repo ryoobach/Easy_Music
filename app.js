@@ -1066,6 +1066,12 @@ function renderSongSearchResults(){
     const row=document.createElement("div");row.className="search-result-row";
     const check=document.createElement("input");check.type="checkbox";check.className="search-result-check";check.value=String(index);check.setAttribute("aria-label",item.title+" 선택");check.setAttribute("aria-checked","false");
     check.addEventListener("click",event=>{
+      if(longPressed){
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        longPressed=false;
+        return;
+      }
       event.stopPropagation();
       const selected=new Set(searchSelectedIndices);
       if(event.shiftKey&&searchSelectionAnchor>=0){
@@ -1101,7 +1107,7 @@ function renderSongSearchResults(){
       pressTimer=setTimeout(()=>{longPressed=true;openBulkMenu(event,"search")},550);
     });
     ["pointerup","pointerleave","pointercancel"].forEach(type=>row.addEventListener(type,()=>clearTimeout(pressTimer)));
-    row.addEventListener("contextmenu",event=>{event.preventDefault();openBulkMenu(event,"search")});
+    row.addEventListener("contextmenu",event=>{event.preventDefault();longPressed=true;openBulkMenu(event,"search")});
     list.append(row);
   });
 }
