@@ -116,8 +116,7 @@ switch ($action) {
       $result = [EasyMusicWinampNative]::Enqueue($window, [string]$item.url, $title, [int]$item.length)
       Add-BridgeLog "곡 추가 호출: title=$title; length=$([int]$item.length); IPC 결과=$result"
     }
-    Start-Sleep -Milliseconds 300
-    $afterCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
+    $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $items.Count) 2000
     Add-BridgeLog "APPEND 완료: Winamp 목록 곡 수=$afterCount"
     if ($afterCount -lt ($beforeCount + $items.Count)) {
       [ordered]@{ ok = $false; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; error = "Winamp 목록 검증 실패: 추가 요청 $($items.Count)곡, 실제 증가 $($afterCount - $beforeCount)곡"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
