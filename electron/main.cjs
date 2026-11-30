@@ -3,7 +3,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
-const { execFile, execFileSync, spawn } = require('node:child_process');
+const { execFile, execFileSync } = require('node:child_process');
 const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
 
@@ -103,18 +103,9 @@ ipcMain.handle('winamp:write-playlist', async (_event, payload = {}) => {
 ipcMain.handle('winamp:open-playlist', async () => {
   const filePath = winampPlaylistPath();
   if (!fs.existsSync(filePath)) return { ok: false, error: 'Winamp 재생목록 파일이 아직 생성되지 않았습니다.' };
-  const winampPath = process.platform === 'win32' ? findWinampPath() : null;
-  if (!winampPath) return { ok: false, error: 'Winamp 설치 경로를 찾을 수 없습니다.' };
-  try {
-    const child = spawn(winampPath, [filePath], { detached: true, stdio: 'ignore', windowsHide: false });
-    await new Promise((resolve, reject) => { child.once('error', reject); child.once('spawn', resolve); });
-    child.unref();
-    appendWinampDiagnostic('Winamp에 M3U 파일 열기 요청: ' + filePath);
-    return { ok: true, path: filePath };
-  } catch (error) {
-    appendWinampDiagnostic('Winamp M3U 열기 실패: ' + String(error.message || error));
-    return { ok: false, error: String(error.message || error) };
-  }
+  const result = await runWinampBridge({ action: 'open-playlist', path: filePath });
+  if (result?.ok) appendWinampDiagnostic('기존 Winamp 인스턴스에 M3U 파일 열기 요청: ' + filePath);
+  return { ...result, path: filePath };
 });
 ipcMain.handle('winamp:show-playlist', () => {
   const filePath = winampPlaylistPath();
