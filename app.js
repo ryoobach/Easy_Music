@@ -78,11 +78,14 @@ async function setWinampOutput(enabled) {
   if (enabled) {
     if (!native?.winampSync) throw new Error("Winamp 연동은 Windows 데스크톱 앱에서만 사용할 수 있습니다.");
     const startIndex = currentQueueIndex >= 0 ? currentQueueIndex : (youtubeQueue.length ? 0 : -1);
+    const youtubePosition = currentQueueIndex >= 0 && youtubePlayer?.getCurrentTime
+      ? Math.max(0, Number(youtubePlayer.getCurrentTime()) || 0) : 0;
     const result = await native.winampSync({
       items: winampQueueItems(),
       currentIndex: startIndex,
       force: true,
-      playCurrent: startIndex >= 0
+      playCurrent: startIndex >= 0,
+      seekSeconds: youtubePosition
     });
     if (!result?.ok) throw new Error(result?.error || "Winamp 연결에 실패했습니다.");
     winampOutputActive = true;
@@ -95,16 +98,29 @@ async function setWinampOutput(enabled) {
     syncPlayToggle();
     if (startIndex >= 0 && youtubeQueue.length - startIndex - 1 <= 5) refillPresetQueue();
     playerMessage(startIndex >= 0
-      ? "Winamp 재생목록에 곡을 보내고 Winamp에서 재생합니다."
+      ? "Winamp 재생목록에 곡을 보내고 현재 위치부터 재생합니다."
       : "Winamp가 실행됐습니다. 곡을 추가하면 Winamp 재생목록으로 보냅니다.");
   } else {
-    winampOutputActive = false;
+    let resumeSeconds = 0;
+    let resumePlaying = playerIsPlaying;
+    try {
+      const status = await native?.winampStatus?.();
+      if (status?.ok) {
+        const index = Number(status.index);
+        if (index >= 0 && index < youtubeQueue.length) currentQueueIndex = index;
+        resumeSeconds = Math.max(0, Number(status.positionSeconds) || 0);
+        resumePlaying = Boolean(status.playing);
+      }
+    } catch {}
     if (native?.winampPause) await native.winampPause();
+    winampOutputActive = false;
     if (youtubePlayer?.unMute) youtubePlayer.unMute();
     if (currentQueueIndex >= 0 && youtubeQueue[currentQueueIndex]) {
-      startYoutubeVideo(youtubeQueue[currentQueueIndex].id, true);
+      startYoutubeVideo(youtubeQueue[currentQueueIndex].id, resumePlaying, resumeSeconds);
     }
-    playerMessage("Winamp 송출을 해제하고 Easy Music 재생으로 전환했습니다.");
+    playerIsPlaying = resumePlaying;
+    syncPlayToggle();
+    playerMessage("Winamp 송출을 해제했습니다. 현재 곡의 재생 위치에서 이어 듣습니다.");
   }
   try { localStorage.setItem(WINAMP_OUTPUT_KEY, String(enabled)); } catch {}
   if (toggle) toggle.checked = enabled;
@@ -561,7 +577,6 @@ window.addEventListener("keydown", event => {
 window.addEventListener("click", event => {
   if (!event.target.closest("#contextMenu") && !event.target.closest(".preset")) $("contextMenu").classList.add("hidden");
 });
-bindWinampOutputPreference();
 renderAllChips();
 renderBpm("minBpm", bpmMin, 80);
 renderBpm("maxBpm", bpmMax, 130);
@@ -573,7 +588,7 @@ requestAnimationFrame(()=>showAbout());
 const YT_QUEUE_KEY="easyMusic.youtubeQueue";
 const PRESET_QUEUES_KEY="easyMusic.presetQueues";
 const PRESET_QUEUE_FILTER_VERSION="11";
-let youtubeQueue=[],currentQueueIndex=-1,youtubePlayer=null,youtubeApiReady=false,pendingVideoId=null,pendingAutoPlay=false,currentVideoId=null,activePlaylistPresetId=null,playerIsPlaying=false,draggedQueueIndex=-1,consecutivePlaybackErrors=0;
+let youtubeQueue=[],currentQueueIndex=-1,youtubePlayer=null,youtubeApiReady=false,pendingVideoId=null,pendingAutoPlay=false,pendingStartSeconds=0,currentVideoId=null,activePlaylistPresetId=null,playerIsPlaying=false,draggedQueueIndex=-1,consecutivePlaybackErrors=0;
 let queueSelectedIndices=new Set(),queueSelectionAnchor=-1,bulkMenuTarget=null,bulkMenuTimer=null;
 let presetQueues={};
 let searchFilterGeneration=0;
@@ -656,8 +671,12 @@ function createYoutubePlayer(){
         const frame=youtubePlayer.getIframe();
         if(frame)frame.setAttribute("referrerpolicy","strict-origin-when-cross-origin");
         if(winampOutputActive)youtubePlayer.mute();else youtubePlayer.setVolume(Number($("youtubeVolume")?.value||70));
-        if(pendingAutoPlay){pendingAutoPlay=false;youtubePlayer.playVideo()}
-        else playerMessage("영상이 준비됐습니다. 아래 음표 버튼으로 재생하세요.")
+        if(pendingAutoPlay){
+          pendingAutoPlay=false;
+          if(pendingStartSeconds>0)youtubePlayer.seekTo(pendingStartSeconds,true);
+          pendingStartSeconds=0;
+          youtubePlayer.playVideo();
+        }else playerMessage("영상이 준비됐습니다. 아래 음표 버튼으로 재생하세요.")
       },
       onStateChange:e=>{
         if(winampOutputActive)return;
@@ -712,7 +731,20 @@ function handleYoutubePlaybackError(code){
   }
   playerMessage("동영상을 재생할 수 없습니다. (오류 "+code+") 곡은 자동 삭제하지 않았습니다.");
 }
-function startYoutubeVideo(id,autoPlay=false){currentVideoId=id;pendingAutoPlay=Boolean(autoPlay);$("youtubePlayerWrap").classList.remove("hidden");if(youtubePlayer&&youtubePlayer.loadVideoById){if(autoPlay)youtubePlayer.loadVideoById(id);else youtubePlayer.cueVideoById(id);return}pendingVideoId=id;ensureYoutubeApi()}
+function startYoutubeVideo(id,autoPlay=false,startSeconds=0){
+  currentVideoId=id;
+  pendingAutoPlay=Boolean(autoPlay);
+  pendingStartSeconds=Math.max(0,Number(startSeconds)||0);
+  $("youtubePlayerWrap").classList.remove("hidden");
+  if(youtubePlayer&&youtubePlayer.loadVideoById){
+    const video={videoId:id,startSeconds:pendingStartSeconds};
+    if(autoPlay)youtubePlayer.loadVideoById(video);else youtubePlayer.cueVideoById(video);
+    pendingStartSeconds=0;
+    return;
+  }
+  pendingVideoId=id;
+  ensureYoutubeApi();
+}
 function syncPlayToggle(){const b=$("playPauseToggle");if(!b)return;b.textContent=playerIsPlaying?"Ⅱ":"▶";b.setAttribute("aria-label",playerIsPlaying?"일시정지":"재생");b.title=playerIsPlaying?"일시정지":"재생"}
 const SEARCH_INSTANCES=["https://invidious.nerdvpn.de","https://yt.chocolatemoo53.com","https://invidious.tiekoetter.com","https://inv.nadeko.net"];
 function buildPresetSearchQueries(p){
