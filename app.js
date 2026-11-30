@@ -264,8 +264,9 @@ function bindWinampOutputPreference() {
       await requestWinampOutput(toggle.checked);
     } catch (error) {
       winampOutputActive = false;
-      toggle.checked = true;
-      try { localStorage.setItem(WINAMP_OUTPUT_KEY, "true"); } catch {}
+      toggle.checked = false;
+      try { localStorage.setItem(WINAMP_OUTPUT_KEY, "false"); } catch {}
+      if (youtubePlayer?.unMute) youtubePlayer.unMute();
       recordDiagnosticLog("ERROR", "Winamp 연결 실패", error?.stack || error?.message || String(error));
       playerMessage("Winamp 연결 실패: " + error.message + " To Winamp 설정은 유지했습니다. Winamp 설치 상태를 확인한 뒤 체크를 껐다가 다시 켜 주세요.");
     }
@@ -273,8 +274,9 @@ function bindWinampOutputPreference() {
   if (toggle.checked) {
     setTimeout(() => requestWinampOutput(true).catch(error => {
       winampOutputActive = false;
-      toggle.checked = true;
-      try { localStorage.setItem(WINAMP_OUTPUT_KEY, "true"); } catch {}
+      toggle.checked = false;
+      try { localStorage.setItem(WINAMP_OUTPUT_KEY, "false"); } catch {}
+      if (youtubePlayer?.unMute) youtubePlayer.unMute();
       recordDiagnosticLog("ERROR", "Winamp 자동 연결 실패", error?.stack || error?.message || String(error));
       playerMessage("Winamp 자동 연결 실패: " + error.message + " To Winamp 설정은 유지했습니다. Winamp 설치 상태를 확인한 뒤 체크를 껐다가 다시 켜 주세요.");
     }), 600);
