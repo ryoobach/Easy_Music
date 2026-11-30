@@ -1112,3 +1112,9 @@
 - Windows x64의 격리 브라우저 구문 검사 및 Windows PowerShell 5.1 Winamp 브리지 검사가 통과했다.
 - 같은 버전의 Android APK 작업은 현재 Gradle 패키징 진행 중이며, 완료 및 artifact 업로드 후 최종 결과를 추가한다.
 - 독립 Android APK 작업 [46537710400](https://github.com/ryoobach/Easy_Music/actions/runs/46537710400)은 앱 코드 오류가 아니라 해당 실행 시점에 워크플로 검증문이 아직 `버전 1.68`을 요구해 실패했다. 이후 워크플로 검증문을 1.69로 정렬했으며, 통합 Windows/Android 작업에서 Android APK를 다시 빌드하고 있다.
+
+
+## v1.70 변경 기록
+- 사용자 요청에 따라 WACUP 드래그앤드롭을 노래 목록뿐 아니라 검색 결과 창에도 추가했다. 검색 결과에서 ♫ 손잡이를 사용하며, 단일 곡 또는 체크박스/Shift로 선택한 여러 곡을 드래그할 수 있다.
+- Electron 외부 파일 드래그가 실제 dragstart 이벤트 안에서 실행되도록 Winamp 드래그 IPC를 동기식으로 변경했다. M3U는 기존 AAC 캐시 파일을 참조한다.
+- Windows x64, Android APK, 웹 ZIP의 버전 표기를 1.70으로 정렬하고 빌드 검증을 진행한다.
