@@ -46,6 +46,16 @@ function findWinampPath() {
       if (match) candidates.unshift(match[1].trim().replace(/^"|"$/g, ''));
     } catch {}
   }
+  try {
+    const located = execFileSync('where.exe', ['winamp.exe'], { encoding: 'utf8', windowsHide: true });
+    candidates.unshift(...located.split(/\r?\n/).map(value => value.trim()).filter(Boolean));
+  } catch {}
+  try {
+    const runningPath = execFileSync('powershell.exe', ['-NoLogo', '-NoProfile', '-Command',
+      '(Get-Process -Name winamp -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Path)'],
+      { encoding: 'utf8', windowsHide: true, timeout: 5000 }).trim();
+    if (runningPath) candidates.unshift(runningPath);
+  } catch {}
   return candidates.find(candidate => candidate && fs.existsSync(candidate)) || null;
 }
 
@@ -83,7 +93,10 @@ ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
   if (replace) {
     const requestedIndex = Number.isInteger(payload.currentIndex) ? payload.currentIndex : -1;
     const playIndex = payload.playCurrent && requestedIndex >= 0 && requestedIndex < items.length ? requestedIndex : -1;
-    const result = await runWinampBridge({ action: 'sync', items, playIndex });
+    const result = await runWinampBridge({
+      action: 'sync', items, playIndex,
+      seekSeconds: Math.max(0, Number(payload.seekSeconds) || 0)
+    });
     if (!result.ok) return result;
   } else if (additions.length) {
     const result = await runWinampBridge({ action: 'append', items: additions });
