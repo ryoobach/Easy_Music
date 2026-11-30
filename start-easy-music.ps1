@@ -22,10 +22,14 @@ try {
   while ($true) {
     $client = $listener.AcceptTcpClient()
     try {
+      # Ignore speculative browser preconnects quickly instead of blocking the
+      # single-threaded local server while waiting indefinitely for a request.
+      $client.ReceiveTimeout = 1200
+      $client.SendTimeout = 5000
       $stream = $client.GetStream()
       $reader = [System.IO.StreamReader]::new($stream, [System.Text.Encoding]::ASCII, $false, 1024, $true)
       $requestLine = $reader.ReadLine()
-      if (-not $requestLine) { continue }
+      if ([string]::IsNullOrWhiteSpace($requestLine)) { continue }
       while ($true) {
         $headerLine = $reader.ReadLine()
         if ($null -eq $headerLine -or $headerLine.Length -eq 0) { break }
