@@ -63,8 +63,12 @@ jobs:
           cp BUILD_GUIDELINES.md feedback.md README.md Start_Easy_Music.cmd start-easy-music.ps1 00_실행하기.cmd 실행방법.txt dist/
           cd dist
           zip -r ../Easy_Music_v1.56_web.zip .
+          cd ..
+          sha256sum Easy_Music_v1.56_web.zip > Easy_Music_v1.56_web.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: Easy_Music_v1.56_web
-          path: Easy_Music_v1.56_web.zip
+          path: |
+            Easy_Music_v1.56_web.zip
+            Easy_Music_v1.56_web.zip.sha256
           if-no-files-found: error
