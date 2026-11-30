@@ -71,7 +71,7 @@ function findWinampPath() {
 }
 
 
-function winampPlaylistPath() { return path.join(app.getPath('userData'), 'Winamp', 'Easy_Music_Winamp_Playlist.m3u8'); }
+function winampPlaylistPath() { return path.join(app.getPath('downloads'), 'Easy_Music_Winamp_Playlist.m3u8'); }
 function buildWinampPlaylist(items) {
   if (!appUrl) throw new Error('Easy Music 로컬 오디오 서버가 준비되지 않았습니다.');
   const valid = (Array.isArray(items) ? items : []).slice(0, 500).filter(item => /^[A-Za-z0-9_-]{11}$/.test(String(item?.id || '')));
