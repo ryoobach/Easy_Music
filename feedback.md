@@ -1078,3 +1078,11 @@
 ### 검증
 - Node/Electron 구문 검사, Windows PowerShell 5.1 브리지 파싱, Windows x64 ZIP, Android APK, 웹 ZIP 및 SHA-256 산출물 업로드를 GitHub Actions에서 확인한다.
 - Winamp 5.9.2에서 M3U가 실제 목록에 로드되고 AAC가 재생되는지는 사용자 PC에서 최종 확인한다.
+
+
+### v1.68 빌드 결과
+- 웹 빌드 성공: [Easy Music Build 46535539378](https://github.com/ryoobach/Easy_Music/actions/runs/46535539378), artifact `Easy_Music_v1.68_web`.
+- 독립 Android APK 빌드 성공: [Easy Music Android APK 46535539068](https://github.com/ryoobach/Easy_Music/actions/runs/46535539068), artifact `Easy_Music_v1.68_android`.
+- Windows x64 및 동반 Android APK 빌드 성공: [Easy Music Android and Windows x64 46535538545](https://github.com/ryoobach/Easy_Music/actions/runs/46535538545), artifacts `Easy_Music_Windows_x64_v1.68`, `Easy_Music_Android_v1.68`. Windows x64 작업은 외부 sharp 다운로드 URL의 일시적 만료(HTTP 618)로 첫 시도 실패 후 실패한 작업만 재실행해 성공했다.
+- Node/Electron 구문 검사, Windows PowerShell 5.1 브리지 파싱, Windows x64 패키징 및 artifact 업로드 성공.
+- 빌드 성공으로 v1.68을 확정한다. Winamp 5.9.2 실기기에서 자동 M3U 로드 및 AAC 음성 출력은 사용자 최종 확인 대기.
