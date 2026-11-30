@@ -111,5 +111,11 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
-  if (localServer) localServer.close();
+  if (localServer) {
+    // Release pending HTTP keep-alive connections before quitting so the
+    // packaged app does not retain handles to its installation folder.
+    localServer.closeAllConnections();
+    localServer.close();
+    localServer = null;
+  }
 });
