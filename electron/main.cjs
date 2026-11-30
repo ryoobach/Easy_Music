@@ -70,7 +70,14 @@ function findWinampPath() {
   return candidates.find(candidate => candidate && fs.existsSync(candidate)) || null;
 }
 
+function winampDiagnosticPath() { return path.join(app.getPath('userData'), 'winamp-diagnostics.log'); }
+function appendWinampDiagnostic(lines) {
+  const list = Array.isArray(lines) ? lines : [String(lines || '')];
+  const text = list.filter(Boolean).map(line => '[' + new Date().toISOString() + '] ' + String(line)).join('\\r\\n') + '\\r\\n';
+  try { fs.appendFileSync(winampDiagnosticPath(), text, 'utf8'); } catch (error) { console.error('Winamp log write failed:', error); }
+}
 async function runWinampBridge(data) {
+  appendWinampDiagnostic('요청 시작: action=' + data.action + (Array.isArray(data.items) ? ', 곡 수=' + data.items.length : ''));
   if (process.platform !== 'win32') return { ok: false, error: 'Winamp 연동은 Windows에서만 사용할 수 있습니다.' };
   const winampPath = findWinampPath();
   if (!winampPath) return { ok: false, error: 'Winamp 설치 경로를 찾을 수 없습니다.' };
@@ -83,9 +90,13 @@ async function runWinampBridge(data) {
       '-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', winampBridgePath, '-Payload', payload
     ], { windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024 });
     const line = stdout.trim().split(/\r?\n/).filter(Boolean).pop();
-    return line ? JSON.parse(line) : { ok: false, error: 'Winamp 응답이 비어 있습니다.' };
+    const result = line ? JSON.parse(line) : { ok: false, error: 'Winamp 응답이 비어 있습니다.' };
+    appendWinampDiagnostic(['브리지 응답: ' + JSON.stringify({ action: data.action, ok: result.ok, count: result.count, beforeCount: result.beforeCount, afterCount: result.afterCount, error: result.error }), ...(Array.isArray(result.logs) ? result.logs : [])]);
+    return result;
   } catch (error) {
-    return { ok: false, error: String(error.stderr || error.message || error).trim() };
+    const message = String(error.stderr || error.message || error).trim();
+    appendWinampDiagnostic('브리지 실행 예외: ' + message);
+    return { ok: false, error: message };
   }
 }
 
@@ -134,6 +145,10 @@ ipcMain.handle('winamp:volume', (_event, payload = {}) => {
   return runWinampBridge({ action: 'volume', volume });
 });
 ipcMain.handle('winamp:status', () => runWinampBridge({ action: 'status' }));
+ipcMain.handle('winamp:read-log', async () => {
+  try { const filePath = winampDiagnosticPath(); return { ok: true, path: filePath, content: fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : '' }; }
+  catch (error) { return { ok: false, error: String(error.message || error) }; }
+});
 
 async function handleWinampAudio(req, res, videoId) {
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
