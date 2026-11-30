@@ -1049,19 +1049,25 @@ function renderSongSearchResults(){
   songSearchResults.forEach((item,index)=>{
     const row=document.createElement("div");row.className="search-result-row";
     const check=document.createElement("input");check.type="checkbox";check.className="search-result-check";check.value=String(index);
-    check.addEventListener("change",event=>{
+    check.addEventListener("click",event=>{
+      event.stopPropagation();
       const selected=new Set(searchSelectedIndices);
       if(event.shiftKey&&searchSelectionAnchor>=0){
         const lo=Math.min(searchSelectionAnchor,index),hi=Math.max(searchSelectionAnchor,index);
         if(!event.ctrlKey&&!event.metaKey)selected.clear();
         for(let i=lo;i<=hi;i++)selected.add(i);
-      }else if(event.ctrlKey||event.metaKey){
-        if(check.checked)selected.add(index);else selected.delete(index);
+      }else if(check.checked){
+        selected.add(index);
       }else{
-        if(check.checked)selected.add(index);else selected.delete(index);
+        selected.delete(index);
       }
       searchSelectionAnchor=index;
       setSearchSelection(selected);
+    });
+    row.addEventListener("click",event=>{
+      if(event.target===check)return;
+      check.checked=!check.checked;
+      check.dispatchEvent(new Event("click",{bubbles:true}));
     });
     const title=document.createElement("span");title.className="search-result-title";title.textContent=item.title;
     const duration=document.createElement("span");duration.className="search-result-duration";duration.textContent=formatTrackDuration(item.durationSeconds);
