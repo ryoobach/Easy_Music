@@ -264,3 +264,7 @@
 .queue-drag-out{flex:none!important;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid #6c6f9d;border-radius:7px;color:#b8a6ff!important;font-size:18px!important;cursor:grab;user-select:none;touch-action:none}
 .queue-drag-out:hover{background:#51477a;color:#fff!important;border-color:#b8a6ff}
 .queue-drag-out:active{cursor:grabbing}
+
+
+/* v1.70: WACUP drag handles in both queue and search results */
+.search-drag-out{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid #6c6f9d;border-radius:7px;color:#b8a6ff;font-size:18px;cursor:grab;user-select:none}.search-drag-out:hover{background:#51477a;color:#fff;border-color:#b8a6ff}.search-drag-out:active{cursor:grabbing}
