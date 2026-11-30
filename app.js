@@ -15,7 +15,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 1.66",
+    "앱 버전: 1.67",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "To Winamp 선택: " + Boolean(document.getElementById("winampOutput")?.checked),

@@ -74,14 +74,51 @@ function findWinampPath() {
 
 const winampAudioDownloads = new Map();
 function winampAudioCacheDir() { return path.join(app.getPath('userData'), 'WinampAudio'); }
-async function ensureWinampAudioFile(videoId) {
+function winampAudioFilePath(videoId, title) {
+  const safeTitle = String(title || 'YouTube 음악')
+    .normalize('NFKC')
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/[. ]+$/g, '')
+    .trim()
+    .slice(0, 90) || 'YouTube 음악';
+  return path.join(winampAudioCacheDir(), safeTitle + ' [' + videoId + '].m4a');
+}
+async function ensureWinampAudioFile(videoId, title = 'YouTube 음악') {
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) throw new Error('잘못된 YouTube 영상 ID입니다.');
   const directory = winampAudioCacheDir();
   fs.mkdirSync(directory, { recursive: true });
-  const filePath = path.join(directory, videoId + '.m4a');
-  try { const stat = fs.statSync(filePath); if (stat.isFile() && stat.size > 0) { appendWinampDiagnostic('AAC 원본 캐시 재사용: id=' + videoId + ', bytes=' + stat.size); return filePath; } } catch {}
+  const filePath = winampAudioFilePath(videoId, title);
+  const legacyPath = path.join(directory, videoId + '.m4a');
+  const findCachedFile = () => {
+    try {
+      const names = fs.readdirSync(directory);
+      const match = names.find(name => name === videoId + '.m4a' || name.endsWith(' [' + videoId + '].m4a'));
+      if (!match) return null;
+      const candidate = path.join(directory, match);
+      const stat = fs.statSync(candidate);
+      return stat.isFile() && stat.size > 0 ? candidate : null;
+    } catch { return null; }
+  };
+  try {
+    const stat = fs.statSync(filePath);
+    if (stat.isFile() && stat.size > 0) {
+      appendWinampDiagnostic('AAC 원본 캐시 재사용: id=' + videoId + ', bytes=' + stat.size);
+      return filePath;
+    }
+  } catch {}
   if (winampAudioDownloads.has(videoId)) return winampAudioDownloads.get(videoId);
   const downloadPromise = (async () => {
+    const cachedPath = findCachedFile();
+    if (cachedPath) {
+      if (cachedPath !== filePath) {
+        try { fs.renameSync(cachedPath, filePath); }
+        catch { return cachedPath; }
+      }
+      const stat = fs.statSync(filePath);
+      appendWinampDiagnostic('기존 AAC 캐시 재사용 및 제목 파일명 적용: id=' + videoId + ', bytes=' + stat.size);
+      return filePath;
+    }
     let lastError = 'AAC 오디오 파일을 내려받지 못했습니다.';
     for (const base of invidiousInstances) {
       try {
@@ -112,17 +149,17 @@ async function ensureWinampAudioFile(videoId) {
   winampAudioDownloads.set(videoId,downloadPromise);
   try { return await downloadPromise; } finally { winampAudioDownloads.delete(videoId); }
 }
-function winampPlaylistPath() { return path.join(app.getPath('downloads'), 'Easy_Music_Winamp_Playlist.m3u8'); }
+function winampPlaylistPath() { return path.join(app.getPath('downloads'), 'Easy_Music_Winamp_Playlist.m3u'); }
 async function buildWinampPlaylist(items) {
   const valid = (Array.isArray(items) ? items : []).slice(0, 500).filter(item => /^[A-Za-z0-9_-]{11}$/.test(String(item?.id || '')));
-  const lines = ['#EXTM3U'];
+  const lines = ['#EXTM3U']; // Classic .m3u extension; UTF-8 BOM retained for Unicode titles and paths.
   for (const item of valid) {
     const id = String(item.id);
     const title = String(item.title || 'YouTube 음악').replace(/[\r\n\0]/g, ' ').slice(0, 240);
     const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
     lines.push('#EXTINF:' + duration + ',' + title);
     // Download original AAC/M4A once; pass its local path to Winamp without transcoding.
-    lines.push(await ensureWinampAudioFile(id));
+    lines.push(await ensureWinampAudioFile(id, title));
   }
   return { content: '\uFEFF' + lines.join('\r\n') + '\r\n', count: valid.length, filePath: winampPlaylistPath() };
 }
@@ -198,7 +235,7 @@ ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
   for (const item of sourceItems) {
     const id = String(item?.id || '');
     if (!/^[A-Za-z0-9_-]{11}$/.test(id)) continue;
-    const localFilePath = await ensureWinampAudioFile(id);
+    const localFilePath = await ensureWinampAudioFile(id, item?.title);
     items.push({
       id, url: localFilePath,
       title: String(item.title || 'YouTube 음악').slice(0, 240),

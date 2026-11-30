@@ -1032,3 +1032,20 @@
 - 기존 로컬 HTTP 오디오 중계 엔드포인트는 브라우저 진단용으로 유지한다. 사용자 설정, 편성, 검색 기록, 재생 큐, Android 앱 ID 및 Winamp 단일 인스턴스 동작은 변경하지 않는다.
 - 수정 후보 버전은 v1.66이며 앱/패키지/Windows ZIP/Android APK/웹 ZIP 버전을 함께 정렬한다. GitHub Actions의 세 빌드와 artifact 업로드 확인 전까지 성공으로 확정하지 않는다.
 - 실기기에서는 Winamp 목록에 로컬 .m4a 경로가 추가되는지와 첫 곡의 실제 소리 출력을 확인한다. 최초 다운로드 시에만 네트워크 전송 시간이 들고 같은 곡은 캐시를 재사용한다.
+
+
+## 2026-12-01 — Easy Music v1.67: Winamp 기본 재생목록을 일반 M3U로 전환
+### 사용자 피드백 및 결정
+- Winamp 5.9.2에서 M3U8 파일을 강제로 열면 두 곡의 제목과 재생시간은 표시되지만, 더블클릭 시 제목이 11자리 YouTube 영상 ID로 바뀌고 소리가 나지 않는 현상을 확인했다.
+- 사용자는 구버전 플레이어 호환성을 위해 M3U8보다 일반 M3U 확장자를 선호한다고 결정했다.
+
+### 수정 내용
+- Winamp 재생목록 기본 파일명을 `Easy_Music_Winamp_Playlist.m3u`로 변경한다. EXTINF 제목/재생시간, CRLF 줄바꿈, UTF-8 BOM은 유지해 한글 제목 및 경로를 보존한다.
+- AAC 원본 M4A 캐시 파일명을 `제목 [YouTubeID].m4a` 형태로 만들어, Winamp가 재생 시작 시 파일 메타데이터를 다시 읽어도 영상 ID 대신 알아볼 수 있는 곡 제목이 표시되도록 한다.
+- v1.66에서 ID.m4a로 저장된 기존 캐시는 검색해 재사용하고 새 제목 파일명으로 이름만 변경한다. 이미 내려받은 AAC 파일을 다시 다운로드하지 않으며 MP3 변환도 하지 않는다.
+- 직접 Winamp IPC 재생목록과 수동 M3U 파일이 같은 로컬 AAC 캐시 파일을 사용한다. 사용자 설정, 편성, 검색 기록, 재생 큐, Android 앱 ID 및 Winamp 단일 인스턴스 동작은 유지한다.
+- 앱 표시 버전, package.json, Android/Windows/Web workflow artifact 이름을 1.67로 통일한다.
+
+### 검증 기준
+- Node/Electron 구문 검사, Windows PowerShell 5.1 브리지 검사, Windows x64 ZIP, Android APK, 웹 ZIP 및 SHA-256 artifact 업로드를 GitHub Actions에서 확인한다.
+- Winamp 5.9.2의 M3U 파일 열기, 곡 제목 유지 및 실제 음성 출력은 사용자 PC에서 최종 확인한다.

@@ -23,7 +23,7 @@ jobs:
         run: |
           node --check app.js
           python -m json.tool manifest.json > /dev/null
-          grep -q '버전 1.66' index.html
+          grep -q '버전 1.67' index.html
           test -s assets/icon.svg
           test -s assets/our-icon.png || true
       - uses: actions/setup-node@v4
@@ -42,7 +42,7 @@ jobs:
         run: |
           npx cap add android
           npx cap sync android
-          sed -i 's/versionName ".*"/versionName "1.66"/' android/app/build.gradle
+          sed -i 's/versionName ".*"/versionName "1.67"/' android/app/build.gradle
       - name: Build debug APK
         working-directory: android
         run: |
@@ -52,10 +52,10 @@ jobs:
         run: |
           test -s android/app/build/outputs/apk/debug/app-debug.apk
           mkdir -p release
-          cp android/app/build/outputs/apk/debug/app-debug.apk release/Easy_Music_v1.66_android.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk release/Easy_Music_v1.67_android.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_v1.66_android
-          path: release/Easy_Music_v1.66_android.apk
+          name: Easy_Music_v1.67_android
+          path: release/Easy_Music_v1.67_android.apk
           if-no-files-found: error
           retention-days: 14
