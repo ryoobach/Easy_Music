@@ -189,8 +189,14 @@ function winampDefaultPlaylistDirectory() {
   const roaming = process.env.APPDATA || path.join(require('node:os').homedir(), 'AppData', 'Roaming');
   return path.join(roaming, 'Winamp');
 }
+function wacupDefaultPlaylistDirectory() {
+  const roaming = process.env.APPDATA || path.join(require('node:os').homedir(), 'AppData', 'Roaming');
+  return path.join(roaming, 'WACUP');
+}
 function winampPlaylistPath() { return path.join(winampDefaultPlaylistDirectory(), 'winamp.m3u'); }
 function winampPlaylist8Path() { return path.join(winampDefaultPlaylistDirectory(), 'winamp.m3u8'); }
+function wacupPlaylistPath() { return path.join(wacupDefaultPlaylistDirectory(), 'winamp.m3u'); }
+function wacupPlaylist8Path() { return path.join(wacupDefaultPlaylistDirectory(), 'winamp.m3u8'); }
 function winampAudioStreamUrl(videoId) {
   if (!appUrl) throw new Error('로컬 오디오 서버가 아직 준비되지 않았습니다.');
   return new URL('/winamp-audio/' + encodeURIComponent(videoId) + '.m4a', appUrl).toString();
@@ -223,36 +229,46 @@ async function buildWinampPlaylist(items) {
     }
   }
   const content = '\uFEFF' + lines.join('\r\n') + '\r\n';
-  return { content, count: written, fallbackCount: 0, failed, prepared, requestedCount: valid.length, filePath: winampPlaylistPath(), filePath8: winampPlaylist8Path() };
+  return { content, count: written, fallbackCount: 0, failed, prepared, requestedCount: valid.length, filePath: winampPlaylistPath(), filePath8: winampPlaylist8Path(), wacupFilePath: wacupPlaylistPath(), wacupFilePath8: wacupPlaylist8Path() };
 }
 function writeWinampPlaylistFiles(playlist, allowEmpty = false) {
+  const targets = [
+    { label: 'Winamp', m3u: playlist.filePath, m3u8: playlist.filePath8 },
+    { label: 'WACUP', m3u: playlist.wacupFilePath, m3u8: playlist.wacupFilePath8 }
+  ];
   if (playlist.count === 0 && !allowEmpty) {
-    const existing = [playlist.filePath, playlist.filePath8].some(file => fs.existsSync(file) && fs.statSync(file).size > 20);
+    const existing = targets.some(target => [target.m3u, target.m3u8].some(file => fs.existsSync(file) && fs.statSync(file).size > 20));
     if (existing) {
-      const existingPath = fs.existsSync(playlist.filePath) ? playlist.filePath : playlist.filePath8;
+      const existingPath = targets.flatMap(target => [target.m3u, target.m3u8]).find(file => fs.existsSync(file) && fs.statSync(file).size > 20);
       const stat = fs.statSync(existingPath);
-      return { preserved: true, modifiedAt: stat.mtime.toISOString(), mtimeMs: stat.mtimeMs, sizeBytes: stat.size, m3uCount: null, m3u8Count: null, identical: true };
+      return { preserved: true, modifiedAt: stat.mtime.toISOString(), mtimeMs: stat.mtimeMs, sizeBytes: stat.size, m3uCount: null, m3u8Count: null, identical: true, targets };
     }
   }
-  writePlaylistFileAtomic(playlist.filePath, playlist.content);
-  writePlaylistFileAtomic(playlist.filePath8, playlist.content);
-  const contentM3u = fs.readFileSync(playlist.filePath, 'utf8');
-  const contentM3u8 = fs.readFileSync(playlist.filePath8, 'utf8');
-  const countEntries = value => value.split(/\r?\n/).filter(line => line && !line.startsWith('#')).length;
-  const m3uCount = countEntries(contentM3u), m3u8Count = countEntries(contentM3u8);
-  if (contentM3u !== contentM3u8 || m3uCount !== playlist.count || m3u8Count !== playlist.count) {
-    throw new Error('M3U/M3U8 검증 불일치: 기록 대상=' + playlist.count + ', M3U=' + m3uCount + ', M3U8=' + m3u8Count + ', 동일 내용=' + (contentM3u === contentM3u8));
+  for (const target of targets) {
+    writePlaylistFileAtomic(target.m3u, playlist.content);
+    writePlaylistFileAtomic(target.m3u8, playlist.content);
   }
+  const countEntries = value => value.split(/\r?\n/).filter(line => line && !line.startsWith('#')).length;
+  const verification = targets.map(target => {
+    const contentM3u = fs.readFileSync(target.m3u, 'utf8');
+    const contentM3u8 = fs.readFileSync(target.m3u8, 'utf8');
+    const m3uCount = countEntries(contentM3u), m3u8Count = countEntries(contentM3u8);
+    if (contentM3u !== playlist.content || contentM3u8 !== playlist.content || m3uCount !== playlist.count || m3u8Count !== playlist.count) {
+      throw new Error(target.label + ' M3U/M3U8 검증 불일치: 기록 대상=' + playlist.count + ', M3U=' + m3uCount + ', M3U8=' + m3u8Count + ', 두 파일 동일=' + (contentM3u === contentM3u8));
+    }
+    const stat = fs.statSync(target.m3u);
+    return { label: target.label, modifiedAt: stat.mtime.toISOString(), sizeBytes: stat.size, m3uCount, m3u8Count, identical: contentM3u === contentM3u8 };
+  });
   const stat = fs.statSync(playlist.filePath);
-  return { preserved: false, modifiedAt: stat.mtime.toISOString(), mtimeMs: stat.mtimeMs, sizeBytes: stat.size, m3uCount, m3u8Count, identical: true };
+  return { preserved: false, modifiedAt: stat.mtime.toISOString(), mtimeMs: stat.mtimeMs, sizeBytes: stat.size, m3uCount: verification[0].m3uCount, m3u8Count: verification[0].m3u8Count, identical: verification.every(item => item.identical), targets, verification };
 }
 ipcMain.handle('winamp:write-playlist', async (_event, payload = {}) => {
   try {
     const playlist = await buildWinampPlaylist(payload.items);
     const writeResult = writeWinampPlaylistFiles(playlist, Boolean(payload.allowEmpty));
-    appendWinampDiagnostic('Winamp 기본 PL(winamp.m3u / winamp.m3u8) 갱신: 요청=' + playlist.requestedCount + '곡, 기록=' + playlist.count + '곡, HTTP 대체=' + playlist.fallbackCount + '곡, 수정=' + (writeResult.modifiedAt || '미확인') + ', bytes=' + (writeResult.sizeBytes || 0) + ', 빈 목록 보호=' + Boolean(writeResult.preserved) + ', 경로=' + playlist.filePath + ', M3U8=' + playlist.filePath8);
+    appendWinampDiagnostic('Winamp/WACUP 기본 PL 갱신: 요청=' + playlist.requestedCount + '곡, 기록=' + playlist.count + '곡, Winamp=' + playlist.filePath + ' / ' + playlist.filePath8 + ', WACUP=' + playlist.wacupFilePath + ' / ' + playlist.wacupFilePath8 + ', 검증=' + JSON.stringify(writeResult.verification || []) + ', 빈 목록 보호=' + Boolean(writeResult.preserved));
     const complete = playlist.count === playlist.requestedCount;
-    return { ok: complete, count: playlist.count, requestedCount: playlist.requestedCount, failedCount: playlist.failed.length, failed: playlist.failed, m3uCount: writeResult.m3uCount, m3u8Count: writeResult.m3u8Count, identical: writeResult.identical, fallbackCount: playlist.fallbackCount, modifiedAt: writeResult.modifiedAt, mtimeMs: writeResult.mtimeMs, sizeBytes: writeResult.sizeBytes, path: playlist.filePath, path8: playlist.filePath8, preserved: writeResult.preserved, error: complete ? null : ('MP3 준비 실패 ' + playlist.failed.length + '곡; 유효한 곡만 기록했습니다.') };
+    return { ok: complete, count: playlist.count, requestedCount: playlist.requestedCount, failedCount: playlist.failed.length, failed: playlist.failed, m3uCount: writeResult.m3uCount, m3u8Count: writeResult.m3u8Count, identical: writeResult.identical, fallbackCount: playlist.fallbackCount, modifiedAt: writeResult.modifiedAt, mtimeMs: writeResult.mtimeMs, sizeBytes: writeResult.sizeBytes, path: playlist.filePath, path8: playlist.filePath8, wacupPath: playlist.wacupFilePath, wacupPath8: playlist.wacupFilePath8, preserved: writeResult.preserved, error: complete ? null : ('MP3 준비 실패 ' + playlist.failed.length + '곡; 유효한 곡만 기록했습니다.') };
   } catch (error) {
     appendWinampDiagnostic('Winamp M3U/M3U8 재생목록 생성 실패: ' + String(error.message || error));
     return { ok: false, error: String(error.message || error) };
