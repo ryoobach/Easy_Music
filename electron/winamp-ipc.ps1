@@ -165,6 +165,11 @@ switch ($action) {
     }
     [ordered]@{ ok = ($expectedCount -eq 0 -or $count -eq $expectedCount); count = $count; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
   }
+  'show-playlist-window' {
+    [void][EasyMusicWinampNative]::Ipc($window, 0, 2)
+    Add-BridgeLog '현재 Winamp Playlist Editor 창 표시 요청'
+    [ordered]@{ ok = $true; action = 'show-playlist-window'; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+  }
   'play' {
     $index = [int]$data.index
     [void][EasyMusicWinampNative]::Ipc($window, $index, 121)
