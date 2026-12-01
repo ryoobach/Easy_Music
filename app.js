@@ -15,7 +15,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 1.72",
+    "앱 버전: 1.73",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "To Winamp 선택: " + Boolean(document.getElementById("winampOutput")?.checked),
@@ -28,7 +28,7 @@ function buildDiagnosticLog() {
     : ["현재 세션에 기록된 오류가 없습니다."]));
   return lines.join("\\n");
 }
-async function copyDiagnosticLog() {
+async function copyDiagnosticLog(statusId = "diagnosticCopyStatus") {
   const text = buildDiagnosticLog();
   try {
     if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
@@ -39,11 +39,11 @@ async function copyDiagnosticLog() {
       const copied = document.execCommand("copy"); area.remove();
       if (!copied) throw new Error("클립보드 복사를 허용하지 않았습니다.");
     }
-    const status = document.getElementById("diagnosticCopyStatus");
+    const status = document.getElementById(statusId);
     if (status) status.textContent = "진단 로그를 클립보드에 복사했습니다.";
   } catch (error) {
     recordDiagnosticLog("WARN", "진단 로그 클립보드 복사 제한", error?.stack || error?.message || String(error));
-    const status = document.getElementById("diagnosticCopyStatus");
+    const status = document.getElementById(statusId);
     if (status) status.textContent = "직접 복사 창을 열었습니다. Ctrl+A 후 Ctrl+C를 눌러 주세요.";
     window.prompt("브라우저가 자동 복사를 차단했습니다. 아래 내용을 선택해 Ctrl+C로 복사하세요.", text);
   }
@@ -1435,6 +1435,8 @@ async function runSongSearch(){
   $("songSearchResults").replaceChildren();
   $("songSearchStatus").textContent="노래 검색 중입니다. 잠시 기다려 주세요.";
   songSearchResults=[];const seenIds=new Set(),seenTitles=new Set(),errors=[];
+  let successfulPages=0;
+  recordDiagnosticLog("INFO","노래 검색 시작","검색어="+query+", 검색 서버 수="+SEARCH_INSTANCES.length);
   try{
     for(let page=1;page<=4&&songSearchResults.length<40;page++){
       let pageLoaded=false;
@@ -1451,8 +1453,14 @@ async function runSongSearch(){
             songSearchResults.push({id:item.videoId,title:item.title||"제목 없는 음악",durationSeconds:Number(item.lengthSeconds)||0});
             if(songSearchResults.length>=40)break;
           }
-          pageLoaded=true;break;
-        }catch(error){errors.push(base+" page "+page+": "+error.message)}
+          pageLoaded=true;
+          successfulPages++;
+          recordDiagnosticLog("INFO","노래 검색 페이지 수신","페이지="+page+", 서버="+base+", 응답 항목="+data.length+", 누적 곡="+songSearchResults.length);
+          break;
+        }catch(error){
+          errors.push(base+" page "+page+": "+error.message);
+          recordDiagnosticLog("WARN","노래 검색 서버 요청 실패","페이지="+page+", 서버="+base+", 오류="+(error?.stack||error?.message||String(error)));
+        }
       }
       if(!pageLoaded&&page===1)throw new Error(errors.join(" / ")||"검색 서버에 연결할 수 없습니다.");
       if(!pageLoaded)break;
@@ -1461,7 +1469,11 @@ async function runSongSearch(){
     $("songSearchStatus").textContent=songSearchResults.length
       ? songSearchResults.length+"곡을 찾았습니다. 원하는 곡을 선택해 현재 클립에 추가하세요."
       :"조건에 맞는 개별 노래를 찾지 못했습니다. 다른 검색어를 입력해 보세요.";
-  }catch(error){$("songSearchStatus").textContent="검색에 실패했습니다. "+error.message}
+    recordDiagnosticLog("INFO","노래 검색 완료","검색어="+query+", 결과="+songSearchResults.length+"곡, 성공 페이지="+successfulPages+", 서버 오류="+errors.length);
+  }catch(error){
+    recordDiagnosticLog("ERROR","노래 검색 실패","검색어="+query+", 오류="+(error?.stack||error?.message||String(error))+"\n서버 기록="+errors.join(" / "));
+    $("songSearchStatus").textContent="검색에 실패했습니다. "+error.message;
+  }
   finally{button.disabled=false}
 }
 async function addSearchResults(mode="selected"){
@@ -1475,6 +1487,7 @@ async function addSearchResults(mode="selected"){
     if(ids.has(item.id)||(key&&titles.has(key)))return false;
     ids.add(item.id);if(key)titles.add(key);return true;
   });
+  recordDiagnosticLog("INFO","검색 결과 클립 추가 처리","선택="+selected.length+"곡, 신규="+fresh.length+"곡, 중복="+(selected.length-fresh.length)+"곡");
   if(fresh.length){
     youtubeQueue.push(...fresh);persistActiveQueue();renderYoutubeQueue();enrichQueueDurations();
     await syncWinampQueueAfterChange("검색 결과에서 "+fresh.length+"곡 추가");
@@ -1488,7 +1501,8 @@ async function addSearchResults(mode="selected"){
   if(fresh.length)closeSongSearch();
 }
 function addSelectedSearchResults(){addSearchResults("selected")}
-$("copyDiagnosticLog")?.addEventListener("click", copyDiagnosticLog);
+$("copyDiagnosticLog")?.addEventListener("click", () => copyDiagnosticLog());
+$("copySongSearchDiagnosticLog")?.addEventListener("click", () => copyDiagnosticLog("songSearchDiagnosticCopyStatus"));
 async function openWinampDiagnosticLog() {
   const modal = $("winampDiagnosticModal"), output = $("winampDiagnosticText");
   if (!modal || !output) return;
