@@ -124,6 +124,20 @@ switch ($action) {
     }
     [ordered]@{ ok = $true; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
   }
+  'append-playlist' {
+    $playlistPath = [string]$data.path
+    if (-not $playlistPath -or -not (Test-Path -LiteralPath $playlistPath)) { throw '추가할 M3U 재생목록 파일을 찾을 수 없습니다.' }
+    $expectedCount = [Math]::Max(0, [int]$data.expectedCount)
+    $beforeCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
+    $result = [EasyMusicWinampNative]::Enqueue($window, $playlistPath, $null, -1)
+    Add-BridgeLog "M3U 뒤에 추가: path=$playlistPath; IPC 결과=$result; 요청 곡 수=$expectedCount; 기존 목록=$beforeCount"
+    $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $expectedCount) 5000
+    if ($afterCount -lt ($beforeCount + $expectedCount)) {
+      [ordered]@{ ok = $false; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; error = "Winamp 목록 추가 확인 실패: 요청 $expectedCount곡, 실제 증가 $($afterCount - $beforeCount)곡"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+      exit 0
+    }
+    [ordered]@{ ok = $true; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+  }
   'open-playlist' {
     $playlistPath = [string]$data.path
     if (-not $playlistPath -or -not (Test-Path -LiteralPath $playlistPath)) { throw 'Winamp M3U 재생목록 파일을 찾을 수 없습니다.' }
