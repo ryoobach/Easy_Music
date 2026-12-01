@@ -168,7 +168,7 @@ async function ensureWinampMp3File(videoId, title = 'YouTube 음악') {
   const ffmpegPath = app.isPackaged ? path.join(process.resourcesPath, 'ffmpeg.exe') : require('ffmpeg-static');
   if (!ffmpegPath || !fs.existsSync(ffmpegPath)) throw new Error('Winamp 호환 MP3 변환기(ffmpeg)를 찾을 수 없습니다.');
   try {
-    await execFileAsync(ffmpegPath, ['-hide_banner','-loglevel','error','-y','-i',sourcePath,'-vn','-codec:a','libmp3lame','-b:a','192k','-ar','44100','-ac','2',tempPath], {
+    await execFileAsync(ffmpegPath, ['-hide_banner','-loglevel','error','-y','-i',sourcePath,'-vn','-codec:a','libmp3lame','-b:a','192k','-ar','44100','-ac','2','-f','mp3',tempPath], {
       windowsHide: true, timeout: 180000, maxBuffer: 4 * 1024 * 1024
     });
     const stat = fs.statSync(tempPath);
@@ -179,7 +179,7 @@ async function ensureWinampMp3File(videoId, title = 'YouTube 음악') {
     return outputPath;
   } catch (error) {
     try { fs.rmSync(tempPath, { force: true }); } catch {}
-    appendWinampDiagnostic('Winamp 호환 MP3 변환 실패: id=' + videoId + ', 오류=' + String(error.message || error));
+    appendWinampDiagnostic('Winamp 호환 MP3 변환 실패: id=' + videoId + ', 오류=' + String(error.message || error) + (error.stderr ? ', ffmpeg=' + String(error.stderr).slice(0,1600) : ''));
     throw error;
   }
 }
@@ -293,6 +293,7 @@ ipcMain.handle('winamp:open-playlist', async () => {
   if (result?.ok) appendWinampDiagnostic('기존 Winamp 인스턴스에 M3U 파일 열기 요청: ' + filePath);
   return { ...result, path: filePath };
 });
+ipcMain.handle('winamp:show-playlist-window', async () => runWinampBridge({ action: 'show-playlist-window' }));
 ipcMain.handle('winamp:show-playlist', () => {
   const filePath = winampPlaylistPath();
   if (!fs.existsSync(filePath)) return { ok: false, error: 'Winamp 재생목록 파일이 아직 생성되지 않았습니다.' };
