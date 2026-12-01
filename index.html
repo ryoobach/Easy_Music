@@ -48,8 +48,7 @@
   <div id="playlistModal" class="playlist-modal hidden" role="dialog" aria-modal="true" aria-labelledby="playlistTitle">
     <section class="playlist-card">
       <button id="playlistClose" class="playlist-close" type="button" aria-label="목록 닫기">×</button>
-      <div class="playlist-brand"><img src="assets/icon.svg" alt="Easy Music 앱 아이콘"><strong>Easy Music</strong></div>
-      <div class="playlist-heading"><div><h2 id="playlistTitle">노래 목록</h2></div><span id="queueCount" class="count">0곡</span></div>
+      <div class="playlist-heading"><div class="playlist-heading-title"><img class="playlist-heading-icon" src="assets/icon.svg" alt="Easy Music 아이콘"><h2 id="playlistTitle">노래 목록</h2></div><span id="queueCount" class="count">0곡</span></div>
       <div class="playlist-add-row song-search-input-row"><input id="songSearchInput" type="search" list="songSearchHistory" autocomplete="on" placeholder="노래 제목 또는 가수명을 입력하세요." aria-label="노래 검색어"><datalist id="songSearchHistory"></datalist><button id="openSongSearch" class="primary" type="button">검색</button></div>
       <p id="playerMessage" class="playlist-status" role="status"></p>
       <div class="diagnostic-tools"><button id="openWinampPlaylist" class="secondary-action" type="button">Winamp 파일 열기</button><button id="showWinampPlaylistWindow" class="secondary-action" type="button">Winamp PL 창 열기</button><button id="appendWinampLivePlaylist" class="secondary-action" type="button">현재 곡들을 PL에 추가</button><button id="showWinampPlaylist" class="secondary-action" type="button">파일 위치 보기</button><button id="copyDiagnosticLog" class="secondary-action" type="button">오류 로그 복사</button><button id="viewWinampLog" class="secondary-action" type="button">Winamp 로그 보기</button><span id="diagnosticCopyStatus" role="status" aria-live="polite"></span></div><p class="winamp-output-note">전달 파일은 AAC 오디오 중계 주소를 담은 M3U 재생목록입니다. 재생 중에는 Easy Music을 켜 두세요.</p>
