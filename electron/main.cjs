@@ -171,17 +171,16 @@ async function buildWinampPlaylist(items) {
     const id = String(item.id);
     const title = String(item.title || 'YouTube 음악').replace(/[\r\n\0]/g, ' ').slice(0, 240);
     const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
+    let audioPath;
     try {
-      let audioPath;
-      try {
-        audioPath = await ensureWinampAudioFile(id, title);
-      } catch (error) {
-        audioPath = winampAudioStreamUrl(id);
-        fallbackCount++;
-        appendWinampDiagnostic('AAC 로컬 캐시 실패, HTTP 스트림 주소로 목록 유지: id=' + id + ', title=' + title + ', 오류=' + String(error.message || error));
-      }
-      lines.push('#EXTINF:' + duration + ',' + title, audioPath);
-      written++;
+      audioPath = await ensureWinampAudioFile(id, title);
+    } catch (error) {
+      audioPath = winampAudioStreamUrl(id);
+      fallbackCount++;
+      appendWinampDiagnostic('AAC 로컬 캐시 실패, HTTP 스트림 주소로 목록 유지: id=' + id + ', title=' + title + ', 오류=' + String(error.message || error));
+    }
+    lines.push('#EXTINF:' + duration + ',' + title, audioPath);
+    written++;
   }
   const content = '\uFEFF' + lines.join('\r\n') + '\r\n';
   return { content, count: written, fallbackCount, requestedCount: valid.length, filePath: winampPlaylistPath(), filePath8: winampPlaylist8Path() };
@@ -190,7 +189,8 @@ function writeWinampPlaylistFiles(playlist, allowEmpty = false) {
   if (playlist.count === 0 && !allowEmpty) {
     const existing = [playlist.filePath, playlist.filePath8].some(file => fs.existsSync(file) && fs.statSync(file).size > 20);
     if (existing) {
-      const stat = fs.statSync(playlist.filePath);
+      const existingPath = fs.existsSync(playlist.filePath) ? playlist.filePath : playlist.filePath8;
+      const stat = fs.statSync(existingPath);
       return { preserved: true, modifiedAt: stat.mtime.toISOString(), mtimeMs: stat.mtimeMs, sizeBytes: stat.size };
     }
   }
