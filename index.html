@@ -49,7 +49,7 @@
     <section class="playlist-card">
       <button id="playlistClose" class="playlist-close" type="button" aria-label="목록 닫기">×</button>
       <div class="playlist-brand"><img src="assets/icon.svg" alt="Easy Music 앱 아이콘"><strong>Easy Music</strong></div>
-      <div class="playlist-heading"><div><h2 id="playlistTitle">노래 목록</h2><p>체크박스로 곡을 선택하고 제목을 눌러 재생하세요. Shift로 구간 선택, 우클릭으로 전체 선택·삭제. ♫ 손잡이를 WACUP으로 끌면 선택 곡을 보냅니다.</p></div><span id="queueCount" class="count">0곡</span></div>
+      <div class="playlist-heading"><div><h2 id="playlistTitle">노래 목록</h2></div><span id="queueCount" class="count">0곡</span></div>
       <div class="playlist-add-row song-search-input-row"><input id="songSearchInput" type="search" list="songSearchHistory" autocomplete="on" placeholder="노래 제목 또는 가수명을 입력하세요." aria-label="노래 검색어"><datalist id="songSearchHistory"></datalist><button id="openSongSearch" class="primary" type="button">검색</button></div>
       <p id="playerMessage" class="playlist-status" role="status">편성 조건 기반 자동 검색은 검색 서비스 연결 후 활성화됩니다.</p>
       <div class="diagnostic-tools"><button id="openWinampPlaylist" class="secondary-action" type="button">Winamp 파일 열기</button><button id="showWinampPlaylistWindow" class="secondary-action" type="button">Winamp PL 창 열기</button><button id="appendWinampLivePlaylist" class="secondary-action" type="button">현재 곡들을 PL에 추가</button><button id="showWinampPlaylist" class="secondary-action" type="button">파일 위치 보기</button><button id="copyDiagnosticLog" class="secondary-action" type="button">오류 로그 복사</button><button id="viewWinampLog" class="secondary-action" type="button">Winamp 로그 보기</button><span id="diagnosticCopyStatus" role="status" aria-live="polite"></span></div><p class="winamp-output-note">전달 파일은 AAC 오디오 중계 주소를 담은 M3U 재생목록입니다. 재생 중에는 Easy Music을 켜 두세요.</p>
@@ -61,9 +61,8 @@
   <div id="songSearchModal" class="song-search-modal hidden" role="dialog" aria-modal="true" aria-labelledby="songSearchTitle">
     <section class="song-search-card">
       <button id="songSearchClose" class="playlist-close" type="button" aria-label="검색 창 닫기">×</button>
-      <div class="playlist-heading"><div><h2 id="songSearchTitle">노래 검색</h2><p>검색 결과에서 원하는 곡을 선택하세요.</p></div></div>
-      <p id="songSearchStatus" class="playlist-status" role="status">검색어를 입력하고 검색해 주세요.</p>
-      <p class="search-drag-help">♫ 손잡이를 WACUP으로 끌면 선택한 곡을 전달합니다.</p>
+      <div class="playlist-heading"><div><h2 id="songSearchTitle">노래 추가 검색</h2></div></div>
+      <p id="songSearchStatus" class="playlist-status" role="status"></p>
        <div class="song-search-selection-tools"><button id="copySongSearchDiagnosticLog" class="secondary-action" type="button">로그 복사</button><span id="songSearchDiagnosticCopyStatus" role="status" aria-live="polite"></span><button id="selectAllSearchResults" class="secondary-action" type="button" disabled>전체 선택</button></div>
       <div id="songSearchResults" class="song-search-results"><p class="empty">검색 결과가 여기에 표시됩니다.</p></div>
       <div class="song-search-footer"><button id="addSelectedSearchResults" class="primary" type="button" disabled>0곡 추가</button></div>
