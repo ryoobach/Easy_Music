@@ -164,7 +164,7 @@ async function buildWinampPlaylist(items) {
   let written = 0;
   for (const item of valid) {
     const id = String(item.id);
-    const title = String(item.title || 'YouTube 음악').replace(/[\\r\\n\\0]/g, ' ').slice(0, 240);
+    const title = String(item.title || 'YouTube 음악').replace(/[\r\n\0]/g, ' ').slice(0, 240);
     const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
     try {
       const audioPath = await ensureWinampAudioFile(id, title);
@@ -174,7 +174,7 @@ async function buildWinampPlaylist(items) {
       appendWinampDiagnostic('재생목록 개별 곡 건너뜀: id=' + id + ', title=' + title + ', 오류=' + String(error.message || error));
     }
   }
-  const content = '\\uFEFF' + lines.join('\\r\\n') + '\\r\\n';
+  const content = '\uFEFF' + lines.join('\r\n') + '\r\n';
   return { content, count: written, requestedCount: valid.length, filePath: winampPlaylistPath(), filePath8: winampPlaylist8Path() };
 }
 function writeWinampPlaylistFiles(playlist, allowEmpty = false) {
@@ -248,7 +248,7 @@ ipcMain.handle('winamp:show-playlist', () => {
 function winampDiagnosticPath() { return path.join(app.getPath('userData'), 'winamp-diagnostics.log'); }
 function appendWinampDiagnostic(lines) {
   const list = Array.isArray(lines) ? lines : [String(lines || '')];
-  const text = list.filter(Boolean).map(line => '[' + new Date().toISOString() + '] ' + String(line)).join('\\r\\n') + '\\r\\n';
+  const text = list.filter(Boolean).map(line => '[' + new Date().toISOString() + '] ' + String(line)).join('\r\n') + '\r\n';
   try { fs.appendFileSync(winampDiagnosticPath(), text, 'utf8'); } catch (error) { console.error('Winamp log write failed:', error); }
 }
 async function runWinampBridge(data) {
