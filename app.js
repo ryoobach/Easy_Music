@@ -1339,7 +1339,7 @@ function clampVideoWindow(){
   const wrap=$("youtubePlayerWrap"),handle=$("youtubeVideoDragHandle"),resizeHandle=$("youtubeVideoResizeHandle"),stage=document.querySelector(".youtube-video-stage");
   if(!wrap||!handle||!resizeHandle||!stage)return;
   // v3 deliberately starts with compact defaults instead of inheriting the oversized v1.75 geometry.
-  const key="easyMusic.videoWindowGeometry.v3";let saved={};
+  const key="easyMusic.videoWindowGeometry.v4";let saved={};
   try{saved=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch{}
   const applyRatio=ratio=>{
     const safe=ratio==="4:3"?"4:3":"16:9";
@@ -1349,8 +1349,8 @@ function clampVideoWindow(){
     });
     wrap.dataset.videoRatio=safe;
   };
-  const maxWidth=()=>Math.max(260,window.innerWidth-20);
-  wrap.style.width=Math.min(maxWidth(),Math.max(260,Number(saved.width)||340))+"px";
+  const maxWidth=()=>Math.max(220,window.innerWidth-20);
+  wrap.style.width=Math.min(maxWidth(),Math.max(220,Number(saved.width)||280))+"px";
   applyRatio(saved.ratio);
   if(Number.isFinite(saved.left)&&Number.isFinite(saved.top)){
     wrap.style.left=saved.left+"px";wrap.style.top=saved.top+"px";wrap.style.right="auto";wrap.style.bottom="auto";
@@ -1379,7 +1379,7 @@ function clampVideoWindow(){
   });
   resizeHandle.addEventListener("pointermove",e=>{
     if(!resize)return;
-    const width=Math.max(260,Math.min(maxWidth(),resize.width+e.clientX-resize.x));
+    const width=Math.max(220,Math.min(maxWidth(),resize.width+e.clientX-resize.x));
     wrap.style.width=Math.round(width)+"px";
   });
   const stopResize=()=>{if(resize){resize=null;clampVideoWindow();save();}};
