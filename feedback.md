@@ -1453,3 +1453,9 @@
 ### 검증 및 주의
 - GitHub Actions에서 PowerShell 구문 검사, Electron JavaScript 구문 검사, 자산 준비, Windows x64 ZIP 생성, 패키지 내 Winamp 브리지/FFmpeg 포함 여부, SHA-256 생성 및 artifact 업로드를 확인한다.
 - 빌드 성공만으로 Winamp 5.9.2와 WACUP 실기기 동작까지 확인됐다고 간주하지 않는다. 실제 드래그, 기존 PL 뒤 추가, 재생 중인 곡/위치 보존은 사용자 PC에서 확인한다.
+
+
+### v1.82 첫 검증 결과 및 인코딩 보완
+- v1.82 첫 실행(46770309462)은 Windows PowerShell 5.1 구문 검사에서 실패했다. 원인은 새로 추가한 한국어 진단 문자열이 UTF-8 BOM 없이 저장되어 Windows PowerShell 5.1에서 ANSI로 잘못 해석된 것이다.
+- 기존 브리지 파일의 UTF-8 BOM을 보존하고, workflow의 BOM 검사를 다시 활성화한다. PowerShell 5.1 구문 검사를 통과한 뒤에만 의존성 설치와 패키징을 진행한다.
+- 버전은 성공 빌드 전까지 계속 1.82로 유지한다.

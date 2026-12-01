@@ -1,4 +1,4 @@
-param([Parameter(Mandatory = $true)][string]$Payload)
+﻿param([Parameter(Mandatory = $true)][string]$Payload)
 $ErrorActionPreference = 'Stop'
 $script:bridgeLogs = [System.Collections.Generic.List[string]]::new()
 function Add-BridgeLog([string]$Message) { $script:bridgeLogs.Add((Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff') + ' ' + $Message) }
