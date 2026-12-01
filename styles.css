@@ -348,3 +348,12 @@
 .youtube-video-resize-handle:hover{border-color:#fff;background:rgba(85,217,232,.2);}
 .youtube-video-drag-handle{height:22px;min-height:22px;flex:none;}
 @media(max-width:600px){.youtube-player-wrap{width:min(280px,calc(100vw - 20px));gap:4px;padding:5px 9px 12px;}.youtube-volume-control{height:28px;min-height:28px;}.youtube-volume-control input{width:min(100px,40%);flex-basis:100px;}.youtube-progress-time{font-size:10px;}}
+
+ 
+/* v1.80: 영상창은 작은 크기로 시작하고 모서리 손잡이로 확대·축소 */
+.youtube-player-wrap{width:220px;min-width:180px;min-height:0;max-height:calc(100vh - 16px);overflow:hidden;}
+.youtube-video-stage{aspect-ratio:16 / 9;}
+.youtube-video-resize-handle{width:26px;height:26px;}
+@media(max-width:600px){
+  .youtube-player-wrap{width:min(220px,calc(100vw - 20px));min-width:min(180px,calc(100vw - 20px));}
+}

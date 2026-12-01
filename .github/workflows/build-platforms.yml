@@ -34,6 +34,12 @@ jobs:
         with:
           # setup-android accepts a comma-separated list, not a YAML multiline block.
           packages: platform-tools platforms;android-35 build-tools;35.0.0
+      - name: Validate compact resizable video window
+        run: |
+          node --check app.js
+          grep -Fq 'const key="easyMusic.videoWindowGeometry.v5"' app.js
+          grep -Fq 'Math.max(180,Number(saved.width)||220)' app.js
+          grep -Fq 'min-width:180px' styles.css
       - name: Install dependencies and prepare web assets
         run: |
           npm install
@@ -59,7 +65,7 @@ jobs:
           PY
           npx capacitor-assets generate --android
           npx cap sync android
-          sed -i 's/versionName ".*"/versionName "1.79"/' android/app/build.gradle
+          sed -i 's/versionName ".*"/versionName "1.80"/' android/app/build.gradle
       - name: Build installable debug APK
         working-directory: android
         run: |
@@ -67,14 +73,14 @@ jobs:
           ./gradlew --no-daemon assembleDebug
       - name: Rename APK and create SHA-256 checksum
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk Easy_Music_Android_v1.79.apk
-          sha256sum Easy_Music_Android_v1.79.apk > Easy_Music_Android_v1.79.apk.sha256
+          cp android/app/build/outputs/apk/debug/app-debug.apk Easy_Music_Android_v1.80.apk
+          sha256sum Easy_Music_Android_v1.80.apk > Easy_Music_Android_v1.80.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_Android_v1.79
+          name: Easy_Music_Android_v1.80
           path: |
-            Easy_Music_Android_v1.79.apk
-            Easy_Music_Android_v1.79.apk.sha256
+            Easy_Music_Android_v1.80.apk
+            Easy_Music_Android_v1.80.apk.sha256
           if-no-files-found: error
 
   windows-x64:
@@ -112,12 +118,12 @@ jobs:
         run: |
           $source = Get-ChildItem release -Filter '*win*.zip' | Select-Object -First 1
           if (-not $source) { throw 'Windows x64 ZIP was not generated.' }
-          Copy-Item $source.FullName Easy_Music_Windows_x64_v1.79.zip
+          Copy-Item $source.FullName Easy_Music_Windows_x64_v1.80.zip
       - name: Verify external Winamp bridge resource
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path Easy_Music_Windows_x64_v1.79.zip).Path)
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path Easy_Music_Windows_x64_v1.80.zip).Path)
           try {
             $bridge = $archive.Entries | Where-Object { $_.FullName.Replace('\\','/').EndsWith('resources/winamp-ipc.ps1') } | Select-Object -First 1
             if (-not $bridge) { throw 'Packaged Winamp bridge resource is missing outside app.asar.' }
@@ -127,12 +133,12 @@ jobs:
       - name: Create SHA-256 checksum
         shell: pwsh
         run: |
-          $hash = (Get-FileHash Easy_Music_Windows_x64_v1.79.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'Easy_Music_Windows_x64_v1.79.zip.sha256'), "$hash  Easy_Music_Windows_x64_v1.79.zip`n", [System.Text.Encoding]::ASCII)
+          $hash = (Get-FileHash Easy_Music_Windows_x64_v1.80.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'Easy_Music_Windows_x64_v1.80.zip.sha256'), "$hash  Easy_Music_Windows_x64_v1.80.zip`n", [System.Text.Encoding]::ASCII)
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_Windows_x64_v1.79
+          name: Easy_Music_Windows_x64_v1.80
           path: |
-            Easy_Music_Windows_x64_v1.79.zip
-            Easy_Music_Windows_x64_v1.79.zip.sha256
+            Easy_Music_Windows_x64_v1.80.zip
+            Easy_Music_Windows_x64_v1.80.zip.sha256
           if-no-files-found: error
