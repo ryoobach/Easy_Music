@@ -1,9 +1,12 @@
 param([Parameter(Mandatory = $true)][string]$Payload)
 $ErrorActionPreference = 'Stop'
 $script:bridgeLogs = [System.Collections.Generic.List[string]]::new()
-function Add-BridgeLog([string]$Message) { $script:bridgeLogs.Add((Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff') + ' ' + $Message) }
+function Add-BridgeLog([string]$Message) {
+  $script:bridgeLogs.Add((Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff') + ' ' + $Message)
+}
 
 $data = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Payload)) | ConvertFrom-Json
+
 Add-Type -TypeDefinition @'
 using System;
 using System.Text;
@@ -71,7 +74,9 @@ function Find-WinampWindow {
 function Ensure-WinampWindow {
   $window = Find-WinampWindow
   if ($window -ne [IntPtr]::Zero) { return $window }
-  if (-not $data.winampPath -or -not (Test-Path -LiteralPath $data.winampPath)) { throw 'Winamp executable not found.' }
+  if (-not $data.winampPath -or -not (Test-Path -LiteralPath $data.winampPath)) {
+    throw 'Winamp executable not found.'
+  }
   Start-Process -FilePath $data.winampPath | Out-Null
   for ($attempt = 0; $attempt -lt 80; $attempt++) {
     Start-Sleep -Milliseconds 250
@@ -93,7 +98,9 @@ function Wait-WinampPlaylistCount([IntPtr]$Window, [int]$Expected, [int]$Timeout
 
 $action = [string]$data.action
 $window = Find-WinampWindow
-if ($action -ne 'status' -and $window -eq [IntPtr]::Zero) { $window = Ensure-WinampWindow }
+if ($action -ne 'status' -and $window -eq [IntPtr]::Zero) {
+  $window = Ensure-WinampWindow
+}
 if ($action -eq 'status' -and $window -eq [IntPtr]::Zero) {
   [ordered]@{ ok = $false; error = 'Winamp is not running.' } | ConvertTo-Json -Compress
   exit 0
@@ -113,7 +120,7 @@ switch ($action) {
     $afterCount = Wait-WinampPlaylistCount $window $items.Count 4500
     Add-BridgeLog "SYNC done: count=$afterCount"
     if ($afterCount -ne $items.Count) {
-      [ordered]@{ ok = $false; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; error = "Playlist sync mismatch: expected $($items.Count), actual $afterCount"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+      [ordered]@{ ok = $false; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; error = "Playlist sync mismatch"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
       exit 0
     }
     $index = [int]$data.playIndex
@@ -140,7 +147,7 @@ switch ($action) {
     $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $items.Count) 4500
     Add-BridgeLog "APPEND done: count=$afterCount"
     if ($afterCount -lt ($beforeCount + $items.Count)) {
-      [ordered]@{ ok = $false; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; error = "Playlist append mismatch: requested $($items.Count), added $($afterCount - $beforeCount)"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+      [ordered]@{ ok = $false; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; error = "Playlist append mismatch"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
       exit 0
     }
     [void][EasyMusicWinampNative]::Ipc($window, 0, 2)
@@ -148,30 +155,34 @@ switch ($action) {
   }
   'append-playlist' {
     $playlistPath = [string]$data.path
-    if (-not $playlistPath -or -not (Test-Path -LiteralPath $playlistPath)) { throw 'M3U playlist file to append not found.' }
+    if (-not $playlistPath -or -not (Test-Path -LiteralPath $playlistPath)) {
+      throw 'M3U playlist file to append not found.'
+    }
     $expectedCount = [Math]::Max(0, [int]$data.expectedCount)
     $beforeCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
     [void][EasyMusicWinampNative]::DropFiles($window, @($playlistPath))
-    Add-BridgeLog "M3U append(WM_DROPFILES): path=$playlistPath; expected=$expectedCount; before=$beforeCount"
+    Add-BridgeLog "M3U append: path=$playlistPath; expected=$expectedCount; before=$beforeCount"
     $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $expectedCount) 5000
     if ($afterCount -lt ($beforeCount + $expectedCount)) {
-      [ordered]@{ ok = $false; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; error = "M3U append mismatch: requested $expectedCount, added $($afterCount - $beforeCount)"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+      [ordered]@{ ok = $false; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; error = "M3U append mismatch"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
       exit 0
     }
     [ordered]@{ ok = $true; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
   }
   'open-playlist' {
     $playlistPath = [string]$data.path
-    if (-not $playlistPath -or -not (Test-Path -LiteralPath $playlistPath)) { throw 'Winamp M3U playlist file not found.' }
+    if (-not $playlistPath -or -not (Test-Path -LiteralPath $playlistPath)) {
+      throw 'Winamp M3U playlist file not found.'
+    }
     $expectedCount = [Math]::Max(0, [int]$data.expectedCount)
     [void][EasyMusicWinampNative]::Ipc($window, 0, 101)
     Start-Sleep -Milliseconds 100
     [void][EasyMusicWinampNative]::DropFiles($window, @($playlistPath))
-    Add-BridgeLog "M3U open(WM_DROPFILES): path=$playlistPath; expected=$expectedCount"
+    Add-BridgeLog "M3U open: path=$playlistPath; expected=$expectedCount"
     $count = Wait-WinampPlaylistCount $window $expectedCount 5000
     Add-BridgeLog "M3U loaded: expected=$expectedCount; actual=$count"
     if ($expectedCount -gt 0 -and $count -ne $expectedCount) {
-      [ordered]@{ ok = $false; count = $count; error = "M3U load mismatch: expected $expectedCount, actual $count"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+      [ordered]@{ ok = $false; count = $count; error = "M3U load mismatch"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
       exit 0
     }
     $playIndex = [int]$data.playIndex
@@ -193,3 +204,8 @@ switch ($action) {
   }
   'play' {
     $index = [int]$data.index
+    [void][EasyMusicWinampNative]::Ipc($window, $index, 121)
+    [void][EasyMusicWinampNative]::Ipc($window, 0, 102)
+    [ordered]@{ ok = $true; index = $index } | ConvertTo-Json -Compress
+  }
+  'pause' {
