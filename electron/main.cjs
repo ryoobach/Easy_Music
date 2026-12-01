@@ -177,8 +177,8 @@ async function buildWinampPlaylist(items) {
   const content = '\\uFEFF' + lines.join('\\r\\n') + '\\r\\n';
   return { content, count: written, requestedCount: valid.length, filePath: winampPlaylistPath(), filePath8: winampPlaylist8Path() };
 }
-function writeWinampPlaylistFiles(playlist) {
-  if (playlist.count === 0) {
+function writeWinampPlaylistFiles(playlist, allowEmpty = false) {
+  if (playlist.count === 0 && !allowEmpty) {
     const existing = [playlist.filePath, playlist.filePath8].some(file => fs.existsSync(file) && fs.statSync(file).size > 20);
     if (existing) return { preserved: true };
   }
@@ -189,7 +189,7 @@ function writeWinampPlaylistFiles(playlist) {
 ipcMain.handle('winamp:write-playlist', async (_event, payload = {}) => {
   try {
     const playlist = await buildWinampPlaylist(payload.items);
-    const writeResult = writeWinampPlaylistFiles(playlist);
+    const writeResult = writeWinampPlaylistFiles(playlist, Boolean(payload.allowEmpty));
     appendWinampDiagnostic('Winamp M3U/M3U8 재생목록 생성: 요청=' + playlist.requestedCount + '곡, 기록=' + playlist.count + '곡, 빈 목록 보호=' + Boolean(writeResult.preserved) + ', 경로=' + playlist.filePath + ', M3U8=' + playlist.filePath8);
     return { ok: true, count: playlist.count, requestedCount: playlist.requestedCount, path: playlist.filePath, path8: playlist.filePath8, preserved: writeResult.preserved };
   } catch (error) {
@@ -307,9 +307,11 @@ ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
     });
   } else if (additions.length) {
     const appendPlaylist = await buildWinampPlaylist(additions);
-    const appendPath = path.join(app.getPath('temp'), 'Easy_Music_Winamp_Append.m3u');
-    writePlaylistFileAtomic(appendPath, appendPlaylist.content);
-    result = await runWinampBridge({ action: 'append-playlist', path: appendPath, expectedCount: appendPlaylist.count });
+    if (appendPlaylist.count > 0) {
+      const appendPath = path.join(app.getPath('temp'), 'Easy_Music_Winamp_Append.m3u');
+      writePlaylistFileAtomic(appendPath, appendPlaylist.content);
+      result = await runWinampBridge({ action: 'append-playlist', path: appendPath, expectedCount: appendPlaylist.count });
+    }
   }
   if (!result?.ok) return result;
   winampQueueIds = ids;
