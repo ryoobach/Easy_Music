@@ -1394,12 +1394,23 @@ $("showWinampPlaylistWindow")?.addEventListener("click",async()=>{
   catch(error){playerMessage("Winamp PL 창 열기 실패: "+(error?.message||String(error)));}
 });
 $("appendWinampLivePlaylist")?.addEventListener("click",async()=>{
+  const button=$("appendWinampLivePlaylist");
+  if(button?.disabled)return;
   try{
-    const items=winampQueueItems();if(!items.length)throw new Error("추가할 곡이 없습니다.");
-    const result=await window.easyMusicNative?.winampAppendToLivePlaylist?.({items});
-    if(!result?.ok)throw new Error(result?.error||"Winamp PL 목록 추가에 실패했습니다.");
-    playerMessage("기존 Winamp PL 목록 끝에 " + result.count + "곡을 추가했습니다. 현재 재생은 중단하지 않았습니다.");
-  }catch(error){playerMessage("Winamp PL 추가 실패: "+(error?.message||String(error)));}
+    const items=winampQueueItems();
+    if(!items.length)throw new Error("현재 클립에 추가할 곡이 없습니다.");
+    if(!window.easyMusicNative?.winampAppendToLivePlaylist)throw new Error("Windows 앱의 Winamp 연결 기능을 찾을 수 없습니다. 앱을 최신 Windows 빌드로 실행해 주세요.");
+    if(button){button.disabled=true;button.textContent="PL에 추가 중…";}
+    playerMessage("현재 Winamp PL 목록을 유지하면서 " + items.length + "곡을 준비하고 있습니다.");
+    const result=await window.easyMusicNative.winampAppendToLivePlaylist({items});
+    if(!result?.ok)throw new Error(result?.error||"Winamp PL 목록 추가를 확인하지 못했습니다.");
+    playerMessage("완료: 기존 Winamp PL 목록 끝에 " + result.count + "곡을 추가했습니다. 현재 재생은 유지됩니다.");
+  }catch(error){
+    playerMessage("PL 추가 실패: "+(error?.message||String(error)));
+    recordDiagnosticLog("ERROR","현재 Winamp PL 추가 실패",error?.stack||error?.message||String(error));
+  }finally{
+    if(button){button.disabled=false;button.textContent="현재 곡들을 PL에 추가";}
+  }
 });
 $("playlistClose").addEventListener("click",closePlaylistPopup);
 $("playlistModal").addEventListener("click",event=>{if(event.target===$("playlistModal"))closePlaylistPopup()});
