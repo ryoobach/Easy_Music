@@ -36,23 +36,23 @@ public static class EasyMusicWinampNative {
         if (hwnd == IntPtr.Zero || paths == null || paths.Length == 0) return false;
         string joined = string.Join("\0", paths) + "\0\0";
         byte[] pathBytes = Encoding.Unicode.GetBytes(joined);
-        int headerSize = 20; // sizeof(DROPFILES)
+        int headerSize = 20;
         int totalSize = headerSize + pathBytes.Length;
-        IntPtr hGlobal = GlobalAlloc(0x0042, new UIntPtr((uint)totalSize)); // GHND
+        IntPtr hGlobal = GlobalAlloc(0x0042, new UIntPtr((uint)totalSize));
         if (hGlobal == IntPtr.Zero) return false;
         IntPtr ptr = GlobalLock(hGlobal);
         if (ptr == IntPtr.Zero) return false;
         try {
-            Marshal.WriteInt32(ptr, 0, headerSize); // pFiles offset
-            Marshal.WriteInt32(ptr, 4, 0);          // pt.x
-            Marshal.WriteInt32(ptr, 8, 0);          // pt.y
-            Marshal.WriteInt32(ptr, 12, 0);         // fNC
-            Marshal.WriteInt32(ptr, 16, 1);         // fWide = TRUE (Unicode)
+            Marshal.WriteInt32(ptr, 0, headerSize);
+            Marshal.WriteInt32(ptr, 4, 0);
+            Marshal.WriteInt32(ptr, 8, 0);
+            Marshal.WriteInt32(ptr, 12, 0);
+            Marshal.WriteInt32(ptr, 16, 1);
             Marshal.Copy(pathBytes, 0, IntPtr.Add(ptr, headerSize), pathBytes.Length);
         } finally {
             GlobalUnlock(hGlobal);
         }
-        return PostMessage(hwnd, 0x0233, hGlobal, IntPtr.Zero); // WM_DROPFILES
+        return PostMessage(hwnd, 0x0233, hGlobal, IntPtr.Zero);
     }
 }
 '@
@@ -71,14 +71,14 @@ function Find-WinampWindow {
 function Ensure-WinampWindow {
   $window = Find-WinampWindow
   if ($window -ne [IntPtr]::Zero) { return $window }
-  if (-not $data.winampPath -or -not (Test-Path -LiteralPath $data.winampPath)) { throw 'Winamp 실행 파일을 찾을 수 없습니다.' }
+  if (-not $data.winampPath -or -not (Test-Path -LiteralPath $data.winampPath)) { throw 'Winamp executable not found.' }
   Start-Process -FilePath $data.winampPath | Out-Null
   for ($attempt = 0; $attempt -lt 80; $attempt++) {
     Start-Sleep -Milliseconds 250
     $window = Find-WinampWindow
     if ($window -ne [IntPtr]::Zero) { return $window }
   }
-  throw 'Winamp 창이 제한 시간 안에 준비되지 않았습니다.'
+  throw 'Winamp window did not appear within timeout.'
 }
 
 function Wait-WinampPlaylistCount([IntPtr]$Window, [int]$Expected, [int]$TimeoutMilliseconds = 4500) {
@@ -95,7 +95,7 @@ $action = [string]$data.action
 $window = Find-WinampWindow
 if ($action -ne 'status' -and $window -eq [IntPtr]::Zero) { $window = Ensure-WinampWindow }
 if ($action -eq 'status' -and $window -eq [IntPtr]::Zero) {
-  [ordered]@{ ok = $false; error = 'Winamp가 실행 중이 아닙니다.' } | ConvertTo-Json -Compress
+  [ordered]@{ ok = $false; error = 'Winamp is not running.' } | ConvertTo-Json -Compress
   exit 0
 }
 
@@ -103,7 +103,7 @@ switch ($action) {
   'sync' {
     $items = @($data.items)
     $beforeCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
-    Add-BridgeLog "SYNC 시작: 요청 곡 수=$($items.Count), 기존 Winamp 목록=$beforeCount"
+    Add-BridgeLog "SYNC start: requested=$($items.Count), existing=$beforeCount"
     [void][EasyMusicWinampNative]::Ipc($window, 0, 101)
     Start-Sleep -Milliseconds 100
     $urls = @($items | ForEach-Object { [string]$_.url } | Where-Object { $_ })
@@ -111,9 +111,9 @@ switch ($action) {
       [void][EasyMusicWinampNative]::DropFiles($window, $urls)
     }
     $afterCount = Wait-WinampPlaylistCount $window $items.Count 4500
-    Add-BridgeLog "SYNC 완료: Winamp 목록 곡 수=$afterCount"
+    Add-BridgeLog "SYNC done: count=$afterCount"
     if ($afterCount -ne $items.Count) {
-      [ordered]@{ ok = $false; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; error = "Winamp 목록 검증 실패: 요청 $($items.Count)곡, 실제 $afterCount곡"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+      [ordered]@{ ok = $false; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; error = "Playlist sync mismatch: expected $($items.Count), actual $afterCount"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
       exit 0
     }
     $index = [int]$data.playIndex
@@ -132,15 +132,15 @@ switch ($action) {
   'append' {
     $items = @($data.items)
     $beforeCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
-    Add-BridgeLog "APPEND 시작: 요청 곡 수=$($items.Count), 기존 Winamp 목록=$beforeCount"
+    Add-BridgeLog "APPEND start: requested=$($items.Count), existing=$beforeCount"
     $urls = @($items | ForEach-Object { [string]$_.url } | Where-Object { $_ })
     if ($urls.Count -gt 0) {
       [void][EasyMusicWinampNative]::DropFiles($window, $urls)
     }
     $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $items.Count) 4500
-    Add-BridgeLog "APPEND 완료: Winamp 목록 곡 수=$afterCount"
+    Add-BridgeLog "APPEND done: count=$afterCount"
     if ($afterCount -lt ($beforeCount + $items.Count)) {
-      [ordered]@{ ok = $false; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; error = "Winamp 목록 검증 실패: 추가 요청 $($items.Count)곡, 실제 증가 $($afterCount - $beforeCount)곡"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+      [ordered]@{ ok = $false; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; error = "Playlist append mismatch: requested $($items.Count), added $($afterCount - $beforeCount)"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
       exit 0
     }
     [void][EasyMusicWinampNative]::Ipc($window, 0, 2)
@@ -148,30 +148,30 @@ switch ($action) {
   }
   'append-playlist' {
     $playlistPath = [string]$data.path
-    if (-not $playlistPath -or -not (Test-Path -LiteralPath $playlistPath)) { throw '추가할 M3U 재생목록 파일을 찾을 수 없습니다.' }
+    if (-not $playlistPath -or -not (Test-Path -LiteralPath $playlistPath)) { throw 'M3U playlist file to append not found.' }
     $expectedCount = [Math]::Max(0, [int]$data.expectedCount)
     $beforeCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
     [void][EasyMusicWinampNative]::DropFiles($window, @($playlistPath))
-    Add-BridgeLog "M3U 뒤에 추가(WM_DROPFILES): path=$playlistPath; 요청 곡 수=$expectedCount; 기존 목록=$beforeCount"
+    Add-BridgeLog "M3U append(WM_DROPFILES): path=$playlistPath; expected=$expectedCount; before=$beforeCount"
     $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $expectedCount) 5000
     if ($afterCount -lt ($beforeCount + $expectedCount)) {
-      [ordered]@{ ok = $false; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; error = "Winamp 목록 추가 확인 실패: 요청 $expectedCount곡, 실제 증가 $($afterCount - $beforeCount)곡"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+      [ordered]@{ ok = $false; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; error = "M3U append mismatch: requested $expectedCount, added $($afterCount - $beforeCount)"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
       exit 0
     }
     [ordered]@{ ok = $true; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
   }
   'open-playlist' {
     $playlistPath = [string]$data.path
-    if (-not $playlistPath -or -not (Test-Path -LiteralPath $playlistPath)) { throw 'Winamp M3U 재생목록 파일을 찾을 수 없습니다.' }
+    if (-not $playlistPath -or -not (Test-Path -LiteralPath $playlistPath)) { throw 'Winamp M3U playlist file not found.' }
     $expectedCount = [Math]::Max(0, [int]$data.expectedCount)
     [void][EasyMusicWinampNative]::Ipc($window, 0, 101)
     Start-Sleep -Milliseconds 100
     [void][EasyMusicWinampNative]::DropFiles($window, @($playlistPath))
-    Add-BridgeLog "M3U 파일 전달(WM_DROPFILES): path=$playlistPath; 기대 곡 수=$expectedCount"
+    Add-BridgeLog "M3U open(WM_DROPFILES): path=$playlistPath; expected=$expectedCount"
     $count = Wait-WinampPlaylistCount $window $expectedCount 5000
-    Add-BridgeLog "M3U 로드 확인: 기대 곡 수=$expectedCount; 실제 Winamp 목록=$count"
+    Add-BridgeLog "M3U loaded: expected=$expectedCount; actual=$count"
     if ($expectedCount -gt 0 -and $count -ne $expectedCount) {
-      [ordered]@{ ok = $false; count = $count; error = "M3U 목록 로드 실패: 기대 $expectedCount곡, 실제 $count곡"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+      [ordered]@{ ok = $false; count = $count; error = "M3U load mismatch: expected $expectedCount, actual $count"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
       exit 0
     }
     $playIndex = [int]$data.playIndex
@@ -191,3 +191,5 @@ switch ($action) {
     [void][EasyMusicWinampNative]::Ipc($window, 0, 2)
     [ordered]@{ ok = $true; action = 'show-playlist-window'; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
   }
+  'play' {
+    $index = [int]$data.index
