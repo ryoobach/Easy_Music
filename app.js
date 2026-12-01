@@ -1352,6 +1352,14 @@ $("showWinampPlaylistWindow")?.addEventListener("click",async()=>{
   try{const result=await window.easyMusicNative?.winampShowPlaylistWindow?.();if(!result?.ok)throw new Error(result?.error||"Winamp PL 창을 열지 못했습니다.");playerMessage("현재 Winamp의 PL 재생목록 창을 표시했습니다. 기존 재생목록은 유지됩니다.");}
   catch(error){playerMessage("Winamp PL 창 열기 실패: "+(error?.message||String(error)));}
 });
+$("appendWinampLivePlaylist")?.addEventListener("click",async()=>{
+  try{
+    const items=winampQueueItems();if(!items.length)throw new Error("추가할 곡이 없습니다.");
+    const result=await window.easyMusicNative?.winampAppendToLivePlaylist?.({items});
+    if(!result?.ok)throw new Error(result?.error||"Winamp PL 목록 추가에 실패했습니다.");
+    playerMessage("기존 Winamp PL 목록 끝에 " + result.count + "곡을 추가했습니다. 현재 재생은 중단하지 않았습니다.");
+  }catch(error){playerMessage("Winamp PL 추가 실패: "+(error?.message||String(error)));}
+});
 $("playlistClose").addEventListener("click",closePlaylistPopup);
 $("playlistModal").addEventListener("click",event=>{if(event.target===$("playlistModal"))closePlaylistPopup()});
 $("playPauseToggle").addEventListener("click",()=>{
