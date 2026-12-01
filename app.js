@@ -814,6 +814,7 @@ function createYoutubePlayer(){
   if(!youtubeApiReady||!pendingVideoId||youtubePlayer)return;
   const id=pendingVideoId;pendingVideoId=null;
   $("youtubePlayerWrap").classList.remove("hidden");
+  requestAnimationFrame(()=>clampVideoWindow());
   youtubePlayer=new YT.Player("youtubePlayer",{
     width:"100%",height:"100%",videoId:id,
     playerVars:{playsinline:1,rel:0,controls:1,fs:1,origin:window.location.origin,widget_referrer:window.location.href},
@@ -885,6 +886,7 @@ function startYoutubeVideo(id,autoPlay=false,startSeconds=0){
   pendingAutoPlay=Boolean(autoPlay);
   pendingStartSeconds=Math.max(0,Number(startSeconds)||0);
   $("youtubePlayerWrap").classList.remove("hidden");
+  requestAnimationFrame(()=>clampVideoWindow());
   if(youtubePlayer&&youtubePlayer.loadVideoById){
     const video={videoId:id,startSeconds:pendingStartSeconds};
     if(autoPlay){
