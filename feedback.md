@@ -1188,3 +1188,20 @@
 - 최종 커밋의 Windows x64 ZIP 및 Android APK 빌드가 성공했다: [Easy Music Android and Windows x64 46592685796](https://github.com/ryoobach/Easy_Music/actions/runs/46592685796), artifacts `Easy_Music_Windows_x64_v1.72`, `Easy_Music_Android_v1.72` 업로드 확인. Windows x64 패키징, 외부 Winamp 브리지 리소스 검사, SHA-256 생성 및 업로드가 모두 통과했다.
 - 웹, Windows x64, Android APK 세 산출물의 성공 상태와 artifact 업로드를 확인해 v1.72 빌드를 성공으로 확정한다.
 - 일반 Winamp의 실제 AAC 소리 출력, WACUP 드래그앤드롭, M3U/M3U8 전체 곡 수 일치 여부는 사용자 PC 실기기 테스트 대기.
+
+
+## 2026-12-01 — Easy Music v1.73: 노래 검색 창 진단 로그 복사
+
+### 사용자 요청
+- 노래 검색 창에서도 진단 로그를 바로 복사할 수 있도록 한다.
+
+### 구현 내용
+- 노래 검색 창 상단 도구 영역에 '로그 복사' 버튼과 복사 상태 표시를 추가한다.
+- 기존 진단 로그 복사 기능을 공용화해 메인 화면과 노래 검색 창에서 동일한 전체 세션 로그를 복사한다.
+- 검색 시작, 검색 서버별 실패, 페이지별 응답 및 누적 결과 수, 검색 완료/실패, 검색 결과를 현재 클립에 추가한 곡 수와 중복 제외 수를 진단 로그에 기록한다.
+- 클립, 사용자 설정, 검색 기록, 재생 큐, Winamp/WACUP 연동, Android 앱 ID는 변경하지 않는다.
+- 앱 표시 버전, package.json, 웹/Android/Windows x64 빌드 산출물 버전을 1.73으로 통일한다.
+
+### 검증 기준
+- JavaScript 구문 검사, manifest JSON 검사, Windows PowerShell 브리지 검사, 웹 ZIP, Android APK, Windows x64 ZIP 및 SHA-256 artifact 업로드를 GitHub Actions에서 확인한다.
+- 노래 검색 창의 '로그 복사' 버튼을 눌러 검색 과정과 검색 오류가 포함된 진단 로그가 클립보드에 복사되는지 사용자 PC에서 확인한다.
