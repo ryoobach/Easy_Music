@@ -1459,3 +1459,11 @@
 - v1.82 첫 실행(46770309462)은 Windows PowerShell 5.1 구문 검사에서 실패했다. 원인은 새로 추가한 한국어 진단 문자열이 UTF-8 BOM 없이 저장되어 Windows PowerShell 5.1에서 ANSI로 잘못 해석된 것이다.
 - 기존 브리지 파일의 UTF-8 BOM을 보존하고, workflow의 BOM 검사를 다시 활성화한다. PowerShell 5.1 구문 검사를 통과한 뒤에만 의존성 설치와 패키징을 진행한다.
 - 버전은 성공 빌드 전까지 계속 1.82로 유지한다.
+
+
+### v1.82 Windows x64 빌드 결과
+- GitHub Actions 실행 46770557681 성공.
+- Windows PowerShell 5.1 브리지 구문 검사, npm 의존성 설치, 자산 준비, Windows x64 ZIP 패키징, 패키지 내 Winamp 브리지 및 FFmpeg 포함 검사, SHA-256 생성, artifact 업로드가 모두 통과했다.
+- Artifact: `Easy_Music_Windows_x64_v1.82` (ZIP 및 SHA-256 포함, 142,307,906 bytes).
+- Android 및 웹 빌드는 실행하지 않았다.
+- Winamp 5.9.2/WACUP에서의 실제 드래그와 기존 PL 뒤 추가 동작은 사용자 PC 확인 대상으로 남긴다.
