@@ -300,11 +300,22 @@ ipcMain.handle('winamp:append-to-live-playlist', async (_event, payload = {}) =>
   try {
     const source = Array.isArray(payload.items) ? payload.items : [];
     if (!source.length) return { ok: false, error: '추가할 곡이 없습니다.' };
+    appendWinampDiagnostic('현재 Winamp PL 추가 준비 시작: 요청=' + source.length + '곡');
     const playlist = await buildWinampPlaylist(source);
     if (!playlist.prepared.length) return { ok: false, error: 'Winamp에서 재생할 MP3를 준비하지 못했습니다.', failed: playlist.failed };
-    const result = await runWinampBridge({ action: 'append', items: playlist.prepared });
-    appendWinampDiagnostic('현재 Winamp PL 목록에 곡 추가: 요청=' + playlist.requestedCount + ', 준비=' + playlist.count + ', 추가=' + Boolean(result?.ok));
-    return { ...result, count: playlist.count, failed: playlist.failed };
+    // Append the generated M3U as a playlist ("thing") with a NULL title.
+    // This is the same Winamp IPC route used by the proven open-playlist flow,
+    // but does not clear the current live Playlist Editor contents.
+    const writeResult = writeWinampPlaylistFiles(playlist);
+    const result = await runWinampBridge({
+      action: 'append-playlist',
+      path: playlist.filePath,
+      expectedCount: playlist.count
+    });
+    appendWinampDiagnostic('현재 Winamp PL 목록에 M3U 추가: 요청=' + playlist.requestedCount + ', 준비=' + playlist.count +
+      ', 기존 목록=' + (result?.beforeCount ?? '미확인') + ', 추가 후=' + (result?.afterCount ?? '미확인') +
+      ', 파일=' + playlist.filePath + ', 수정=' + (writeResult.modifiedAt || '미확인') + ', 성공=' + Boolean(result?.ok));
+    return { ...result, count: playlist.count, failed: playlist.failed, path: playlist.filePath };
   } catch (error) {
     appendWinampDiagnostic('현재 Winamp PL 목록 추가 실패: ' + String(error.message || error));
     return { ok: false, error: String(error.message || error) };
