@@ -2,43 +2,22 @@
 $ErrorActionPreference = 'Stop'
 $script:bridgeLogs = [System.Collections.Generic.List[string]]::new()
 function Add-BridgeLog([string]$Message) { $script:bridgeLogs.Add((Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff') + ' ' + $Message) }
-# Winamp IPC_ENQUEUEFILEW (Unicode playlist entry) uses command value 1100.
+
 $data = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Payload)) | ConvertFrom-Json
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public static class EasyMusicWinampNative {
-    [StructLayout(LayoutKind.Sequential)]
-    public struct EnqueueFileWithMetaStructW {
-        public IntPtr filename;
-        public IntPtr title;
-        public int length;
-    }
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern IntPtr FindWindow(string className, string windowName);
     [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode)]
     public static extern IntPtr SendMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
     public static int Ipc(IntPtr hwnd, int wParam, int command) {
-        // SendMessage returns pointer-sized LRESULT. Winamp IPC values are 32-bit; preserve the low 32 bits without IntPtr.ToInt32() overflow on x64.
         return unchecked((int)SendMessage(hwnd, 0x0400, new IntPtr(wParam), new IntPtr(command)).ToInt64());
-    }
-    public static long Enqueue(IntPtr hwnd, string url, string title, int length) {
-        IntPtr filePtr = Marshal.StringToHGlobalUni(url);
-        IntPtr titlePtr = title == null ? IntPtr.Zero : Marshal.StringToHGlobalUni(title);
-        IntPtr structPtr = IntPtr.Zero;
-        try {
-            EnqueueFileWithMetaStructW item = new EnqueueFileWithMetaStructW();
-            item.filename = filePtr; item.title = titlePtr; item.length = length;
-            structPtr = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(EnqueueFileWithMetaStructW)));
-            Marshal.StructureToPtr(item, structPtr, false);
-            return SendMessage(hwnd, 0x0400, structPtr, new IntPtr(1100)).ToInt64();
-        } finally {
-            if (structPtr != IntPtr.Zero) Marshal.FreeHGlobal(structPtr);
-            Marshal.FreeHGlobal(filePtr); if (titlePtr != IntPtr.Zero) Marshal.FreeHGlobal(titlePtr);
-        }
     }
 }
 '@
+
 function Find-WinampWindow {
   $window = [EasyMusicWinampNative]::FindWindow('Winamp v1.x', $null)
   if ($window -eq [IntPtr]::Zero) { $window = [EasyMusicWinampNative]::FindWindow($null, 'Winamp') }
@@ -49,6 +28,7 @@ function Find-WinampWindow {
   }
   return $window
 }
+
 function Ensure-WinampWindow {
   $window = Find-WinampWindow
   if ($window -ne [IntPtr]::Zero) { return $window }
@@ -61,15 +41,22 @@ function Ensure-WinampWindow {
   }
   throw 'Winamp 창이 제한 시간 안에 준비되지 않았습니다.'
 }
-function Wait-WinampPlaylistCount([IntPtr]$Window, [int]$Expected, [int]$TimeoutMilliseconds = 2000) {
+
+function Invoke-WinampAdd([string]$TargetPath) {
+  $escaped = $TargetPath.Replace('"', '""')
+  Start-Process -FilePath $data.winampPath -ArgumentList @('/ADD', "`"$escaped`"") -WindowStyle Hidden
+}
+
+function Wait-WinampPlaylistCount([IntPtr]$Window, [int]$Expected, [int]$TimeoutMilliseconds = 3500) {
   $deadline = [DateTime]::UtcNow.AddMilliseconds($TimeoutMilliseconds)
   $actual = [EasyMusicWinampNative]::Ipc($Window, 0, 124)
   while ($actual -lt $Expected -and [DateTime]::UtcNow -lt $deadline) {
-    Start-Sleep -Milliseconds 100
+    Start-Sleep -Milliseconds 120
     $actual = [EasyMusicWinampNative]::Ipc($Window, 0, 124)
   }
   return $actual
 }
+
 $action = [string]$data.action
 $window = Find-WinampWindow
 if ($action -ne 'status' -and $window -eq [IntPtr]::Zero) { $window = Ensure-WinampWindow }
@@ -77,18 +64,22 @@ if ($action -eq 'status' -and $window -eq [IntPtr]::Zero) {
   [ordered]@{ ok = $false; error = 'Winamp가 실행 중이 아닙니다.' } | ConvertTo-Json -Compress
   exit 0
 }
+
 switch ($action) {
   'sync' {
     $items = @($data.items)
     $beforeCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
     Add-BridgeLog "SYNC 시작: 요청 곡 수=$($items.Count), 기존 Winamp 목록=$beforeCount"
     [void][EasyMusicWinampNative]::Ipc($window, 0, 101)
+    Start-Sleep -Milliseconds 100
     foreach ($item in $items) {
-      $title = [string]$item.title
-      $result = [EasyMusicWinampNative]::Enqueue($window, [string]$item.url, $title, [int]$item.length)
-      Add-BridgeLog "곡 전달 호출: title=$title; length=$([int]$item.length); IPC 결과=$result"
+      $url = [string]$item.url
+      if ($url) {
+        Invoke-WinampAdd $url
+        Add-BridgeLog "곡 전달(/ADD): title=$([string]$item.title)"
+      }
     }
-    $afterCount = Wait-WinampPlaylistCount $window $items.Count 2000
+    $afterCount = Wait-WinampPlaylistCount $window $items.Count 4000
     Add-BridgeLog "SYNC 완료: Winamp 목록 곡 수=$afterCount"
     if ($afterCount -ne $items.Count) {
       [ordered]@{ ok = $false; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; error = "Winamp 목록 검증 실패: 요청 $($items.Count)곡, 실제 $afterCount곡"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
@@ -112,11 +103,13 @@ switch ($action) {
     $beforeCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
     Add-BridgeLog "APPEND 시작: 요청 곡 수=$($items.Count), 기존 Winamp 목록=$beforeCount"
     foreach ($item in $items) {
-      $title = [string]$item.title
-      $result = [EasyMusicWinampNative]::Enqueue($window, [string]$item.url, $title, [int]$item.length)
-      Add-BridgeLog "곡 추가 호출: title=$title; length=$([int]$item.length); IPC 결과=$result"
+      $url = [string]$item.url
+      if ($url) {
+        Invoke-WinampAdd $url
+        Add-BridgeLog "곡 추가(/ADD): title=$([string]$item.title)"
+      }
     }
-    $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $items.Count) 2000
+    $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $items.Count) 4000
     Add-BridgeLog "APPEND 완료: Winamp 목록 곡 수=$afterCount"
     if ($afterCount -lt ($beforeCount + $items.Count)) {
       [ordered]@{ ok = $false; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; error = "Winamp 목록 검증 실패: 추가 요청 $($items.Count)곡, 실제 증가 $($afterCount - $beforeCount)곡"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
@@ -131,8 +124,8 @@ switch ($action) {
     if (-not $playlistPath -or -not (Test-Path -LiteralPath $playlistPath)) { throw '추가할 M3U 재생목록 파일을 찾을 수 없습니다.' }
     $expectedCount = [Math]::Max(0, [int]$data.expectedCount)
     $beforeCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
-    $result = [EasyMusicWinampNative]::Enqueue($window, $playlistPath, $null, -1)
-    Add-BridgeLog "M3U 뒤에 추가: path=$playlistPath; IPC 결과=$result; 요청 곡 수=$expectedCount; 기존 목록=$beforeCount"
+    Invoke-WinampAdd $playlistPath
+    Add-BridgeLog "M3U 뒤에 추가(/ADD): path=$playlistPath; 요청 곡 수=$expectedCount; 기존 목록=$beforeCount"
     $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $expectedCount) 5000
     if ($afterCount -lt ($beforeCount + $expectedCount)) {
       [ordered]@{ ok = $false; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; error = "Winamp 목록 추가 확인 실패: 요청 $expectedCount곡, 실제 증가 $($afterCount - $beforeCount)곡"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
@@ -145,9 +138,9 @@ switch ($action) {
     if (-not $playlistPath -or -not (Test-Path -LiteralPath $playlistPath)) { throw 'Winamp M3U 재생목록 파일을 찾을 수 없습니다.' }
     $expectedCount = [Math]::Max(0, [int]$data.expectedCount)
     [void][EasyMusicWinampNative]::Ipc($window, 0, 101)
-    # NULL title marks this as a playlist ("thing"), not a media file.
-    $result = [EasyMusicWinampNative]::Enqueue($window, $playlistPath, $null, -1)
-    Add-BridgeLog "M3U 파일 전달(제목 NULL): path=$playlistPath; IPC 결과=$result; 기대 곡 수=$expectedCount"
+    Start-Sleep -Milliseconds 100
+    Invoke-WinampAdd $playlistPath
+    Add-BridgeLog "M3U 파일 전달(/ADD): path=$playlistPath; 기대 곡 수=$expectedCount"
     $count = Wait-WinampPlaylistCount $window $expectedCount 5000
     Add-BridgeLog "M3U 로드 확인: 기대 곡 수=$expectedCount; 실제 Winamp 목록=$count"
     if ($expectedCount -gt 0 -and $count -ne $expectedCount) {
@@ -200,11 +193,11 @@ switch ($action) {
   'status' {
     $state = [EasyMusicWinampNative]::Ipc($window, 0, 104)
     $index = [EasyMusicWinampNative]::Ipc($window, 0, 125)
+    $total = [EasyMusicWinampNative]::Ipc($window, 0, 124)
     $volume = [EasyMusicWinampNative]::Ipc($window, -666, 122)
     $positionMilliseconds = [EasyMusicWinampNative]::Ipc($window, 0, 105)
-    # IPC_GETOUTPUTTIME (mode 0) returns milliseconds, while the renderer seeks in seconds.
     $positionSeconds = [Math]::Max(0, [double]$positionMilliseconds / 1000.0)
-    [ordered]@{ ok = $true; playing = ($state -eq 1); paused = ($state -eq 3); index = $index; volume = $volume; positionSeconds = $positionSeconds } | ConvertTo-Json -Compress
+    [ordered]@{ ok = $true; playing = ($state -eq 1); paused = ($state -eq 3); index = $index; total = $total; volume = $volume; positionSeconds = $positionSeconds } | ConvertTo-Json -Compress
   }
   default { throw "지원하지 않는 Winamp 작업입니다: $action" }
 }

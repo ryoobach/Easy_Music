@@ -1,10 +1,10 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, nativeImage } = require('electron');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
-const { execFile, execFileSync } = require('node:child_process');
+const { execFile, execFileSync, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
 
@@ -71,7 +71,6 @@ function findWinampPath() {
   return candidates.find(candidate => candidate && fs.existsSync(candidate)) || null;
 }
 
-
 const winampAudioDownloads = new Map();
 function winampAudioCacheDir() { return path.join(app.getPath('userData'), 'WinampAudio'); }
 function winampAudioFilePath(videoId, title) {
@@ -89,7 +88,6 @@ async function ensureWinampAudioFile(videoId, title = 'YouTube 음악') {
   const directory = winampAudioCacheDir();
   fs.mkdirSync(directory, { recursive: true });
   const filePath = winampAudioFilePath(videoId, title);
-  const legacyPath = path.join(directory, videoId + '.m4a');
   const findCachedFile = () => {
     try {
       const names = fs.readdirSync(directory);
@@ -183,8 +181,7 @@ async function ensureWinampMp3File(videoId, title = 'YouTube 음악') {
     throw error;
   }
 }
-// Winamp and WACUP keep their unsaved/default Playlist Editor list in the shared Roaming profile.
-// Write directly to these canonical files; never create a second Easy Music-named persistent playlist.
+
 function winampDefaultPlaylistDirectory() {
   const roaming = process.env.APPDATA || path.join(require('node:os').homedir(), 'AppData', 'Roaming');
   return path.join(roaming, 'Winamp');
@@ -199,7 +196,7 @@ function wacupPlaylistPath() { return path.join(wacupDefaultPlaylistDirectory(),
 function wacupPlaylist8Path() { return path.join(wacupDefaultPlaylistDirectory(), 'winamp.m3u8'); }
 function winampAudioStreamUrl(videoId) {
   if (!appUrl) throw new Error('로컬 오디오 서버가 아직 준비되지 않았습니다.');
-  return new URL('/winamp-audio/' + encodeURIComponent(videoId) + '.m4a', appUrl).toString();
+  return new URL('/winamp-audio/' + encodeURIComponent(videoId) + '.mp3', appUrl).toString();
 }
 function writePlaylistFileAtomic(filePath, content) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
@@ -262,6 +259,7 @@ function writeWinampPlaylistFiles(playlist, allowEmpty = false) {
   const stat = fs.statSync(playlist.filePath);
   return { preserved: false, modifiedAt: stat.mtime.toISOString(), mtimeMs: stat.mtimeMs, sizeBytes: stat.size, m3uCount: verification[0].m3uCount, m3u8Count: verification[0].m3u8Count, identical: verification.every(item => item.identical), targets, verification };
 }
+
 ipcMain.handle('winamp:write-playlist', async (_event, payload = {}) => {
   try {
     const playlist = await buildWinampPlaylist(payload.items);
@@ -276,37 +274,47 @@ ipcMain.handle('winamp:write-playlist', async (_event, payload = {}) => {
 });
 ipcMain.on('winamp:drag-playlist-sync', (event, payload = {}) => {
   try {
-    if (process.platform !== 'win32') throw new Error('WACUP 드래그 전달은 Windows 앱에서만 사용할 수 있습니다.');
+    if (process.platform !== 'win32') throw new Error('Winamp/WACUP 드래그 전달은 Windows 앱에서만 사용할 수 있습니다.');
     const items = (Array.isArray(payload.items) ? payload.items : []).slice(0, 500);
     if (!items.length) throw new Error('끌어다 놓을 곡이 없습니다.');
     const cacheDir = winampAudioCacheDir();
+    fs.mkdirSync(cacheDir, { recursive: true });
     const entries = [];
     for (const item of items) {
       const id = String(item?.id || '');
       if (!/^[A-Za-z0-9_-]{11}$/.test(id)) continue;
       let cachedPath = winampMp3FilePath(id, item.title);
-      if (!fs.existsSync(cachedPath)) cachedPath = winampAudioFilePath(id, item.title);
       if (!fs.existsSync(cachedPath)) {
-        const legacyName = fs.readdirSync(cacheDir).find(name => name === id + '.m4a' || name.endsWith(' [' + id + '].m4a'));
-        cachedPath = legacyName ? path.join(cacheDir, legacyName) : '';
+        try {
+          const legacyName = fs.readdirSync(cacheDir).find(name => name === id + '.mp3' || name.endsWith(' [' + id + '].mp3'));
+          cachedPath = legacyName ? path.join(cacheDir, legacyName) : '';
+        } catch { cachedPath = ''; }
       }
-      // A missing cache is served by the local AAC bridge URL in the drag M3U.
       const title = String(item.title || 'YouTube 음악').replace(/[\r\n\0]/g, ' ').slice(0, 240);
       const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
       const dragSource = cachedPath && fs.existsSync(cachedPath) ? cachedPath : winampAudioStreamUrl(id);
       entries.push('#EXTINF:' + duration + ',' + title, dragSource);
     }
     if (!entries.length) throw new Error('유효한 곡을 찾지 못했습니다.');
-    const dragDirectory = fs.mkdtempSync(path.join(app.getPath('temp'), 'EasyMusic-WACUP-'));
-    const dragPath = path.join(dragDirectory, 'Easy_Music_WACUP_Drag.m3u');
+    const dragDirectory = path.join(app.getPath('temp'), 'EasyMusic-Drag');
+    fs.mkdirSync(dragDirectory, { recursive: true });
+    const dragPath = path.join(dragDirectory, 'Easy_Music_Drag_' + Date.now() + '.m3u');
     fs.writeFileSync(dragPath, '\uFEFF' + ['#EXTM3U', ...entries].join('\r\n') + '\r\n', 'utf8');
-    const iconPath = path.join(__dirname, '..', 'assets', 'app-icon.png');
-    event.sender.startDrag({ file: dragPath, icon: iconPath });
+
+    const iconCandidates = [
+      path.join(appRoot, 'assets', 'app-icon.png'),
+      path.join(appRoot, 'assets', 'our-icon.png'),
+      path.join(appRoot, 'assets', 'icon.ico')
+    ];
+    const validIconPath = iconCandidates.find(p => fs.existsSync(p));
+    const dragIcon = validIconPath ? nativeImage.createFromPath(validIconPath) : nativeImage.createEmpty();
+
+    event.sender.startDrag({ file: dragPath, icon: dragIcon });
     const count = entries.length / 2;
-    appendWinampDiagnostic('WACUP 드래그 재생목록 준비: 곡 수=' + count + ', 경로=' + dragPath);
+    appendWinampDiagnostic('Winamp/WACUP 드래그 재생목록 준비 완료: 곡 수=' + count + ', 경로=' + dragPath);
     event.returnValue = { ok: true, count };
   } catch (error) {
-    appendWinampDiagnostic('WACUP 드래그 전달 실패: ' + String(error.message || error));
+    appendWinampDiagnostic('Winamp/WACUP 드래그 전달 실패: ' + String(error.message || error));
     event.returnValue = { ok: false, error: String(error.message || error) };
   }
 });
@@ -325,19 +333,17 @@ ipcMain.handle('winamp:append-to-live-playlist', async (_event, payload = {}) =>
     appendWinampDiagnostic('현재 Winamp PL 추가 준비 시작: 요청=' + source.length + '곡');
     const playlist = await buildWinampPlaylist(source);
     if (!playlist.prepared.length) return { ok: false, error: 'Winamp에서 재생할 MP3를 준비하지 못했습니다.', failed: playlist.failed };
-    // Append the generated M3U as a playlist ("thing") with a NULL title.
-    // This is the same Winamp IPC route used by the proven open-playlist flow,
-    // but does not clear the current live Playlist Editor contents.
-    const writeResult = writeWinampPlaylistFiles(playlist);
+    const tempAppendPath = path.join(app.getPath('temp'), 'Easy_Music_Live_Append_' + Date.now() + '.m3u');
+    writePlaylistFileAtomic(tempAppendPath, playlist.content);
     const result = await runWinampBridge({
       action: 'append-playlist',
-      path: playlist.filePath,
+      path: tempAppendPath,
       expectedCount: playlist.count
     });
-    appendWinampDiagnostic('현재 Winamp PL 목록에 기본 M3U 추가: 요청=' + playlist.requestedCount + ', 준비=' + playlist.count +
+    appendWinampDiagnostic('현재 Winamp PL 목록 끝에 추가: 요청=' + playlist.requestedCount + ', 준비=' + playlist.count +
       ', 기존 목록=' + (result?.beforeCount ?? '미확인') + ', 추가 후=' + (result?.afterCount ?? '미확인') +
-      ', 파일=' + playlist.filePath + ', 수정=' + (writeResult.modifiedAt || '미확인') + ', 성공=' + Boolean(result?.ok));
-    return { ...result, count: playlist.count, failed: playlist.failed, path: playlist.filePath };
+      ', 성공=' + Boolean(result?.ok));
+    return { ...result, count: playlist.count, failed: playlist.failed, path: tempAppendPath };
   } catch (error) {
     appendWinampDiagnostic('현재 Winamp PL 목록 추가 실패: ' + String(error.message || error));
     return { ok: false, error: String(error.message || error) };
@@ -366,9 +372,6 @@ async function runWinampBridge(data) {
   }
   const payload = Buffer.from(JSON.stringify({ ...data, winampPath }), 'utf8').toString('base64');
   try {
-    // Invoke the script through a guarded PowerShell command so terminating script
-    // errors are returned as structured JSON instead of disappearing into stderr.
-    // This also forces UTF-8 for redirected output from Windows PowerShell 5.1.
     const quotedScriptPath = winampBridgePath.replace(/'/g, "''");
     const command = "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false); try { & '" +
       quotedScriptPath + "' -Payload '" + payload +
@@ -395,8 +398,6 @@ ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
     winampQueueIds.some((id, index) => ids[index] !== id);
   const additions = replace ? items : items.slice(winampQueueIds.length);
 
-  // Use the same classic M3U route that users can open manually. Winamp's
-  // IPC_ENQUEUEFILEW treats a path as a playlist only when its title pointer is NULL.
   const playlist = await buildWinampPlaylist(items);
   const writeResult = writeWinampPlaylistFiles(playlist);
   appendWinampDiagnostic('Winamp 기본 PL(winamp.m3u / winamp.m3u8) 갱신: 요청=' + playlist.requestedCount + '곡, 기록=' + playlist.count + '곡, HTTP 대체=' + playlist.fallbackCount + '곡, 수정=' + (writeResult.modifiedAt || '미확인'));
@@ -413,7 +414,7 @@ ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
   } else if (additions.length) {
     const appendPlaylist = await buildWinampPlaylist(additions);
     if (appendPlaylist.count > 0) {
-      const appendPath = path.join(app.getPath('temp'), 'Easy_Music_Winamp_Append.m3u');
+      const appendPath = path.join(app.getPath('temp'), 'Easy_Music_Winamp_Append_' + Date.now() + '.m3u');
       writePlaylistFileAtomic(appendPath, appendPlaylist.content);
       result = await runWinampBridge({ action: 'append-playlist', path: appendPath, expectedCount: appendPlaylist.count });
     }
@@ -443,50 +444,92 @@ ipcMain.handle('winamp:read-log', async () => {
 });
 
 async function handleWinampAudio(req, res, videoId) {
-  appendWinampDiagnostic("오디오 스트림 요청 시작: id=" + videoId + ", method=" + req.method + (req.headers.range ? ", range=" + req.headers.range : ""));
+  appendWinampDiagnostic("오디오 스트림 요청 시작: id=" + videoId + ", method=" + req.method);
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
     res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Invalid video id');
     return;
   }
-  let lastError = 'Winamp에서 재생할 수 있는 AAC 오디오 스트림을 찾지 못했습니다.';
+
+  try {
+    const cacheDir = winampAudioCacheDir();
+    if (fs.existsSync(cacheDir)) {
+      const mp3Name = fs.readdirSync(cacheDir).find(n => n === videoId + '.mp3' || n.endsWith(' [' + videoId + '].mp3'));
+      if (mp3Name) {
+        const mp3Path = path.join(cacheDir, mp3Name);
+        const stat = fs.statSync(mp3Path);
+        if (stat.isFile() && stat.size > 4096) {
+          res.writeHead(200, {
+            'Content-Type': 'audio/mpeg',
+            'Content-Length': stat.size,
+            'Accept-Ranges': 'bytes',
+            'Cache-Control': 'no-store'
+          });
+          if (req.method === 'HEAD') { res.end(); return; }
+          fs.createReadStream(mp3Path).pipe(res);
+          return;
+        }
+      }
+    }
+  } catch {}
+
+  if (req.method === 'HEAD') {
+    res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' }).end();
+    return;
+  }
+
+  const ffmpegPath = app.isPackaged ? path.join(process.resourcesPath, 'ffmpeg.exe') : require('ffmpeg-static');
+  if (!ffmpegPath || !fs.existsSync(ffmpegPath)) {
+    res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' }).end('ffmpeg missing');
+    return;
+  }
+
+  let lastError = 'Winamp에서 재생할 수 있는 오디오 스트림을 찾지 못했습니다.';
   for (const base of invidiousInstances) {
     try {
       const metadataResponse = await fetch(base + '/api/v1/videos/' + encodeURIComponent(videoId) + '?region=KR', {
         headers: { Accept: 'application/json' }
       });
-      if (!metadataResponse.ok) { lastError = '음원 정보 요청 실패: HTTP ' + metadataResponse.status; appendWinampDiagnostic("음원 정보 응답 실패: " + base + ", HTTP " + metadataResponse.status); continue; }
+      if (!metadataResponse.ok) { lastError = '음원 정보 요청 실패: HTTP ' + metadataResponse.status; continue; }
       const metadata = await metadataResponse.json();
       const formats = Array.isArray(metadata.adaptiveFormats) ? metadata.adaptiveFormats : [];
       const audioFormats = formats.filter(format => /^audio\/mp4\b/i.test(String(format.type || '')) && format.url)
         .sort((a, b) => (Number(b.bitrate) || 0) - (Number(a.bitrate) || 0));
-      if (!audioFormats.length) { lastError = 'Winamp 호환 AAC 오디오 형식이 없습니다.'; appendWinampDiagnostic("AAC 오디오 형식 없음: " + base + ", adaptiveFormats=" + formats.length); continue; }
-      appendWinampDiagnostic("AAC 오디오 형식 확인: " + base + ", 후보=" + audioFormats.length);
+      if (!audioFormats.length) { lastError = 'AAC 오디오 형식이 없습니다.'; continue; }
+
       for (const format of audioFormats.slice(0, 2)) {
-        const requestHeaders = {};
-        if (req.headers.range) requestHeaders.Range = req.headers.range;
-        const upstream = await fetch(format.url, {
-          method: req.method === 'HEAD' ? 'HEAD' : 'GET', headers: requestHeaders, redirect: 'follow'
+        const upstream = await fetch(format.url, { method: 'GET', redirect: 'follow' });
+        if (!upstream.ok || !upstream.body) { lastError = '오디오 스트림 요청 실패: HTTP ' + upstream.status; continue; }
+
+        res.writeHead(200, {
+          'Content-Type': 'audio/mpeg',
+          'Cache-Control': 'no-store'
         });
-        if (!upstream.ok) { lastError = '오디오 스트림 요청 실패: HTTP ' + upstream.status; appendWinampDiagnostic("상위 오디오 응답 실패: HTTP " + upstream.status + ", " + base); continue; }
-        const headers = {
-          'Content-Type': upstream.headers.get('content-type') || format.type || 'audio/mp4',
-          'Cache-Control': 'no-store',
-          'Accept-Ranges': upstream.headers.get('accept-ranges') || 'bytes'
-        };
-        for (const name of ['content-length', 'content-range', 'etag', 'last-modified']) {
-          const value = upstream.headers.get(name);
-          if (value) headers[name] = value;
-        }
-        appendWinampDiagnostic("오디오 스트림 연결 성공: HTTP " + upstream.status + ", type=" + headers["Content-Type"] + ", length=" + (headers["content-length"] || "unknown"));
-        res.writeHead(upstream.status, headers);
-        if (req.method === 'HEAD' || !upstream.body) { res.end(); return; }
-        const stream = Readable.fromWeb(upstream.body);
-        stream.on('error', () => res.destroy());
-        res.on('close', () => { if (!res.writableEnded) stream.destroy(); });
-        stream.pipe(res);
+
+        const ff = spawn(ffmpegPath, [
+          '-hide_banner', '-loglevel', 'error',
+          '-i', 'pipe:0',
+          '-vn', '-codec:a', 'libmp3lame', '-b:a', '192k', '-ar', '44100', '-ac', '2',
+          '-f', 'mp3', 'pipe:1'
+        ], { windowsHide: true });
+
+        const inputStream = Readable.fromWeb(upstream.body);
+        inputStream.on('error', () => { try { ff.kill(); } catch {} });
+        ff.stdin.on('error', () => {});
+        inputStream.pipe(ff.stdin);
+        ff.stdout.pipe(res);
+
+        res.on('close', () => {
+          try { inputStream.destroy(); } catch {}
+          try { ff.kill(); } catch {}
+        });
+
+        void ensureWinampMp3File(videoId, metadata.title || 'YouTube 음악').catch(() => {});
         return;
       }
-    } catch (error) { lastError = String(error.message || error); appendWinampDiagnostic("오디오 스트림 처리 예외: " + base + ", " + lastError); }
+    } catch (error) {
+      lastError = String(error.message || error);
+      appendWinampDiagnostic("실시간 MP3 스트림 예외: " + base + ", " + lastError);
+    }
   }
   appendWinampDiagnostic("오디오 스트림 최종 실패: id=" + videoId + ", " + lastError);
   res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -500,7 +543,8 @@ function startLocalServer() {
       try { pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname); }
       catch { res.writeHead(400).end('Bad request'); return; }
       if (pathname.startsWith('/winamp-audio/')) {
-        void handleWinampAudio(req, res, pathname.slice('/winamp-audio/'.length).replace(/\.m4a$/i, ''));
+        const cleanId = pathname.slice('/winamp-audio/'.length).replace(/\.(m4a|mp3)$/i, '');
+        void handleWinampAudio(req, res, cleanId);
         return;
       }
       if (pathname === '/') pathname = '/index.html';
