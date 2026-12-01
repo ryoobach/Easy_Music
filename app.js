@@ -1334,18 +1334,57 @@ function clampVideoWindow(){
   wrap.style.left=left+"px";wrap.style.top=top+"px";wrap.style.right="auto";wrap.style.bottom="auto";
 }
 (function enableVideoWindowDragAndResize(){
-  const wrap=$("youtubePlayerWrap"),handle=$("youtubeVideoDragHandle"),stage=document.querySelector(".youtube-video-stage");if(!wrap||!handle||!stage)return;
-  const key="easyMusic.videoWindowGeometry.v2";let saved={};try{saved=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch{}
-  const applyRatio=ratio=>{const safe=ratio==="4:3"?"4:3":"16:9";stage.style.aspectRatio=safe==="4:3"?"4 / 3":"16 / 9";handle.querySelectorAll("[data-video-ratio]").forEach(b=>{const active=b.dataset.videoRatio===safe;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});wrap.dataset.videoRatio=safe;};
-  applyRatio(saved.ratio);wrap.style.width=Math.max(280,Math.min(window.innerWidth-16,Number(saved.width)||390))+"px";
-  if(Number.isFinite(saved.height)&&saved.height>=180)wrap.style.height=Math.min(saved.height,window.innerHeight-16)+"px";
-  if(Number.isFinite(saved.left)&&Number.isFinite(saved.top)){wrap.style.left=saved.left+"px";wrap.style.top=saved.top+"px";wrap.style.right="auto";wrap.style.bottom="auto";}
-  const save=()=>{const r=wrap.getBoundingClientRect();try{localStorage.setItem(key,JSON.stringify({left:r.left,top:r.top,width:r.width,height:r.height,ratio:wrap.dataset.videoRatio||"16:9"}));}catch{}};
-  let drag=null;handle.addEventListener("pointerdown",e=>{if(e.button!==0||e.target.closest("button"))return;const r=wrap.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:r.left,top:r.top};wrap.style.left=r.left+"px";wrap.style.top=r.top+"px";wrap.style.right="auto";wrap.style.bottom="auto";handle.setPointerCapture?.(e.pointerId);e.preventDefault();});
-  handle.addEventListener("pointermove",e=>{if(!drag)return;const r=wrap.getBoundingClientRect();wrap.style.left=Math.max(0,Math.min(window.innerWidth-r.width,drag.left+e.clientX-drag.x))+"px";wrap.style.top=Math.max(0,Math.min(window.innerHeight-r.height,drag.top+e.clientY-drag.y))+"px";});
-  const stop=()=>{if(drag){drag=null;save();}};handle.addEventListener("pointerup",stop);handle.addEventListener("pointercancel",stop);
-  handle.querySelectorAll("[data-video-ratio]").forEach(b=>b.addEventListener("click",()=>{applyRatio(b.dataset.videoRatio);const r=wrap.getBoundingClientRect();const factor=b.dataset.videoRatio==="4:3"?0.75:0.5625;wrap.style.height=Math.min(Math.max(220,Math.round(r.width*factor)+86),window.innerHeight-16)+"px";clampVideoWindow();save();}));
-  if(typeof ResizeObserver!=="undefined"){const observer=new ResizeObserver(()=>{if(!drag)save();});observer.observe(wrap);}
+  const wrap=$("youtubePlayerWrap"),handle=$("youtubeVideoDragHandle"),resizeHandle=$("youtubeVideoResizeHandle"),stage=document.querySelector(".youtube-video-stage");
+  if(!wrap||!handle||!resizeHandle||!stage)return;
+  // v3 deliberately starts with compact defaults instead of inheriting the oversized v1.75 geometry.
+  const key="easyMusic.videoWindowGeometry.v3";let saved={};
+  try{saved=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch{}
+  const applyRatio=ratio=>{
+    const safe=ratio==="4:3"?"4:3":"16:9";
+    stage.style.aspectRatio=safe==="4:3"?"4 / 3":"16 / 9";
+    handle.querySelectorAll("[data-video-ratio]").forEach(b=>{
+      const active=b.dataset.videoRatio===safe;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));
+    });
+    wrap.dataset.videoRatio=safe;
+  };
+  const maxWidth=()=>Math.max(260,window.innerWidth-20);
+  wrap.style.width=Math.min(maxWidth(),Math.max(260,Number(saved.width)||340))+"px";
+  applyRatio(saved.ratio);
+  if(Number.isFinite(saved.left)&&Number.isFinite(saved.top)){
+    wrap.style.left=saved.left+"px";wrap.style.top=saved.top+"px";wrap.style.right="auto";wrap.style.bottom="auto";
+  }
+  const save=()=>{
+    const r=wrap.getBoundingClientRect();
+    try{localStorage.setItem(key,JSON.stringify({left:r.left,top:r.top,width:r.width,ratio:wrap.dataset.videoRatio||"16:9"}));}catch{}
+  };
+  let drag=null,resize=null;
+  handle.addEventListener("pointerdown",e=>{
+    if(e.button!==0||e.target.closest("button"))return;
+    const r=wrap.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:r.left,top:r.top};
+    wrap.style.left=r.left+"px";wrap.style.top=r.top+"px";wrap.style.right="auto";wrap.style.bottom="auto";
+    handle.setPointerCapture?.(e.pointerId);e.preventDefault();
+  });
+  handle.addEventListener("pointermove",e=>{
+    if(!drag)return;const r=wrap.getBoundingClientRect();
+    wrap.style.left=Math.max(0,Math.min(window.innerWidth-r.width,drag.left+e.clientX-drag.x))+"px";
+    wrap.style.top=Math.max(0,Math.min(window.innerHeight-r.height,drag.top+e.clientY-drag.y))+"px";
+  });
+  const stopDrag=()=>{if(drag){drag=null;save();}};
+  handle.addEventListener("pointerup",stopDrag);handle.addEventListener("pointercancel",stopDrag);
+  resizeHandle.addEventListener("pointerdown",e=>{
+    if(e.button!==0)return;const r=wrap.getBoundingClientRect();
+    resize={x:e.clientX,width:r.width};resizeHandle.setPointerCapture?.(e.pointerId);e.preventDefault();e.stopPropagation();
+  });
+  resizeHandle.addEventListener("pointermove",e=>{
+    if(!resize)return;
+    const width=Math.max(260,Math.min(maxWidth(),resize.width+e.clientX-resize.x));
+    wrap.style.width=Math.round(width)+"px";
+  });
+  const stopResize=()=>{if(resize){resize=null;clampVideoWindow();save();}};
+  resizeHandle.addEventListener("pointerup",stopResize);resizeHandle.addEventListener("pointercancel",stopResize);
+  handle.querySelectorAll("[data-video-ratio]").forEach(b=>b.addEventListener("click",()=>{
+    applyRatio(b.dataset.videoRatio);clampVideoWindow();save();
+  }));
   window.addEventListener("resize",()=>{clampVideoWindow();save();});
 })();
 $("showWinampPlaylistWindow")?.addEventListener("click",async()=>{
