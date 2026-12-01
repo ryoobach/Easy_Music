@@ -56,14 +56,14 @@
       <div class="playlist-heading"><div><h2 id="songSearchTitle">노래 검색</h2><p>검색 결과에서 원하는 곡을 선택하세요.</p></div></div>
       <p id="songSearchStatus" class="playlist-status" role="status">검색어를 입력하고 검색해 주세요.</p>
       <p class="search-drag-help">♫ 손잡이를 WACUP으로 끌면 선택한 곡을 전달합니다.</p>
-       <div class="song-search-selection-tools"><button id="selectAllSearchResults" class="secondary-action" type="button" disabled>전체 선택</button></div>
+       <div class="song-search-selection-tools"><button id="copySongSearchDiagnosticLog" class="secondary-action" type="button">로그 복사</button><span id="songSearchDiagnosticCopyStatus" role="status" aria-live="polite"></span><button id="selectAllSearchResults" class="secondary-action" type="button" disabled>전체 선택</button></div>
       <div id="songSearchResults" class="song-search-results"><p class="empty">검색 결과가 여기에 표시됩니다.</p></div>
       <div class="song-search-footer"><button id="addSelectedSearchResults" class="primary" type="button" disabled>0곡 추가</button></div>
     </section>
   </div>
 </main>
 <footer class="main-footer"><img class="main-footer-brand-icon" src="assets/our-icon.png" alt="우리의 아이콘"><span>Ryoo Jaesang &amp; 최피디</span></footer>
-<div id="aboutModal" class="modal"><div class="modal-card"><button type="button" id="closeAbout" class="about-close" aria-label="앱 정보 닫기">×</button><div class="about-health-style"><img class="about-icon" src="assets/icon.svg" alt="Easy Music 앱 아이콘"><div class="about-app-info"><h2>Easy Music</h2><p class="version">버전 1.72</p><p class="development-date">개발일 2026.12.01</p><p class="creator-line"><img class="creator-brand-icon" src="assets/our-icon.png" alt="최피디 JS 아이콘">Ryoo Jaesang &amp; 최피디</p></div></div></div></div>
+<div id="aboutModal" class="modal"><div class="modal-card"><button type="button" id="closeAbout" class="about-close" aria-label="앱 정보 닫기">×</button><div class="about-health-style"><img class="about-icon" src="assets/icon.svg" alt="Easy Music 앱 아이콘"><div class="about-app-info"><h2>Easy Music</h2><p class="version">버전 1.73</p><p class="development-date">개발일 2026.12.01</p><p class="creator-line"><img class="creator-brand-icon" src="assets/our-icon.png" alt="최피디 JS 아이콘">Ryoo Jaesang &amp; 최피디</p></div></div></div></div>
 <div id="contextMenu" class="context-menu hidden"><button data-action="edit">수정</button><button data-action="delete">삭제</button></div>
 <div id="fileProtocolNotice" role="alert" style="display:none;position:fixed;z-index:10000;top:12px;left:12px;right:12px;padding:16px 18px;border:2px solid #f0b429;border-radius:14px;background:#fff7df;color:#342600;box-shadow:0 8px 28px #0005;font-size:15px;line-height:1.55"><strong>Easy Music 실행 방법</strong><br>지금은 index.html을 직접 열었습니다. 이 방식에서는 YouTube 오류 153이 발생할 수 있습니다.<br>이 창을 닫고 압축을 푼 폴더에서 <strong>00_실행하기.cmd</strong>를 더블클릭해 주세요.</div>
 <script>if (window.location.protocol === "file:") { document.getElementById("fileProtocolNotice").style.display = "block"; }</script>
