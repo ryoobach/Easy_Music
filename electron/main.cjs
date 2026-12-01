@@ -151,6 +151,10 @@ async function ensureWinampAudioFile(videoId, title = 'YouTube 음악') {
 }
 function winampPlaylistPath() { return path.join(app.getPath('downloads'), 'Easy_Music_Winamp_Playlist.m3u'); }
 function winampPlaylist8Path() { return path.join(app.getPath('downloads'), 'Easy_Music_Winamp_Playlist.m3u8'); }
+function winampAudioStreamUrl(videoId) {
+  if (!appUrl) throw new Error('로컬 오디오 서버가 아직 준비되지 않았습니다.');
+  return new URL('/winamp-audio/' + encodeURIComponent(videoId) + '.m4a', appUrl).toString();
+}
 function writePlaylistFileAtomic(filePath, content) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tempPath = filePath + '.' + process.pid + '.tmp';
@@ -162,36 +166,45 @@ async function buildWinampPlaylist(items) {
     .filter(item => /^[A-Za-z0-9_-]{11}$/.test(String(item?.id || '')));
   const lines = ['#EXTM3U', '#EXTENC:UTF-8'];
   let written = 0;
+  let fallbackCount = 0;
   for (const item of valid) {
     const id = String(item.id);
     const title = String(item.title || 'YouTube 음악').replace(/[\r\n\0]/g, ' ').slice(0, 240);
     const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
     try {
-      const audioPath = await ensureWinampAudioFile(id, title);
+      let audioPath;
+      try {
+        audioPath = await ensureWinampAudioFile(id, title);
+      } catch (error) {
+        audioPath = winampAudioStreamUrl(id);
+        fallbackCount++;
+        appendWinampDiagnostic('AAC 로컬 캐시 실패, HTTP 스트림 주소로 목록 유지: id=' + id + ', title=' + title + ', 오류=' + String(error.message || error));
+      }
       lines.push('#EXTINF:' + duration + ',' + title, audioPath);
       written++;
-    } catch (error) {
-      appendWinampDiagnostic('재생목록 개별 곡 건너뜀: id=' + id + ', title=' + title + ', 오류=' + String(error.message || error));
-    }
   }
   const content = '\uFEFF' + lines.join('\r\n') + '\r\n';
-  return { content, count: written, requestedCount: valid.length, filePath: winampPlaylistPath(), filePath8: winampPlaylist8Path() };
+  return { content, count: written, fallbackCount, requestedCount: valid.length, filePath: winampPlaylistPath(), filePath8: winampPlaylist8Path() };
 }
 function writeWinampPlaylistFiles(playlist, allowEmpty = false) {
   if (playlist.count === 0 && !allowEmpty) {
     const existing = [playlist.filePath, playlist.filePath8].some(file => fs.existsSync(file) && fs.statSync(file).size > 20);
-    if (existing) return { preserved: true };
+    if (existing) {
+      const stat = fs.statSync(playlist.filePath);
+      return { preserved: true, modifiedAt: stat.mtime.toISOString(), mtimeMs: stat.mtimeMs, sizeBytes: stat.size };
+    }
   }
   writePlaylistFileAtomic(playlist.filePath, playlist.content);
   writePlaylistFileAtomic(playlist.filePath8, playlist.content);
-  return { preserved: false };
+  const stat = fs.statSync(playlist.filePath);
+  return { preserved: false, modifiedAt: stat.mtime.toISOString(), mtimeMs: stat.mtimeMs, sizeBytes: stat.size };
 }
 ipcMain.handle('winamp:write-playlist', async (_event, payload = {}) => {
   try {
     const playlist = await buildWinampPlaylist(payload.items);
     const writeResult = writeWinampPlaylistFiles(playlist, Boolean(payload.allowEmpty));
-    appendWinampDiagnostic('Winamp M3U/M3U8 재생목록 생성: 요청=' + playlist.requestedCount + '곡, 기록=' + playlist.count + '곡, 빈 목록 보호=' + Boolean(writeResult.preserved) + ', 경로=' + playlist.filePath + ', M3U8=' + playlist.filePath8);
-    return { ok: true, count: playlist.count, requestedCount: playlist.requestedCount, path: playlist.filePath, path8: playlist.filePath8, preserved: writeResult.preserved };
+    appendWinampDiagnostic('Winamp M3U/M3U8 재생목록 생성: 요청=' + playlist.requestedCount + '곡, 기록=' + playlist.count + '곡, HTTP 대체=' + playlist.fallbackCount + '곡, 수정=' + (writeResult.modifiedAt || '미확인') + ', bytes=' + (writeResult.sizeBytes || 0) + ', 빈 목록 보호=' + Boolean(writeResult.preserved) + ', 경로=' + playlist.filePath + ', M3U8=' + playlist.filePath8);
+    return { ok: true, count: playlist.count, requestedCount: playlist.requestedCount, fallbackCount: playlist.fallbackCount, modifiedAt: writeResult.modifiedAt, mtimeMs: writeResult.mtimeMs, sizeBytes: writeResult.sizeBytes, path: playlist.filePath, path8: playlist.filePath8, preserved: writeResult.preserved };
   } catch (error) {
     appendWinampDiagnostic('Winamp M3U/M3U8 재생목록 생성 실패: ' + String(error.message || error));
     return { ok: false, error: String(error.message || error) };
@@ -212,10 +225,11 @@ ipcMain.on('winamp:drag-playlist-sync', (event, payload = {}) => {
         const legacyName = fs.readdirSync(cacheDir).find(name => name === id + '.m4a' || name.endsWith(' [' + id + '].m4a'));
         cachedPath = legacyName ? path.join(cacheDir, legacyName) : '';
       }
-      if (!cachedPath || !fs.existsSync(cachedPath)) throw new Error('선택한 곡의 AAC 파일이 아직 준비되지 않았습니다. 잠시 후 다시 끌어 주세요.');
+      // A missing cache is served by the local AAC bridge URL in the drag M3U.
       const title = String(item.title || 'YouTube 음악').replace(/[\r\n\0]/g, ' ').slice(0, 240);
       const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
-      entries.push('#EXTINF:' + duration + ',' + title, cachedPath);
+      const dragSource = cachedPath && fs.existsSync(cachedPath) ? cachedPath : winampAudioStreamUrl(id);
+      entries.push('#EXTINF:' + duration + ',' + title, dragSource);
     }
     if (!entries.length) throw new Error('유효한 곡을 찾지 못했습니다.');
     const dragDirectory = fs.mkdtempSync(path.join(app.getPath('temp'), 'EasyMusic-WACUP-'));
@@ -294,7 +308,7 @@ ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
   // IPC_ENQUEUEFILEW treats a path as a playlist only when its title pointer is NULL.
   const playlist = await buildWinampPlaylist(items);
   const writeResult = writeWinampPlaylistFiles(playlist);
-  appendWinampDiagnostic('Winamp M3U/M3U8 재생목록 갱신: 요청=' + playlist.requestedCount + '곡, 기록=' + playlist.count + '곡');
+  appendWinampDiagnostic('Winamp M3U/M3U8 재생목록 갱신: 요청=' + playlist.requestedCount + '곡, 기록=' + playlist.count + '곡, HTTP 대체=' + playlist.fallbackCount + '곡, 수정=' + (writeResult.modifiedAt || '미확인'));
   let result = { ok: true, logs: [] };
   let playIndex = -1;
   if (payload.playCurrent && Number.isInteger(payload.currentIndex) &&
@@ -316,7 +330,7 @@ ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
   if (!result?.ok) return result;
   winampQueueIds = ids;
   winampQueueInitialized = true;
-  return { ok: true, replace, added: replace ? playlist.count : additions.length, count: playlist.count, path: playlist.filePath, path8: playlist.filePath8, preservedEmpty: writeResult.preserved, logs: result.logs || [] };
+  return { ok: true, replace, added: replace ? playlist.count : additions.length, count: playlist.count, fallbackCount: playlist.fallbackCount, modifiedAt: writeResult.modifiedAt, path: playlist.filePath, path8: playlist.filePath8, preservedEmpty: writeResult.preserved, logs: result.logs || [] };
 });
 ipcMain.handle('winamp:play', async (_event, payload = {}) => {
   const index = Number(payload.index);
