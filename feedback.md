@@ -1268,3 +1268,5 @@
 ### 검증 기준
 - Node/Electron 구문 검사, manifest JSON 검사, 웹 ZIP, Windows x64 ZIP, Android APK 빌드 및 artifact 업로드 확인.
 - 사용자 PC에서 영상창 우하단 손잡이로 크기 변경, 16:9/4:3, 위치/크기 재실행 복원 확인.
+
+- 초기 v1.76 워크플로 검증은 이전 버전의 `1.75` 고정 검사/산출물 파일명이 남아 실패했다. 세 GitHub Actions 워크플로의 검사 문자열, APK/ZIP 파일명 및 artifact 이름을 모두 `1.76`으로 일치시켜 재실행한다.
