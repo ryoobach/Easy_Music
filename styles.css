@@ -357,3 +357,11 @@
 @media(max-width:600px){
   .youtube-player-wrap{width:min(220px,calc(100vw - 20px));min-width:min(180px,calc(100vw - 20px));}
 }
+
+
+/* v1.81: 검색창 상단의 앱 아이콘·앱 이름·창 제목을 한 줄로 정렬 */
+.song-search-card .song-search-brand{display:flex;align-items:center;gap:10px;margin:0 42px 14px 0;min-width:0;white-space:nowrap}
+.song-search-card .song-search-brand img{width:32px;height:32px;flex:none}
+.song-search-card .song-search-brand strong{font-size:16px;line-height:1.2;flex:none}
+.song-search-card .song-search-brand h2{margin:0;min-width:0;font-size:17px;line-height:1.2;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:440px){.song-search-card .song-search-brand{gap:7px}.song-search-card .song-search-brand img{width:27px;height:27px}.song-search-card .song-search-brand strong{font-size:14px}.song-search-card .song-search-brand h2{font-size:15px}}
