@@ -1232,3 +1232,12 @@
 - 빌드 성공은 실제 사용자 PC의 Winamp 5.9.2/WACUP 오디오 출력 성공을 의미하지 않는다. 사용자 PC에서 MP3 목록의 첫 곡과 임의 곡, 전체 곡 재생을 재시험해야 한다.
 - Windows x64 패키지에 ffmpeg.exe가 실제 포함되는지 빌드 검증을 추가한다.
 - 자동 곡 보충은 검색 서비스 응답과 사용자의 편성 조건에 의존하므로, 마지막 곡 재생 상태에서 다음 곡이 실제 클립 큐와 두 재생목록에 추가되는지 실기기에서 확인한다.
+
+
+### v1.74 GitHub Actions 빌드 결과
+- 웹 ZIP 빌드 및 artifact 업로드 성공: [Easy Music Build 작업 46603842879](https://github.com/ryoobach/Easy_Music/actions/runs/46603842879), artifact `Easy_Music_v1.74_web`.
+- Windows x64 ZIP 및 통합 Android APK 빌드 성공: [Easy Music Android and Windows x64 작업 46603842880](https://github.com/ryoobach/Easy_Music/actions/runs/46603842880), artifacts `Easy_Music_Windows_x64_v1.74`, `Easy_Music_Android_v1.74`.
+- 독립 Android APK 빌드 및 artifact 업로드 성공: [Easy Music Android APK 작업 46603842895](https://github.com/ryoobach/Easy_Music/actions/runs/46603842895), artifact `Easy_Music_v1.74_android`.
+- Windows x64 패키지 검사에서 `electron/winamp-ipc.ps1` 외부 리소스와 `ffmpeg.exe` 외부 리소스 포함 여부가 모두 통과했다.
+- Windows x64 패키징, Android APK Gradle 빌드, 웹 ZIP 패키징 및 모든 artifact 업로드가 성공해 v1.74를 성공 빌드로 확정한다.
+- Winamp 5.9.2/WACUP의 실제 음성 출력, 사용자 PC에서의 M3U/M3U8 갱신, 마지막 곡 자동 보충 및 영상 창 조작은 사용자 실기기 확인 대상으로 남긴다.
