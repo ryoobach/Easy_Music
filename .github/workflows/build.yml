@@ -20,7 +20,7 @@ jobs:
           test -s feedback.md
           node --check app.js
           python -m json.tool manifest.json > /dev/null
-          grep -q '버전 1.77' index.html
+          grep -q '버전 1.78' index.html
           test -s Start_Easy_Music.cmd
           test -s electron/main.cjs
           test -s electron/preload.cjs
@@ -30,8 +30,8 @@ jobs:
           test -s start-easy-music.ps1
           test -s 00_실행하기.cmd
           test -s 실행방법.txt
-          grep -q 'zip -r ../Easy_Music_v1.77_web.zip' .github/workflows/build.yml
-          grep -q 'path: Easy_Music_v1.77_web.zip' .github/workflows/build.yml
+          grep -q 'zip -r ../Easy_Music_v1.78_web.zip' .github/workflows/build.yml
+          grep -q 'path: Easy_Music_v1.78_web.zip' .github/workflows/build.yml
           ! grep -q '검색 단어 조건' index.html
           grep -q 'searchTopic' index.html
           grep -Fq 'parseSearchTopic' app.js
@@ -62,13 +62,13 @@ jobs:
           cp assets/icon.svg assets/our-icon.png dist/assets/
           cp BUILD_GUIDELINES.md feedback.md README.md Start_Easy_Music.cmd start-easy-music.ps1 00_실행하기.cmd 실행방법.txt dist/
           cd dist
-          zip -r ../Easy_Music_v1.77_web.zip .
+          zip -r ../Easy_Music_v1.78_web.zip .
           cd ..
-          sha256sum Easy_Music_v1.77_web.zip > Easy_Music_v1.77_web.zip.sha256
+          sha256sum Easy_Music_v1.78_web.zip > Easy_Music_v1.78_web.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_v1.77_web
+          name: Easy_Music_v1.78_web
           path: |
-            Easy_Music_v1.77_web.zip
-            Easy_Music_v1.77_web.zip.sha256
+            Easy_Music_v1.78_web.zip
+            Easy_Music_v1.78_web.zip.sha256
           if-no-files-found: error
