@@ -16,7 +16,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 1.77",
+    "앱 버전: 1.78",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "M3U/M3U8 자동 갱신: true",
@@ -1338,12 +1338,12 @@ function clampVideoWindow(){
 (function enableVideoWindowDragAndResize(){
   const wrap=$("youtubePlayerWrap"),handle=$("youtubeVideoDragHandle"),resizeHandle=$("youtubeVideoResizeHandle"),stage=document.querySelector(".youtube-video-stage");
   if(!wrap||!handle||!resizeHandle||!stage)return;
-  // v3 deliberately starts with compact defaults instead of inheriting the oversized v1.75 geometry.
+  // v4 stores the compact video-window geometry; the visible video area is intentionally one-fifth height.
   const key="easyMusic.videoWindowGeometry.v4";let saved={};
   try{saved=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch{}
   const applyRatio=ratio=>{
     const safe=ratio==="4:3"?"4:3":"16:9";
-    stage.style.aspectRatio=safe==="4:3"?"4 / 3":"16 / 9";
+    stage.style.aspectRatio=safe==="4:3"?"20 / 3":"80 / 9";
     handle.querySelectorAll("[data-video-ratio]").forEach(b=>{
       const active=b.dataset.videoRatio===safe;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));
     });
