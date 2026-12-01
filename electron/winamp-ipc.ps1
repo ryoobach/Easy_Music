@@ -122,6 +122,8 @@ switch ($action) {
       [ordered]@{ ok = $false; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; error = "Winamp 목록 검증 실패: 추가 요청 $($items.Count)곡, 실제 증가 $($afterCount - $beforeCount)곡"; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
       exit 0
     }
+    [void][EasyMusicWinampNative]::Ipc($window, 0, 2)
+    Add-BridgeLog '기존 Winamp 재생목록 유지, 곡 추가 후 PL 창 표시'
     [ordered]@{ ok = $true; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
   }
   'append-playlist' {
