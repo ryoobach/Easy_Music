@@ -320,3 +320,9 @@
 .youtube-video-drag-handle{height:16px;min-height:16px;}
 .youtube-video-resize-handle{width:14px;height:14px;}
 @media(max-width:600px){.youtube-player-wrap{width:min(260px,calc(100vw - 20px));}}
+
+
+/* v1.77: align Easy Music icon and song-list title on one horizontal line */
+.playlist-heading-title{display:flex;align-items:center;gap:9px;min-width:0;}
+.playlist-heading-title h2{margin:0;}
+.playlist-heading-icon{width:30px;height:30px;display:block;flex:none;object-fit:contain;}
