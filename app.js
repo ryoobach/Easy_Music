@@ -1317,8 +1317,8 @@ function updateYoutubeProgress(){
   try{
     const duration=Math.max(0,Number(youtubePlayer.getDuration())||0);
     const current=Math.max(0,Number(youtubePlayer.getCurrentTime())||0);
-    $("youtubeProgressCurrent").textContent=formatVideoClock(current);
-    $("youtubeProgressTotal").textContent=formatVideoClock(duration);
+    $("youtubeProgressCurrent").textContent="현재 "+formatVideoClock(current);
+    $("youtubeProgressTotal").textContent="전체 "+formatVideoClock(duration);
     $("youtubeSeekBar").value=duration>0?String(Math.round(Math.min(1,current/duration)*1000)):"0";
     $("youtubeSeekBar").disabled=duration<=0;
   }catch{}
