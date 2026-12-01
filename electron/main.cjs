@@ -245,7 +245,7 @@ function writeWinampPlaylistFiles(playlist, allowEmpty = false) {
     writePlaylistFileAtomic(target.m3u, playlist.content);
     writePlaylistFileAtomic(target.m3u8, playlist.content);
   }
-  const countEntries = value => value.split(/\r?\n/).filter(line => line && !line.startsWith('#')).length;
+  const countEntries = value => value.replace(/^\uFEFF/, '').split(/\r?\n/).filter(line => line && !line.startsWith('#')).length;
   const verification = targets.map(target => {
     const contentM3u = fs.readFileSync(target.m3u, 'utf8');
     const contentM3u8 = fs.readFileSync(target.m3u8, 'utf8');
