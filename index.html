@@ -51,7 +51,7 @@
       <div class="playlist-brand"><img src="assets/icon.svg" alt="Easy Music 앱 아이콘"><strong>Easy Music</strong></div>
       <div class="playlist-heading"><div><h2 id="playlistTitle">노래 목록</h2></div><span id="queueCount" class="count">0곡</span></div>
       <div class="playlist-add-row song-search-input-row"><input id="songSearchInput" type="search" list="songSearchHistory" autocomplete="on" placeholder="노래 제목 또는 가수명을 입력하세요." aria-label="노래 검색어"><datalist id="songSearchHistory"></datalist><button id="openSongSearch" class="primary" type="button">검색</button></div>
-      <p id="playerMessage" class="playlist-status" role="status">편성 조건 기반 자동 검색은 검색 서비스 연결 후 활성화됩니다.</p>
+      <p id="playerMessage" class="playlist-status" role="status"></p>
       <div class="diagnostic-tools"><button id="openWinampPlaylist" class="secondary-action" type="button">Winamp 파일 열기</button><button id="showWinampPlaylistWindow" class="secondary-action" type="button">Winamp PL 창 열기</button><button id="appendWinampLivePlaylist" class="secondary-action" type="button">현재 곡들을 PL에 추가</button><button id="showWinampPlaylist" class="secondary-action" type="button">파일 위치 보기</button><button id="copyDiagnosticLog" class="secondary-action" type="button">오류 로그 복사</button><button id="viewWinampLog" class="secondary-action" type="button">Winamp 로그 보기</button><span id="diagnosticCopyStatus" role="status" aria-live="polite"></span></div><p class="winamp-output-note">전달 파일은 AAC 오디오 중계 주소를 담은 M3U 재생목록입니다. 재생 중에는 Easy Music을 켜 두세요.</p>
       <div id="youtubeQueue" class="youtube-queue"><p class="empty">아직 노래가 없습니다.</p></div>
       <div class="playlist-footer"><button id="playPauseToggle" class="play-pause-toggle" type="button" aria-label="재생">▶</button><span>재생 / 일시정지</span></div>
@@ -64,7 +64,7 @@
       <div class="playlist-heading"><div><h2 id="songSearchTitle">노래 추가 검색</h2></div></div>
       <p id="songSearchStatus" class="playlist-status" role="status"></p>
        <div class="song-search-selection-tools"><button id="copySongSearchDiagnosticLog" class="secondary-action" type="button">로그 복사</button><span id="songSearchDiagnosticCopyStatus" role="status" aria-live="polite"></span><button id="selectAllSearchResults" class="secondary-action" type="button" disabled>전체 선택</button></div>
-      <div id="songSearchResults" class="song-search-results"><p class="empty">검색 결과가 여기에 표시됩니다.</p></div>
+      <div id="songSearchResults" class="song-search-results"></div>
       <div class="song-search-footer"><button id="addSelectedSearchResults" class="primary" type="button" disabled>0곡 추가</button></div>
     </section>
   </div>
