@@ -1430,4 +1430,5 @@
 - 기존 Winamp 기본 경로를 유지해 Winamp IPC 및 파일 열기 기능의 호환성을 보존한다. 사용자가 별도 이름으로 저장한 목록은 수정하지 않는다.
 - 자동 갱신은 기존 큐 변경 이벤트 기반 호출을 그대로 사용하므로, 클립 곡 추가·삭제·순서 변경 및 저장 큐 복원 때 두 프로필을 함께 갱신한다.
 - 사용자 PC에서 실제 WACUP 프로필 위치, 두 플레이어의 목록 반영, 한글 경로 및 재생 성공 여부를 확인해야 한다. WACUP 설치 방식에 따라 프로필 폴더가 %APPDATA%\WACUP과 다를 수 있으므로 실기기 확인이 필요하다.
-- 버전은 빌드 성공 전까지 변경하지 않는다. Windows x64 빌드만 검증한다.
+- Windows x64 전용 빌드로 구성하고 앱 표시 버전 1.81, package.json 1.8.1, ZIP/artifact 이름 1.81로 맞춘다. Android 및 웹 빌드 workflow는 비활성화한다.
+- GitHub Actions Windows x64 빌드 실행: https://github.com/ryoobach/Easy_Music/actions/runs/46647777288 — 현재 진행 중이며 성공 및 ZIP 업로드 확인 전까지 빌드 완료로 간주하지 않는다.
