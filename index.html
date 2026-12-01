@@ -19,7 +19,7 @@
 </header>
 <main>
   <section class="panel">
-    <div class="section-heading"><div class="section-heading-main"><h2>음악 취향 설정</h2><p>기본 음악과 시간대별 음악을 정합니다.</p></div><label class="winamp-output-toggle" title="Windows 데스크톱 앱에서 Winamp가 직접 재생합니다."><input id="winampOutput" type="checkbox"><span>To Winamp</span></label></div><p class="winamp-output-note">Windows 데스크톱 앱에서 선택한 곡을 Winamp 재생목록에 보내고 Winamp가 직접 재생합니다.</p>
+    <div class="section-heading"><div class="section-heading-main"><h2>음악 취향 설정</h2><p>기본 음악과 시간대별 음악을 정합니다.</p></div></div>
     <div class="mode-row"><span class="field-title">적용 시간</span><div class="segmented"><button id="allDayMode" class="selected">하루 종일</button><button id="scheduledMode">지정 시간</button></div></div>
     <div id="timePanel" class="time-panel hidden">
       <div class="time-labels"><label>시작 <input id="startTime" type="time" value="08:00"></label><label>종료 <input id="endTime" type="time" value="10:00"></label></div>
@@ -36,7 +36,14 @@
     <button id="addPreset" class="primary wide">＋ 리스트에 추가</button>
   </section>
   <section class="panel saved-panel"><div class="section-heading"><div class="section-heading-main"><div class="saved-title-line"><h2>내 음악 편성표</h2><p>항목을 길게 눌러 수정. 삭제</p></div></div><span id="presetCount" class="count">0개</span></div><div id="presetList" class="preset-list"></div></section>
-  <div id="youtubePlayerWrap" class="youtube-player-wrap hidden"><div class="youtube-video-stage"><div id="youtubePlayer"></div></div><div class="youtube-volume-control"><span aria-hidden="true">＋</span><input id="youtubeVolume" type="range" min="0" max="100" value="70" step="1" orient="vertical" aria-label="영상 볼륨" aria-valuetext="70%"><span aria-hidden="true">−</span></div></div>
+  <div id="youtubePlayerWrap" class="youtube-player-wrap hidden">
+    <div id="youtubeVideoDragHandle" class="youtube-video-drag-handle" title="여기를 잡고 영상 창을 이동하세요">⠿ 영상 창 이동</div>
+    <div class="youtube-video-body">
+      <div class="youtube-video-stage"><div id="youtubePlayer"></div></div>
+      <div class="youtube-volume-control"><span aria-hidden="true">＋</span><input id="youtubeVolume" type="range" min="0" max="100" value="70" step="1" orient="vertical" aria-label="영상 볼륨"><span aria-hidden="true">−</span><button id="youtubeMuteToggle" type="button" aria-pressed="false">무음</button></div>
+    </div>
+    <div class="youtube-progress-controls"><input id="youtubeSeekBar" type="range" min="0" max="1000" value="0" step="1" aria-label="영상 재생 위치" disabled><div class="youtube-progress-time"><span id="youtubeProgressCurrent">0:00</span><span id="youtubeProgressTotal">0:00</span></div></div>
+  </div>
   <div id="playlistModal" class="playlist-modal hidden" role="dialog" aria-modal="true" aria-labelledby="playlistTitle">
     <section class="playlist-card">
       <button id="playlistClose" class="playlist-close" type="button" aria-label="목록 닫기">×</button>
@@ -63,7 +70,7 @@
   </div>
 </main>
 <footer class="main-footer"><img class="main-footer-brand-icon" src="assets/our-icon.png" alt="우리의 아이콘"><span>Ryoo Jaesang &amp; 최피디</span></footer>
-<div id="aboutModal" class="modal"><div class="modal-card"><button type="button" id="closeAbout" class="about-close" aria-label="앱 정보 닫기">×</button><div class="about-health-style"><img class="about-icon" src="assets/icon.svg" alt="Easy Music 앱 아이콘"><div class="about-app-info"><h2>Easy Music</h2><p class="version">버전 1.73</p><p class="development-date">개발일 2026.12.01</p><p class="creator-line"><img class="creator-brand-icon" src="assets/our-icon.png" alt="최피디 JS 아이콘">Ryoo Jaesang &amp; 최피디</p></div></div></div></div>
+<div id="aboutModal" class="modal"><div class="modal-card"><button type="button" id="closeAbout" class="about-close" aria-label="앱 정보 닫기">×</button><div class="about-health-style"><img class="about-icon" src="assets/icon.svg" alt="Easy Music 앱 아이콘"><div class="about-app-info"><h2>Easy Music</h2><p class="version">버전 1.74</p><p class="development-date">개발일 2026.12.01</p><p class="creator-line"><img class="creator-brand-icon" src="assets/our-icon.png" alt="최피디 JS 아이콘">Ryoo Jaesang &amp; 최피디</p></div></div></div></div>
 <div id="contextMenu" class="context-menu hidden"><button data-action="edit">수정</button><button data-action="delete">삭제</button></div>
 <div id="fileProtocolNotice" role="alert" style="display:none;position:fixed;z-index:10000;top:12px;left:12px;right:12px;padding:16px 18px;border:2px solid #f0b429;border-radius:14px;background:#fff7df;color:#342600;box-shadow:0 8px 28px #0005;font-size:15px;line-height:1.55"><strong>Easy Music 실행 방법</strong><br>지금은 index.html을 직접 열었습니다. 이 방식에서는 YouTube 오류 153이 발생할 수 있습니다.<br>이 창을 닫고 압축을 푼 폴더에서 <strong>00_실행하기.cmd</strong>를 더블클릭해 주세요.</div>
 <script>if (window.location.protocol === "file:") { document.getElementById("fileProtocolNotice").style.display = "block"; }</script>

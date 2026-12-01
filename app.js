@@ -1,4 +1,5 @@
 const $ = id => document.getElementById(id);
+let youtubeMuted=false,lastYoutubeVolume=70,lastQueueRefillAttemptAt=0;
 
 const diagnosticLogEntries = [];
 function recordDiagnosticLog(level, message, detail = "") {
@@ -15,10 +16,10 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 1.73",
+    "앱 버전: 1.74",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
-    "To Winamp 선택: " + Boolean(document.getElementById("winampOutput")?.checked),
+    "M3U/M3U8 자동 갱신: true",
     "Winamp 연결 상태: " + Boolean(winampOutputActive),
     "",
     "최근 오류 및 작업 기록:"
@@ -133,7 +134,9 @@ async function writeWinampPlaylistFile(allowEmpty = false, reason = "목록 변�
       recordDiagnosticLog(result?.ok ? "INFO" : "ERROR", "Winamp M3U/M3U8 파일 생성",
         "요청 곡 수=" + items.length + ", 기록 곡 수=" + (result?.count ?? 0) +
         ", 순번=" + sequence + ", 이유=" + reason + ", M3U=" + (result?.path || "") + ", M3U8=" + (result?.path8 || "") +
-        ", 수정 시각=" + (result?.modifiedAt || "미확인") + ", 스트림 대체=" + (result?.fallbackCount ?? 0) + "곡" +
+        ", 수정 시각=" + (result?.modifiedAt || "미확인") +
+        ", M3U 항목=" + (result?.m3uCount ?? "미확인") + ", M3U8 항목=" + (result?.m3u8Count ?? "미확인") +
+        ", 파일 내용 동일=" + (result?.identical ?? "미확인") + ", MP3 준비 실패=" + (result?.failedCount ?? 0) + "곡" +
         (result?.preserved ? ", 빈 목록 덮어쓰기 방지" : "") + (result?.error ? ", 오류=" + result.error : ""));
       return result;
     } catch (error) {
@@ -818,7 +821,7 @@ function createYoutubePlayer(){
       onReady:()=>{
         const frame=youtubePlayer.getIframe();
         if(frame)frame.setAttribute("referrerpolicy","strict-origin-when-cross-origin");
-        if(winampOutputActive)youtubePlayer.mute();else youtubePlayer.setVolume(Number($("youtubeVolume")?.value||70));
+        if(youtubeMuted)youtubePlayer.mute();else youtubePlayer.setVolume(lastYoutubeVolume);
         if(pendingStartSeconds>0)youtubePlayer.seekTo(pendingStartSeconds,true);
         pendingStartSeconds=0;
         if(pendingAutoPlay){pendingAutoPlay=false;youtubePlayer.playVideo()}
@@ -1244,6 +1247,8 @@ async function refillPresetQueue(force=false){
   if(!preset)return;
   const excluded=youtubeQueue.map(item=>item.id),excludedTitles=youtubeQueue.map(item=>item.title||"");
   const page=queueRefillPage;
+  lastQueueRefillAttemptAt=Date.now();
+  recordDiagnosticLog("INFO","자동 곡 보충 검색 시작","남은 곡="+remaining+", 검색 페이지="+page+", 클립="+presetId);
   queueRefillPromise=(async()=>{
     try{
       const found=await searchPresetSongs(preset,excluded,page,10,excludedTitles);
@@ -1262,7 +1267,9 @@ async function refillPresetQueue(force=false){
         playerMessage(fresh.length+"곡을 미리 추가했습니다. 재생은 계속됩니다.");
       }else queueRefillPage=found.nextPage||page+1;
     }catch(error){
-      if(activePlaylistPresetId===presetId)playerMessage("다음 곡을 미리 찾지 못했습니다. 현재 재생은 계속됩니다.");
+      queueRefillPage=page+1;
+      recordDiagnosticLog("ERROR","자동 곡 보충 검색 실패","검색 페이지="+page+", 다음 페이지="+queueRefillPage+"\\n"+(error?.stack||error?.message||String(error)));
+      if(activePlaylistPresetId===presetId)playerMessage("다음 곡 검색 실패: "+(error?.message||"검색 서버 응답 없음")+". 재생 중 다시 시도합니다.");
     }
   })();
   try{await queueRefillPromise}finally{queueRefillPromise=null}
@@ -1287,10 +1294,77 @@ function advanceQueue(){
 }
 $("youtubeVolume").addEventListener("input",event=>{
   const volume=Math.max(0,Math.min(100,Number(event.target.value)||0));
-  if(winampOutputActive&&window.easyMusicNative?.winampVolume)window.easyMusicNative.winampVolume(volume);
-  else if(youtubePlayer?.setVolume)youtubePlayer.setVolume(volume);
+  lastYoutubeVolume=volume;
+  if(youtubePlayer?.setVolume)youtubePlayer.setVolume(volume);
   event.target.setAttribute("aria-valuetext",volume+"%");
 });
+$("youtubeMuteToggle").addEventListener("click",()=>{
+  youtubeMuted=!youtubeMuted;
+  if(youtubeMuted){youtubePlayer?.mute?.();$("youtubeMuteToggle").textContent="소리 켜기";}
+  else {youtubePlayer?.unMute?.();youtubePlayer?.setVolume?.(lastYoutubeVolume);$("youtubeMuteToggle").textContent="무음";}
+  $("youtubeMuteToggle").setAttribute("aria-pressed",String(youtubeMuted));
+  recordDiagnosticLog("INFO",youtubeMuted?"영상 무음 활성":"영상 무음 해제","영상 재생은 계속되고 영상 소리만 제어합니다.");
+});
+function formatVideoClock(seconds){
+  const value=Math.max(0,Math.floor(Number(seconds)||0));
+  const h=Math.floor(value/3600),m=Math.floor((value%3600)/60),s=value%60;
+  return h>0?h+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0"):m+":"+String(s).padStart(2,"0");
+}
+function updateYoutubeProgress(){
+  if(!youtubePlayer?.getCurrentTime||!youtubePlayer?.getDuration)return;
+  try{
+    const duration=Math.max(0,Number(youtubePlayer.getDuration())||0);
+    const current=Math.max(0,Number(youtubePlayer.getCurrentTime())||0);
+    $("youtubeProgressCurrent").textContent=formatVideoClock(current);
+    $("youtubeProgressTotal").textContent=formatVideoClock(duration);
+    $("youtubeSeekBar").value=duration>0?String(Math.round(Math.min(1,current/duration)*1000)):"0";
+    $("youtubeSeekBar").disabled=duration<=0;
+  }catch{}
+}
+$("youtubeSeekBar").addEventListener("change",event=>{
+  const duration=Number(youtubePlayer?.getDuration?.())||0;
+  if(duration>0)youtubePlayer.seekTo(duration*(Number(event.target.value)||0)/1000,true);
+});
+setInterval(updateYoutubeProgress,500);
+function clampVideoWindow(){
+  const wrap=$("youtubePlayerWrap");if(!wrap||wrap.classList.contains("hidden"))return;
+  const rect=wrap.getBoundingClientRect();
+  const left=Math.max(0,Math.min(Math.max(0,window.innerWidth-rect.width),rect.left));
+  const top=Math.max(0,Math.min(Math.max(0,window.innerHeight-rect.height),rect.top));
+  wrap.style.left=left+"px";wrap.style.top=top+"px";wrap.style.right="auto";wrap.style.bottom="auto";
+}
+(function enableVideoWindowDrag(){
+  const wrap=$("youtubePlayerWrap"),handle=$("youtubeVideoDragHandle");if(!wrap||!handle)return;
+  try{
+    const saved=JSON.parse(localStorage.getItem("easyMusic.videoWindowPosition.v1")||"null");
+    if(saved&&Number.isFinite(saved.left)&&Number.isFinite(saved.top)){
+      wrap.style.left=saved.left+"px";wrap.style.top=saved.top+"px";wrap.style.right="auto";wrap.style.bottom="auto";
+    }
+  }catch{}
+  let drag=null;
+  handle.addEventListener("pointerdown",event=>{
+    if(event.button!==0)return;
+    const rect=wrap.getBoundingClientRect();
+    drag={x:event.clientX,y:event.clientY,left:rect.left,top:rect.top};
+    wrap.style.left=rect.left+"px";wrap.style.top=rect.top+"px";wrap.style.right="auto";wrap.style.bottom="auto";
+    handle.setPointerCapture?.(event.pointerId);event.preventDefault();
+  });
+  handle.addEventListener("pointermove",event=>{
+    if(!drag)return;
+    const rect=wrap.getBoundingClientRect();
+    const left=Math.max(0,Math.min(window.innerWidth-rect.width,drag.left+event.clientX-drag.x));
+    const top=Math.max(0,Math.min(window.innerHeight-rect.height,drag.top+event.clientY-drag.y));
+    wrap.style.left=left+"px";wrap.style.top=top+"px";
+  });
+  const stop=()=>{
+    if(!drag)return;drag=null;
+    const rect=wrap.getBoundingClientRect();
+    try{localStorage.setItem("easyMusic.videoWindowPosition.v1",JSON.stringify({left:rect.left,top:rect.top}));}catch{}
+  };
+  handle.addEventListener("pointerup",stop);
+  handle.addEventListener("pointercancel",stop);
+  window.addEventListener("resize",clampVideoWindow);
+})();
 $("playlistClose").addEventListener("click",closePlaylistPopup);
 $("playlistModal").addEventListener("click",event=>{if(event.target===$("playlistModal"))closePlaylistPopup()});
 $("playPauseToggle").addEventListener("click",()=>{
@@ -1563,7 +1637,7 @@ updateSearchAddButton();
 presetQueues=loadPresetQueues();youtubeQueue=loadYoutubeQueue();renderYoutubeQueue();
 if(youtubeQueue.length)void writeWinampPlaylistFile(false,"앱 시작 시 저장된 일반 재생목록 복원");
 else recordDiagnosticLog("INFO","앱 시작 M3U 생성 보류","활성 클립이 선택되기 전에는 빈 재생목록을 만들지 않습니다.");
-syncPlayToggle();bindWinampOutputPreference();
+syncPlayToggle();recordDiagnosticLog("INFO","M3U 자동 갱신 활성","Winamp 실행 여부와 관계없이 클립 재생목록 파일을 갱신합니다.");
 let winampStatusChecking=false;
 async function pollWinampStatus(){
   if(!winampOutputActive||winampStatusChecking||!window.easyMusicNative?.winampStatus)return;
@@ -1585,6 +1659,14 @@ async function pollWinampStatus(){
   }catch(error){}finally{winampStatusChecking=false}
 }
 setInterval(()=>{void pollWinampStatus()},1200);
+setInterval(()=>{
+  if(!activePlaylistPresetId||!youtubeQueue.length||!youtubePlayer?.getPlayerState)return;
+  const state=youtubePlayer.getPlayerState(),remaining=youtubeQueue.length-currentQueueIndex-1;
+  if(state===1&&remaining<=5&&!queueRefillPromise&&Date.now()-lastQueueRefillAttemptAt>20000){
+    recordDiagnosticLog("INFO","재생 중 자동 곡 보충 감시","현재 인덱스="+currentQueueIndex+", 남은 곡="+remaining);
+    void refillPresetQueue(true);
+  }
+},12000);
 requestAnimationFrame(()=>setTimeout(()=>enrichQueueDurations(),700));
 $("bulkContextMenu").addEventListener("click",event=>event.stopPropagation());
 window.addEventListener("click",event=>{if(!event.target.closest("#bulkContextMenu"))$("bulkContextMenu").classList.add("hidden")});
