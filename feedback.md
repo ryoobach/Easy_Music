@@ -1147,3 +1147,12 @@
 - Easy Music에서 여러 곡이 표시될 때 M3U와 M3U8의 기록 곡 수도 같은지 확인한다.
 - WACUP에서 기존 목록 뒤에 곡이 추가되고 재생이 중단되지 않는지 확인한다.
 - 일반 최신 Winamp에서 M3U 목록 표시 및 실제 소리 출력은 사용자 PC에서 확인한다.
+
+
+### v1.71 빌드 결과
+- 웹 ZIP 빌드 및 artifact 업로드 성공: [Easy Music Build 작업 46585144043](https://github.com/ryoobach/Easy_Music/actions/runs/46585144043), artifact `Easy_Music_v1.71_web`.
+- 독립 Android APK 빌드 및 artifact 업로드 성공: [Easy Music Android APK 작업 46585144033](https://github.com/ryoobach/Easy_Music/actions/runs/46585144033), artifact `Easy_Music_v1.71_android`.
+- Windows x64 ZIP 및 통합 Android APK 빌드 성공: [Easy Music Android and Windows x64 작업 46585144027](https://github.com/ryoobach/Easy_Music/actions/runs/46585144027), artifacts `Easy_Music_Windows_x64_v1.71`, `Easy_Music_Android_v1.71`.
+- Windows x64 첫 실행은 GitHub runner의 sharp/libvips 다운로드가 HTTP 618(jwt:expired)로 실패했다. 소스 오류가 아닌 외부 다운로드 일시 오류로 확인되어 실패한 Windows 작업만 재실행했고, 패키징·브리지 리소스 검증·SHA-256 생성·artifact 업로드가 모두 성공했다.
+- 웹, 독립 Android, 통합 Android/Windows x64 세 워크플로의 성공과 실제 산출물 업로드를 확인하여 v1.71을 성공 빌드로 확정한다.
+- WACUP/일반 Winamp의 실기기 재생 및 곡 추가 중 현재 재생 보존은 사용자 PC에서 최종 확인한다.
