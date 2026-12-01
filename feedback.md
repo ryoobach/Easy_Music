@@ -1184,4 +1184,7 @@
 - 첫 GitHub Actions 웹 검증에서 electron/main.cjs의 buildWinampPlaylist 루프에 중복 try 블록이 남아 Node 구문 검사 실패를 확인했다.
 - 외부 AAC 캐시 실패 대체 URL을 추가하는 과정에서 기존 try 블록 경계가 남은 편집 오류다. 중첩 try를 정리하고 각 곡별 캐시 실패만 catch하도록 수정한다.
 - 빈 목록 보호 경로에서 M3U 파일이 없고 M3U8만 존재하는 경우도 안전하게 수정 시각을 읽도록 보완한다.
-- 해당 검증 실패는 빌드 실패로 기록하며 v1.72 후보 번호는 유지하고 수정 후 다시 빌드한다.
+- 오류를 수정한 뒤 웹 검증/패키징이 성공했다: [Easy Music Build 46592685729](https://github.com/ryoobach/Easy_Music/actions/runs/46592685729), artifact `Easy_Music_v1.72_web` 업로드 확인.
+- 최종 커밋의 Windows x64 ZIP 및 Android APK 빌드가 성공했다: [Easy Music Android and Windows x64 46592685796](https://github.com/ryoobach/Easy_Music/actions/runs/46592685796), artifacts `Easy_Music_Windows_x64_v1.72`, `Easy_Music_Android_v1.72` 업로드 확인. Windows x64 패키징, 외부 Winamp 브리지 리소스 검사, SHA-256 생성 및 업로드가 모두 통과했다.
+- 웹, Windows x64, Android APK 세 산출물의 성공 상태와 artifact 업로드를 확인해 v1.72 빌드를 성공으로 확정한다.
+- 일반 Winamp의 실제 AAC 소리 출력, WACUP 드래그앤드롭, M3U/M3U8 전체 곡 수 일치 여부는 사용자 PC 실기기 테스트 대기.
