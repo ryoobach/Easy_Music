@@ -331,3 +331,20 @@
 /* v1.77: match the song-search window branding with the playlist window */
 .song-search-brand{display:flex;align-items:center;gap:9px;margin:0 0 10px;color:#f1f1ff;font-size:16px;font-weight:700;}
 .song-search-brand img{width:30px;height:30px;display:block;flex:none;object-fit:contain;}
+
+
+/* v1.79: reliable, always-visible video controls; keep the picture at its true 16:9 ratio */
+.youtube-player-wrap{gap:5px;padding:6px 10px 12px;overflow:hidden;resize:none;}
+.youtube-video-body{display:flex;flex-direction:column;align-items:stretch;gap:4px;flex:none;min-height:0;}
+.youtube-video-stage{display:block;flex:none;width:100%;height:auto;aspect-ratio:16 / 9;max-height:none;overflow:hidden;}
+.youtube-video-stage #youtubePlayer,.youtube-video-stage iframe{display:block;width:100%;height:100%;min-height:0;}
+.youtube-volume-control{width:100%;height:30px;min-height:30px;flex:none;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:7px;padding:0 3px;}
+.youtube-volume-control input{appearance:auto;-webkit-appearance:slider-horizontal;writing-mode:horizontal-tb;direction:ltr;width:min(120px,42%);height:18px;min-height:18px;flex:0 1 120px;margin:0;transform:none;touch-action:pan-x;accent-color:#55d9e8;}
+.youtube-volume-control button{height:25px;min-width:42px;padding:3px 7px;font-size:11px;}
+.youtube-progress-controls{display:flex;flex:none;flex-direction:column;gap:3px;min-height:32px;padding:0 2px 2px;}
+.youtube-progress-controls input{display:block;width:100%;height:16px;min-height:16px;margin:0;accent-color:#55d9e8;cursor:pointer;}
+.youtube-progress-time{display:flex;justify-content:space-between;align-items:center;min-height:15px;color:#fff;font-size:11px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums;}
+.youtube-video-resize-handle{position:absolute;right:2px;bottom:2px;width:26px;height:26px;z-index:50;display:block;cursor:nwse-resize;touch-action:none;user-select:none;border-right:4px solid #55d9e8;border-bottom:4px solid #55d9e8;border-radius:0 0 5px 0;background:rgba(20,22,45,.45);}
+.youtube-video-resize-handle:hover{border-color:#fff;background:rgba(85,217,232,.2);}
+.youtube-video-drag-handle{height:22px;min-height:22px;flex:none;}
+@media(max-width:600px){.youtube-player-wrap{width:min(280px,calc(100vw - 20px));gap:4px;padding:5px 9px 12px;}.youtube-volume-control{height:28px;min-height:28px;}.youtube-volume-control input{width:min(100px,40%);flex-basis:100px;}.youtube-progress-time{font-size:10px;}}
