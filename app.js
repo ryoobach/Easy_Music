@@ -15,7 +15,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 1.70",
+    "앱 버전: 1.71",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "To Winamp 선택: " + Boolean(document.getElementById("winampOutput")?.checked),
@@ -113,18 +113,29 @@ function winampQueueItems() {
     durationSeconds: Number(item.durationSeconds) || 0
   }));
 }
-async function writeWinampPlaylistFile() {
+let winampPlaylistWriteChain = Promise.resolve();
+let winampPlaylistWriteSequence = 0;
+async function writeWinampPlaylistFile(allowEmpty = false) {
   const native = window.easyMusicNative;
   if (!native?.winampWritePlaylist) return { ok: false, skipped: true };
-  try {
-    const result = await native.winampWritePlaylist({ items: winampQueueItems() });
-    recordDiagnosticLog(result?.ok ? "INFO" : "ERROR", "Winamp M3U 파일 생성",
-      "곡 수=" + (result?.count ?? 0) + ", 경로=" + (result?.path || "") + (result?.error ? ", 오류=" + result.error : ""));
-    return result;
-  } catch (error) {
-    recordDiagnosticLog("ERROR", "Winamp M3U 파일 생성 예외", error?.stack || error?.message || String(error));
-    return { ok: false, error: error?.message || String(error) };
-  }
+  const items = winampQueueItems();
+  const sequence = ++winampPlaylistWriteSequence;
+  // Serialize writes so a slower two-track snapshot cannot overwrite a newer full queue.
+  const write = async () => {
+    try {
+      const result = await native.winampWritePlaylist({ items, allowEmpty });
+      recordDiagnosticLog(result?.ok ? "INFO" : "ERROR", "Winamp M3U/M3U8 파일 생성",
+        "요청 곡 수=" + items.length + ", 기록 곡 수=" + (result?.count ?? 0) +
+        ", 순번=" + sequence + ", M3U=" + (result?.path || "") + ", M3U8=" + (result?.path8 || "") +
+        (result?.preserved ? ", 빈 목록 덮어쓰기 방지" : "") + (result?.error ? ", 오류=" + result.error : ""));
+      return result;
+    } catch (error) {
+      recordDiagnosticLog("ERROR", "Winamp M3U/M3U8 파일 생성 예외", error?.stack || error?.message || String(error));
+      return { ok: false, error: error?.message || String(error) };
+    }
+  };
+  winampPlaylistWriteChain = winampPlaylistWriteChain.catch(() => {}).then(write);
+  return winampPlaylistWriteChain;
 }
 function syncWinampQueue(force = false) {
   const native = window.easyMusicNative;
@@ -585,10 +596,20 @@ $("contextMenu").addEventListener("click", event => {
   if (!preset) return;
   if (action === "delete") {
     if (confirm("이 편성 항목을 삭제할까요?")) {
-      state.presets = state.presets.filter(p => p.id !== menuTarget.id);
-      delete presetQueues[menuTarget.id];
-      if(activePlaylistPresetId===menuTarget.id){activePlaylistPresetId=null;currentQueueIndex=-1;}
-      if (editingId === menuTarget.id) resetForm();
+      const deletedId = menuTarget.id;
+      state.presets = state.presets.filter(p => p.id !== deletedId);
+      delete presetQueues[deletedId];
+      if (activePlaylistPresetId === deletedId) {
+        activePlaylistPresetId = null;
+        youtubeQueue = [];
+        currentQueueIndex = -1;
+        queueSelectedIndices.clear();
+        queueSelectionAnchor = -1;
+        saveYoutubeQueue();
+        void writeWinampPlaylistFile(true);
+        renderYoutubeQueue();
+      }
+      if (editingId === deletedId) resetForm();
       savePresetQueues();
       saveState();
       renderList();
