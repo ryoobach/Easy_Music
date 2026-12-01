@@ -16,7 +16,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 1.74",
+    "앱 버전: 1.75",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "M3U/M3U8 자동 갱신: true",
@@ -1333,38 +1333,25 @@ function clampVideoWindow(){
   const top=Math.max(0,Math.min(Math.max(0,window.innerHeight-rect.height),rect.top));
   wrap.style.left=left+"px";wrap.style.top=top+"px";wrap.style.right="auto";wrap.style.bottom="auto";
 }
-(function enableVideoWindowDrag(){
-  const wrap=$("youtubePlayerWrap"),handle=$("youtubeVideoDragHandle");if(!wrap||!handle)return;
-  try{
-    const saved=JSON.parse(localStorage.getItem("easyMusic.videoWindowPosition.v1")||"null");
-    if(saved&&Number.isFinite(saved.left)&&Number.isFinite(saved.top)){
-      wrap.style.left=saved.left+"px";wrap.style.top=saved.top+"px";wrap.style.right="auto";wrap.style.bottom="auto";
-    }
-  }catch{}
-  let drag=null;
-  handle.addEventListener("pointerdown",event=>{
-    if(event.button!==0)return;
-    const rect=wrap.getBoundingClientRect();
-    drag={x:event.clientX,y:event.clientY,left:rect.left,top:rect.top};
-    wrap.style.left=rect.left+"px";wrap.style.top=rect.top+"px";wrap.style.right="auto";wrap.style.bottom="auto";
-    handle.setPointerCapture?.(event.pointerId);event.preventDefault();
-  });
-  handle.addEventListener("pointermove",event=>{
-    if(!drag)return;
-    const rect=wrap.getBoundingClientRect();
-    const left=Math.max(0,Math.min(window.innerWidth-rect.width,drag.left+event.clientX-drag.x));
-    const top=Math.max(0,Math.min(window.innerHeight-rect.height,drag.top+event.clientY-drag.y));
-    wrap.style.left=left+"px";wrap.style.top=top+"px";
-  });
-  const stop=()=>{
-    if(!drag)return;drag=null;
-    const rect=wrap.getBoundingClientRect();
-    try{localStorage.setItem("easyMusic.videoWindowPosition.v1",JSON.stringify({left:rect.left,top:rect.top}));}catch{}
-  };
-  handle.addEventListener("pointerup",stop);
-  handle.addEventListener("pointercancel",stop);
-  window.addEventListener("resize",clampVideoWindow);
+(function enableVideoWindowDragAndResize(){
+  const wrap=$("youtubePlayerWrap"),handle=$("youtubeVideoDragHandle"),stage=document.querySelector(".youtube-video-stage");if(!wrap||!handle||!stage)return;
+  const key="easyMusic.videoWindowGeometry.v2";let saved={};try{saved=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch{}
+  const applyRatio=ratio=>{const safe=ratio==="4:3"?"4:3":"16:9";stage.style.aspectRatio=safe==="4:3"?"4 / 3":"16 / 9";handle.querySelectorAll("[data-video-ratio]").forEach(b=>{const active=b.dataset.videoRatio===safe;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});wrap.dataset.videoRatio=safe;};
+  applyRatio(saved.ratio);wrap.style.width=Math.max(280,Math.min(window.innerWidth-16,Number(saved.width)||390))+"px";
+  if(Number.isFinite(saved.height)&&saved.height>=180)wrap.style.height=Math.min(saved.height,window.innerHeight-16)+"px";
+  if(Number.isFinite(saved.left)&&Number.isFinite(saved.top)){wrap.style.left=saved.left+"px";wrap.style.top=saved.top+"px";wrap.style.right="auto";wrap.style.bottom="auto";}
+  const save=()=>{const r=wrap.getBoundingClientRect();try{localStorage.setItem(key,JSON.stringify({left:r.left,top:r.top,width:r.width,height:r.height,ratio:wrap.dataset.videoRatio||"16:9"}));}catch{}};
+  let drag=null;handle.addEventListener("pointerdown",e=>{if(e.button!==0||e.target.closest("button"))return;const r=wrap.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:r.left,top:r.top};wrap.style.left=r.left+"px";wrap.style.top=r.top+"px";wrap.style.right="auto";wrap.style.bottom="auto";handle.setPointerCapture?.(e.pointerId);e.preventDefault();});
+  handle.addEventListener("pointermove",e=>{if(!drag)return;const r=wrap.getBoundingClientRect();wrap.style.left=Math.max(0,Math.min(window.innerWidth-r.width,drag.left+e.clientX-drag.x))+"px";wrap.style.top=Math.max(0,Math.min(window.innerHeight-r.height,drag.top+e.clientY-drag.y))+"px";});
+  const stop=()=>{if(drag){drag=null;save();}};handle.addEventListener("pointerup",stop);handle.addEventListener("pointercancel",stop);
+  handle.querySelectorAll("[data-video-ratio]").forEach(b=>b.addEventListener("click",()=>{applyRatio(b.dataset.videoRatio);const r=wrap.getBoundingClientRect();const factor=b.dataset.videoRatio==="4:3"?0.75:0.5625;wrap.style.height=Math.min(Math.max(220,Math.round(r.width*factor)+86),window.innerHeight-16)+"px";clampVideoWindow();save();}));
+  if(typeof ResizeObserver!=="undefined"){const observer=new ResizeObserver(()=>{if(!drag)save();});observer.observe(wrap);}
+  window.addEventListener("resize",()=>{clampVideoWindow();save();});
 })();
+$("showWinampPlaylistWindow")?.addEventListener("click",async()=>{
+  try{const result=await window.easyMusicNative?.winampShowPlaylistWindow?.();if(!result?.ok)throw new Error(result?.error||"Winamp PL 창을 열지 못했습니다.");playerMessage("현재 Winamp의 PL 재생목록 창을 표시했습니다. 기존 재생목록은 유지됩니다.");}
+  catch(error){playerMessage("Winamp PL 창 열기 실패: "+(error?.message||String(error)));}
+});
 $("playlistClose").addEventListener("click",closePlaylistPopup);
 $("playlistModal").addEventListener("click",event=>{if(event.target===$("playlistModal"))closePlaylistPopup()});
 $("playPauseToggle").addEventListener("click",()=>{
