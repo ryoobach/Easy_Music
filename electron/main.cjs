@@ -201,6 +201,7 @@ async function buildWinampPlaylist(items) {
   const lines = ['#EXTM3U', '#EXTENC:UTF-8'];
   let written = 0;
   const failed = [];
+  const prepared = [];
   for (const item of valid) {
     const id = String(item.id);
     const title = String(item.title || 'YouTube 음악').replace(/[\r\n\0]/g, ' ').slice(0, 240);
@@ -208,6 +209,7 @@ async function buildWinampPlaylist(items) {
     try {
       const audioPath = await ensureWinampMp3File(id, title);
       lines.push('#EXTINF:' + duration + ',' + title, audioPath);
+      prepared.push({ url: audioPath, title, length: duration });
       written++;
     } catch (error) {
       failed.push({ id, title, error: String(error.message || error) });
@@ -215,7 +217,7 @@ async function buildWinampPlaylist(items) {
     }
   }
   const content = '\uFEFF' + lines.join('\r\n') + '\r\n';
-  return { content, count: written, fallbackCount: 0, failed, requestedCount: valid.length, filePath: winampPlaylistPath(), filePath8: winampPlaylist8Path() };
+  return { content, count: written, fallbackCount: 0, failed, prepared, requestedCount: valid.length, filePath: winampPlaylistPath(), filePath8: winampPlaylist8Path() };
 }
 function writeWinampPlaylistFiles(playlist, allowEmpty = false) {
   if (playlist.count === 0 && !allowEmpty) {
@@ -294,6 +296,20 @@ ipcMain.handle('winamp:open-playlist', async () => {
   return { ...result, path: filePath };
 });
 ipcMain.handle('winamp:show-playlist-window', async () => runWinampBridge({ action: 'show-playlist-window' }));
+ipcMain.handle('winamp:append-to-live-playlist', async (_event, payload = {}) => {
+  try {
+    const source = Array.isArray(payload.items) ? payload.items : [];
+    if (!source.length) return { ok: false, error: '추가할 곡이 없습니다.' };
+    const playlist = await buildWinampPlaylist(source);
+    if (!playlist.prepared.length) return { ok: false, error: 'Winamp에서 재생할 MP3를 준비하지 못했습니다.', failed: playlist.failed };
+    const result = await runWinampBridge({ action: 'append', items: playlist.prepared });
+    appendWinampDiagnostic('현재 Winamp PL 목록에 곡 추가: 요청=' + playlist.requestedCount + ', 준비=' + playlist.count + ', 추가=' + Boolean(result?.ok));
+    return { ...result, count: playlist.count, failed: playlist.failed };
+  } catch (error) {
+    appendWinampDiagnostic('현재 Winamp PL 목록 추가 실패: ' + String(error.message || error));
+    return { ok: false, error: String(error.message || error) };
+  }
+});
 ipcMain.handle('winamp:show-playlist', () => {
   const filePath = winampPlaylistPath();
   if (!fs.existsSync(filePath)) return { ok: false, error: 'Winamp 재생목록 파일이 아직 생성되지 않았습니다.' };
