@@ -326,3 +326,8 @@
 .playlist-heading-title{display:flex;align-items:center;gap:9px;min-width:0;}
 .playlist-heading-title h2{margin:0;}
 .playlist-heading-icon{width:30px;height:30px;display:block;flex:none;object-fit:contain;}
+
+
+/* v1.77: match the song-search window branding with the playlist window */
+.song-search-brand{display:flex;align-items:center;gap:9px;margin:0 0 10px;color:#f1f1ff;font-size:16px;font-weight:700;}
+.song-search-brand img{width:30px;height:30px;display:block;flex:none;object-fit:contain;}
