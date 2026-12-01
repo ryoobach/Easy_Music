@@ -1432,3 +1432,24 @@
 - 사용자 PC에서 실제 WACUP 프로필 위치, 두 플레이어의 목록 반영, 한글 경로 및 재생 성공 여부를 확인해야 한다. WACUP 설치 방식에 따라 프로필 폴더가 %APPDATA%\WACUP과 다를 수 있으므로 실기기 확인이 필요하다.
 - Windows x64 전용 빌드로 구성하고 앱 표시 버전 1.81, package.json 1.8.1, ZIP/artifact 이름 1.81로 맞춘다. Android 및 웹 빌드 workflow는 비활성화한다.
 - GitHub Actions Windows x64 빌드 실행: https://github.com/ryoobach/Easy_Music/actions/runs/46647777288 — 현재 진행 중이며 성공 및 ZIP 업로드 확인 전까지 빌드 완료로 간주하지 않는다.
+
+
+## 2026-12-02 — Easy Music v1.82 Windows x64: Winamp 드래그·자동 추가 전달 보강
+
+### 이전 v1.81 빌드 실패 원인
+- GitHub Actions 실행 46647777288의 Winamp PowerShell 구문 검사와 브라우저 실행 스크립트 검사는 통과했다.
+- Windows 의존성 설치 단계에서 중첩 sharp 설치가 libvips 다운로드 중 `Status 618 jwt:expired`로 실패했다. 그 결과 `sharp` 모듈이 준비되지 않아 `desktop:prepare`도 실패했고, 패키징 단계는 실행되지 않았다.
+- Winamp 전달 코드 자체가 이 빌드 실패의 원인은 아니었다.
+
+### v1.82 수정
+- 사용자가 변경한 WM_DROPFILES 기반 전달 방식을 유지한다. 수동 드래그는 임시 M3U 파일을 Windows 드래그 대상으로 전달하고, 자동 PL 추가는 임시 M3U 파일을 Winamp/WACUP 창으로 전달한다.
+- WM_DROPFILES 메모리 할당·잠금·PostMessage 실패를 Win32 오류 코드로 반환하도록 보강한다. 전달 실패 시 할당된 전역 메모리를 해제하고, 성공 시 수신 프로그램에 소유권을 넘긴다.
+- PowerShell 브리지에서 드롭 전달 결과를 확인하고 실패 원인을 진단 로그/응답에 남긴다.
+- 자동 목록 추가 후 곡 수는 기존 목록 수 + 요청 곡 수와 정확히 일치해야 성공 처리한다. 덜 추가되거나 예상보다 많이 바뀐 경우 모두 실패로 보고한다.
+- Windows x64 workflow의 npm 의존성 설치를 최대 4회 재시도하도록 변경해 일시적인 GitHub 서명 다운로드 URL 만료(618) 문제에 대응한다. 각 재시도 실패를 무시하지 않고, 최종 실패 시 패키징을 중단한다.
+- 다음 빌드는 Windows x64 ZIP만 생성한다. Android 및 웹 workflow는 실행하지 않는다.
+- 앱 정보, 진단 로그, package.json, ZIP 파일명과 artifact 이름을 1.82로 맞춘다.
+
+### 검증 및 주의
+- GitHub Actions에서 PowerShell 구문 검사, Electron JavaScript 구문 검사, 자산 준비, Windows x64 ZIP 생성, 패키지 내 Winamp 브리지/FFmpeg 포함 여부, SHA-256 생성 및 artifact 업로드를 확인한다.
+- 빌드 성공만으로 Winamp 5.9.2와 WACUP 실기기 동작까지 확인됐다고 간주하지 않는다. 실제 드래그, 기존 PL 뒤 추가, 재생 중인 곡/위치 보존은 사용자 PC에서 확인한다.

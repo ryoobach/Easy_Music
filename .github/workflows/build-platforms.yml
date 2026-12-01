@@ -37,13 +37,25 @@ jobs:
           $source = Get-Content electron/winamp-ipc.ps1 -Raw
           $null = [scriptblock]::Create($source)
       - name: Install dependencies and prepare icon
+        shell: pwsh
         run: |
-          npm install
+          $ErrorActionPreference = 'Stop'
+          $installed = $false
+          for ($attempt = 1; $attempt -le 4; $attempt++) {
+            Write-Host "npm install attempt $attempt of 4"
+            npm install --no-audit --no-fund --prefer-online
+            if ($LASTEXITCODE -eq 0) { $installed = $true; break }
+            if ($attempt -lt 4) { Start-Sleep -Seconds 12 }
+          }
+          if (-not $installed) { throw 'npm install failed after four attempts; inspect npm/sharp download logs.' }
           node --check electron/main.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'electron/main.cjs syntax check failed.' }
           node --check electron/preload.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'electron/preload.cjs syntax check failed.' }
           if (!(Test-Path electron/winamp-ipc.ps1)) { throw 'Winamp IPC bridge is missing.' }
           $null = [scriptblock]::Create((Get-Content electron/winamp-ipc.ps1 -Raw))
           npm run desktop:prepare
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop asset preparation failed.' }
       - name: Package Windows x64 application
         run: npm run desktop:build
       - name: Rename Windows package
@@ -51,12 +63,12 @@ jobs:
         run: |
           $source = Get-ChildItem release -Filter '*win*.zip' | Select-Object -First 1
           if (-not $source) { throw 'Windows x64 ZIP was not generated.' }
-          Copy-Item $source.FullName Easy_Music_Windows_x64_v1.81.zip
+          Copy-Item $source.FullName Easy_Music_Windows_x64_v1.82.zip
       - name: Verify external Winamp bridge resource
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path Easy_Music_Windows_x64_v1.81.zip).Path)
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path Easy_Music_Windows_x64_v1.82.zip).Path)
           try {
             $bridge = $archive.Entries | Where-Object { $_.FullName.Replace('\\','/').EndsWith('resources/winamp-ipc.ps1') } | Select-Object -First 1
             if (-not $bridge) { throw 'Packaged Winamp bridge resource is missing outside app.asar.' }
@@ -66,12 +78,12 @@ jobs:
       - name: Create SHA-256 checksum
         shell: pwsh
         run: |
-          $hash = (Get-FileHash Easy_Music_Windows_x64_v1.81.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'Easy_Music_Windows_x64_v1.81.zip.sha256'), "$hash  Easy_Music_Windows_x64_v1.81.zip`n", [System.Text.Encoding]::ASCII)
+          $hash = (Get-FileHash Easy_Music_Windows_x64_v1.82.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'Easy_Music_Windows_x64_v1.82.zip.sha256'), "$hash  Easy_Music_Windows_x64_v1.82.zip`n", [System.Text.Encoding]::ASCII)
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_Windows_x64_v1.81
+          name: Easy_Music_Windows_x64_v1.82
           path: |
-            Easy_Music_Windows_x64_v1.81.zip
-            Easy_Music_Windows_x64_v1.81.zip.sha256
+            Easy_Music_Windows_x64_v1.82.zip
+            Easy_Music_Windows_x64_v1.82.zip.sha256
           if-no-files-found: error

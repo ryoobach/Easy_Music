@@ -14,27 +14,36 @@ public static class EasyMusicWinampNative {
     public static extern IntPtr FindWindow(string className, string windowName);
     [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode)]
     public static extern IntPtr SendMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
-    [DllImport("user32.dll", EntryPoint = "PostMessageW", CharSet = CharSet.Unicode)]
+    [DllImport("user32.dll", EntryPoint = "PostMessageW", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
-    [DllImport("kernel32.dll")]
+    [DllImport("kernel32.dll", SetLastError = true)]
     public static extern IntPtr GlobalAlloc(uint uFlags, UIntPtr dwBytes);
-    [DllImport("kernel32.dll")]
+    [DllImport("kernel32.dll", SetLastError = true)]
     public static extern IntPtr GlobalLock(IntPtr hMem);
     [DllImport("kernel32.dll")]
     public static extern bool GlobalUnlock(IntPtr hMem);
+    [DllImport("kernel32.dll")]
+    public static extern IntPtr GlobalFree(IntPtr hMem);
 
     public static int Ipc(IntPtr hwnd, int wParam, int command) {
         return unchecked((int)SendMessage(hwnd, 0x0400, new IntPtr(wParam), new IntPtr(command)).ToInt64());
     }
 
-    public static bool DropFiles(IntPtr hwnd, string[] paths) {
-        if (hwnd == IntPtr.Zero || paths == null || paths.Length == 0) return false;
+    public static int DropFiles(IntPtr hwnd, string[] paths) {
+        if (hwnd == IntPtr.Zero || paths == null || paths.Length == 0) return 87;
         byte[] pathBytes = Encoding.Unicode.GetBytes(string.Join("\0", paths) + "\0\0");
         int totalSize = 20 + pathBytes.Length;
         IntPtr hGlobal = GlobalAlloc(0x0042, new UIntPtr((uint)totalSize));
-        if (hGlobal == IntPtr.Zero) return false;
+        if (hGlobal == IntPtr.Zero) {
+            int error = Marshal.GetLastWin32Error();
+            return error == 0 ? 8 : error;
+        }
         IntPtr ptr = GlobalLock(hGlobal);
-        if (ptr == IntPtr.Zero) return false;
+        if (ptr == IntPtr.Zero) {
+            int error = Marshal.GetLastWin32Error();
+            GlobalFree(hGlobal);
+            return error == 0 ? 8 : error;
+        }
         try {
             Marshal.WriteInt32(ptr, 0, 20);
             Marshal.WriteInt32(ptr, 16, 1);
@@ -42,7 +51,10 @@ public static class EasyMusicWinampNative {
         } finally {
             GlobalUnlock(hGlobal);
         }
-        return PostMessage(hwnd, 0x0233, hGlobal, IntPtr.Zero);
+        if (PostMessage(hwnd, 0x0233, hGlobal, IntPtr.Zero)) return 0;
+        int postError = Marshal.GetLastWin32Error();
+        GlobalFree(hGlobal);
+        return postError == 0 ? 31 : postError;
     }
 }
 '@
@@ -55,6 +67,14 @@ function Find-WinampWindow {
     if ($p) { $w = [IntPtr]$p.MainWindowHandle }
   }
   return $w
+}
+
+function Send-WinampDropFiles([IntPtr]$Window, [string[]]$Paths) {
+  $errorCode = [EasyMusicWinampNative]::DropFiles($Window, $Paths)
+  if ($errorCode -ne 0) {
+    throw "WM_DROPFILES 전달 실패: Win32 오류 코드=$errorCode; 파일 수=$($Paths.Count)"
+  }
+  Add-BridgeLog "WM_DROPFILES 전달 성공: 파일 수=$($Paths.Count)"
 }
 
 function Ensure-WinampWindow {
@@ -94,7 +114,7 @@ if ($action -eq 'sync') {
   [void][EasyMusicWinampNative]::Ipc($window, 0, 101)
   Start-Sleep -Milliseconds 100
   $urls = @($items | ForEach-Object { [string]$_.url } | Where-Object { $_ })
-  if ($urls.Count -gt 0) { [void][EasyMusicWinampNative]::DropFiles($window, $urls) }
+  if ($urls.Count -gt 0) { Send-WinampDropFiles $window $urls }
   $afterCount = Wait-WinampPlaylistCount $window $items.Count 4500
   if ($afterCount -ne $items.Count) {
     [ordered]@{ ok = $false; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; error = 'Sync mismatch'; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
@@ -117,7 +137,7 @@ if ($action -eq 'sync') {
   $urls = @($items | ForEach-Object { [string]$_.url } | Where-Object { $_ })
   if ($urls.Count -gt 0) { [void][EasyMusicWinampNative]::DropFiles($window, $urls) }
   $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $items.Count) 4500
-  if ($afterCount -lt ($beforeCount + $items.Count)) {
+  if ($afterCount -ne ($beforeCount + $items.Count)) {
     [ordered]@{ ok = $false; count = $items.Count; beforeCount = $beforeCount; afterCount = $afterCount; error = 'Append mismatch'; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
     exit 0
   }
@@ -128,9 +148,9 @@ if ($action -eq 'sync') {
   if (-not $playlistPath -or -not (Test-Path -LiteralPath $playlistPath)) { throw 'M3U not found' }
   $expectedCount = [Math]::Max(0, [int]$data.expectedCount)
   $beforeCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
-  [void][EasyMusicWinampNative]::DropFiles($window, @($playlistPath))
+  Send-WinampDropFiles $window @($playlistPath)
   $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $expectedCount) 5000
-  if ($afterCount -lt ($beforeCount + $expectedCount)) {
+  if ($afterCount -ne ($beforeCount + $expectedCount)) {
     [ordered]@{ ok = $false; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; error = 'M3U append mismatch'; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
     exit 0
   }
