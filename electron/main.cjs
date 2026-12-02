@@ -394,7 +394,19 @@ ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
   const sourceItems = Array.isArray(payload.items) ? payload.items.slice(0, 500) : [];
   const items = sourceItems.filter(item => /^[A-Za-z0-9_-]{11}$/.test(String(item?.id || '')));
   const ids = items.map(item => String(item.id));
-  const replace = !winampQueueInitialized || Boolean(payload.force) || ids.length < winampQueueIds.length ||
+  // Always compare Easy Music's expected queue length with the live Winamp/WACUP
+  // Playlist Editor. The in-memory state becomes stale when the player is cleared
+  // or restarted while Easy Music remains open.
+  const liveStatus = await runWinampBridge({ action: 'status' });
+  const livePlaylistCount = liveStatus?.ok && Number.isFinite(Number(liveStatus.total))
+    ? Math.max(0, Number(liveStatus.total)) : null;
+  const livePlaylistMismatch = livePlaylistCount !== null && livePlaylistCount !== ids.length;
+  if (livePlaylistCount !== null) {
+    appendWinampDiagnostic('실제 Winamp/WACUP 재생목록 확인: 플레이어=' + livePlaylistCount +
+      '곡, Easy Music=' + ids.length + '곡, 전체 재전송=' + livePlaylistMismatch);
+  }
+  const replace = !winampQueueInitialized || Boolean(payload.force) || livePlaylistMismatch ||
+    ids.length < winampQueueIds.length ||
     winampQueueIds.some((id, index) => ids[index] !== id);
   const additions = replace ? items : items.slice(winampQueueIds.length);
 
@@ -422,7 +434,7 @@ ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
   if (!result?.ok) return result;
   winampQueueIds = ids;
   winampQueueInitialized = true;
-  return { ok: true, replace, added: replace ? playlist.count : additions.length, count: playlist.count, fallbackCount: playlist.fallbackCount, modifiedAt: writeResult.modifiedAt, path: playlist.filePath, path8: playlist.filePath8, preservedEmpty: writeResult.preserved, logs: result.logs || [] };
+  return { ok: true, replace, livePlaylistCount, added: replace ? playlist.count : additions.length, count: playlist.count, fallbackCount: playlist.fallbackCount, modifiedAt: writeResult.modifiedAt, path: playlist.filePath, path8: playlist.filePath8, preservedEmpty: writeResult.preserved, logs: result.logs || [] };
 });
 ipcMain.handle('winamp:play', async (_event, payload = {}) => {
   const index = Number(payload.index);
