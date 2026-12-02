@@ -954,10 +954,11 @@ function normalizeSongDedupeKey(title){
   return String(title||"")
     .normalize("NFKC")
     .toLocaleLowerCase("ko-KR")
-    .replace(/\[[^\]]*(?:official|audio|video|mv|lyrics?|가사|뮤직비디오)[^\]]*\]/gi," ")
-    .replace(/\([^)]*(?:official|audio|video|mv|lyrics?|가사|뮤직비디오)[^)]*\)/gi," ")
-    .replace(/\b(?:official\s*)?(?:music\s*)?(?:video|audio|mv|lyrics?)\b/gi," ")
-    .replace(/공식\s*(?:뮤직)?비디오|공식\s*오디오|가사\s*영상|뮤직비디오/gi," ")
+    // Treat common alternate upload labels as the same composition:
+    // live/studio, remaster, lyrics/video/audio, acoustic, cover, karaoke, etc.
+    .replace(/[\[（(【「『][^\]）)】」』]*[\]）)】」』]/gu," ")
+    .replace(/\b(?:official|music|video|audio|mv|lyrics?|hd|uhd|4k|live|concert|remaster(?:ed)?|remix|acoustic|unplugged|cover|karaoke|instrumental|performance|version|ver\.?|音源|라이브|리마스터|리믹스|어쿠스틱|언플러그드|커버|가사|공식|영상|오디오|뮤직비디오)\b/giu," ")
+    .replace(/공식\s*(?:뮤직)?비디오|공식\s*오디오|가사\s*영상|뮤직비디오|라이브\s*버전|리마스터\s*버전/giu," ")
     .replace(/[^\p{L}\p{N}]+/gu,"")
     .trim();
 }
