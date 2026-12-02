@@ -1,4 +1,4 @@
-﻿param([Parameter(Mandatory = $true)][string]$Payload)
+﻿param([Parameter(Mandatory = $true)][string]$Payload, [int]$TargetPid = 0)
 $ErrorActionPreference = 'Stop'
 $script:bridgeLogs = [System.Collections.Generic.List[string]]::new()
 function Add-BridgeLog([string]$Message) { $script:bridgeLogs.Add((Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff') + ' ' + $Message) }
@@ -59,7 +59,12 @@ public static class EasyMusicWinampNative {
 }
 '@
 
-function Find-WinampWindow {
+function Find-WinampWindow([int]$Pid = 0) {
+  if ($Pid -gt 0) {
+    $target = Get-Process -Id $Pid -ErrorAction SilentlyContinue
+    if ($target -and $target.MainWindowHandle -ne [IntPtr]::Zero) { return [IntPtr]$target.MainWindowHandle }
+    return [IntPtr]::Zero
+  }
   $w = [EasyMusicWinampNative]::FindWindow('Winamp v1.x', $null)
   if ($w -eq [IntPtr]::Zero) { $w = [EasyMusicWinampNative]::FindWindow($null, 'Winamp') }
   if ($w -eq [IntPtr]::Zero) {
@@ -78,13 +83,14 @@ function Send-WinampDropFiles([IntPtr]$Window, [string[]]$Paths) {
 }
 
 function Ensure-WinampWindow {
-  $w = Find-WinampWindow
+  $w = Find-WinampWindow $TargetPid
   if ($w -ne [IntPtr]::Zero) { return $w }
   if (-not $data.winampPath -or -not (Test-Path -LiteralPath $data.winampPath)) { throw 'Winamp not found.' }
-  Start-Process -FilePath $data.winampPath | Out-Null
+  $started = Start-Process -FilePath $data.winampPath -PassThru
+  if ($started) { $script:TargetPid = $started.Id }
   for ($i = 0; $i -lt 80; $i++) {
     Start-Sleep -Milliseconds 250
-    $w = Find-WinampWindow
+    $w = Find-WinampWindow $script:TargetPid
     if ($w -ne [IntPtr]::Zero) { return $w }
   }
   throw 'Winamp timeout.'
@@ -101,7 +107,7 @@ function Wait-WinampPlaylistCount([IntPtr]$Window, [int]$Expected, [int]$Timeout
 }
 
 $action = [string]$data.action
-$window = Find-WinampWindow
+$window = Find-WinampWindow $TargetPid
 if ($action -ne 'status' -and $window -eq [IntPtr]::Zero) { $window = Ensure-WinampWindow }
 if ($action -eq 'status' -and $window -eq [IntPtr]::Zero) {
   [ordered]@{ ok = $false; error = 'Winamp not running' } | ConvertTo-Json -Compress

@@ -365,29 +365,44 @@ function appendWinampDiagnostic(lines) {
 async function runWinampBridge(data) {
   appendWinampDiagnostic('요청 시작: action=' + data.action + (Array.isArray(data.items) ? ', 곡 수=' + data.items.length : ''));
   if (process.platform !== 'win32') return { ok: false, error: 'Winamp 연동은 Windows에서만 사용할 수 있습니다.' };
-  const winampPath = findWinampPath();
-  if (!winampPath) return { ok: false, error: 'Winamp 설치 경로를 찾을 수 없습니다.' };
-  if (!fs.existsSync(winampBridgePath)) {
-    return { ok: false, error: 'Winamp 브리지 스크립트를 찾을 수 없습니다: ' + winampBridgePath };
-  }
-  const payload = Buffer.from(JSON.stringify({ ...data, winampPath }), 'utf8').toString('base64');
+  if (!fs.existsSync(winampBridgePath)) return { ok: false, error: 'Winamp 브리지 스크립트를 찾을 수 없습니다: ' + winampBridgePath };
+  let targetPids = [];
   try {
-    const quotedScriptPath = winampBridgePath.replace(/'/g, "''");
-    const command = "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false); try { & '" +
-      quotedScriptPath + "' -Payload '" + payload +
-      "' } catch { $e=$_; $details=[ordered]@{ok=$false;error=[string]$e.Exception.Message;category=[string]$e.CategoryInfo;scriptStackTrace=[string]$e.ScriptStackTrace}; [Console]::Out.WriteLine(($details | ConvertTo-Json -Compress)); exit 0 }";
-    const { stdout } = await execFileAsync('powershell.exe', [
-      '-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', command
-    ], { windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024, encoding: 'utf8' });
-    const line = stdout.trim().split(/\r?\n/).filter(Boolean).pop();
-    const result = line ? JSON.parse(line) : { ok: false, error: 'Winamp 응답이 비어 있습니다.' };
-    appendWinampDiagnostic(['브리지 응답: ' + JSON.stringify({ action: data.action, ok: result.ok, count: result.count, beforeCount: result.beforeCount, afterCount: result.afterCount, error: result.error, category: result.category, scriptStackTrace: result.scriptStackTrace }), ...(Array.isArray(result.logs) ? result.logs : [])]);
-    return result;
-  } catch (error) {
-    const message = String(error.stderr || error.message || error).trim();
-    appendWinampDiagnostic('브리지 실행 예외: ' + message);
-    return { ok: false, error: message };
+    const output = await execFileAsync('powershell.exe', ['-NoLogo','-NoProfile','-Command',
+      "(Get-Process -Name winamp,wacup -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -ExpandProperty Id -Unique) -join ','"
+    ], { windowsHide:true, timeout:7000, maxBuffer:128*1024, encoding:'utf8' });
+    targetPids = String(output.stdout || '').split(/[,\r\n]+/).map(value => Number(value.trim())).filter(value => Number.isInteger(value) && value > 0);
+  } catch {}
+  const invokeTarget = async targetPid => {
+    const winampPath = findWinampPath();
+    if (!targetPid && !winampPath) return { ok:false, error:'Winamp 또는 WACUP 설치 경로를 찾을 수 없습니다.' };
+    const payload = Buffer.from(JSON.stringify({ ...data, winampPath }), 'utf8').toString('base64');
+    try {
+      const quotedScriptPath = winampBridgePath.replace(/'/g, "''");
+      const targetArg = targetPid ? ' -TargetPid ' + String(targetPid) : '';
+      const command = "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false); try { & '" +
+        quotedScriptPath + "' -Payload '" + payload + "'" + targetArg +
+        " } catch { $e=$_; $details=[ordered]@{ok=$false;error=[string]$e.Exception.Message;category=[string]$e.CategoryInfo;scriptStackTrace=[string]$e.ScriptStackTrace}; [Console]::Out.WriteLine(($details | ConvertTo-Json -Compress)); exit 0 }";
+      const { stdout } = await execFileAsync('powershell.exe',['-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-Command',command],
+        {windowsHide:true,timeout:30000,maxBuffer:1024*1024,encoding:'utf8'});
+      const line=stdout.trim().split(/\r?\n/).filter(Boolean).pop();
+      return line?JSON.parse(line):{ok:false,error:'Winamp 응답이 비어 있습니다.'};
+    } catch(error) { return {ok:false,error:String(error.stderr||error.message||error).trim()}; }
+  };
+  const targets=targetPids.length?targetPids:[0], results=[];
+  for(const pid of targets){
+    const result=await invokeTarget(pid);
+    results.push({pid:pid||null,...result});
+    appendWinampDiagnostic('플레이어별 브리지 응답: pid='+(pid||'자동감지')+', action='+data.action+
+      ', ok='+Boolean(result.ok)+', before='+(result.beforeCount??'미확인')+', after='+(result.afterCount??'미확인')+
+      ', total='+(result.total??'미확인')+(result.error?', error='+result.error:''));
+    if(Array.isArray(result.logs))appendWinampDiagnostic(result.logs);
   }
+  const primary=results[0]||{ok:false,error:'실행 중인 Winamp/WACUP을 찾지 못했습니다.'};
+  const allOk=results.length>0&&results.every(result=>result.ok);
+  return {...primary,ok:allOk,players:results,playerCount:results.length,
+    logs:results.flatMap(result=>Array.isArray(result.logs)?result.logs:[]),
+    error:allOk?null:results.filter(result=>!result.ok).map(result=>'PID '+(result.pid||'auto')+': '+(result.error||'실패')).join(' / ')};
 }
 
 ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
