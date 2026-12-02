@@ -1467,3 +1467,12 @@
 - Artifact: `Easy_Music_Windows_x64_v1.82` (ZIP 및 SHA-256 포함, 142,307,906 bytes).
 - Android 및 웹 빌드는 실행하지 않았다.
 - Winamp 5.9.2/WACUP에서의 실제 드래그와 기존 PL 뒤 추가 동작은 사용자 PC 확인 대상으로 남긴다.
+
+
+## 2026-12-02 — v1.83 Winamp/WACUP 실제 재생목록 상태 대조
+- 사용자 재현 상황: Winamp 5.00과 WACUP 모두 Easy Music 자동 전달 후 기본 Playlist Editor가 비어 있거나, 현재 보이는 소수의 곡이 이전 종료 때 남은 것인지 Easy Music이 새로 넣은 것인지 구분하기 어려움.
+- 원인: Electron 프로세스가 기억하는 `winampQueueIds` / `winampQueueInitialized`만으로 추가 여부를 결정해, 플레이어에서 목록을 비우거나 플레이어를 재시작한 뒤 실제 목록과 내부 상태가 달라져도 새 목록을 보내지 않을 수 있음.
+- 수정: 매 동기화마다 Winamp IPC `status`로 현재 Playlist Editor 곡 수를 조회한다. 실제 곡 수와 Easy Music이 보내려는 곡 수가 다르면 기존 내부 상태와 관계없이 전체 M3U를 다시 연다. 곡 수가 같고 기존 내부 큐도 일치하면 기존처럼 새로 추가된 곡만 append한다.
+- 진단 로그와 동기화 응답에 실제 플레이어 곡 수를 기록한다.
+- 버전 표기와 package.json을 1.83으로 일치시킨다. Windows x64만 빌드하며 Android/웹은 보류한다.
+- 한계: Winamp IPC에서 읽은 곡 수를 기준으로 대조한다. 실제 곡 제목/ID 전체를 비교하는 기능은 아니므로, 두 목록의 곡 수가 우연히 같지만 내용이 다른 경우는 별도 검증이 필요하다. Winamp 5.00 및 WACUP 실기기 테스트가 필요하다.
