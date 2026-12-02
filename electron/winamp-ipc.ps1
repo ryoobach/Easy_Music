@@ -59,9 +59,9 @@ public static class EasyMusicWinampNative {
 }
 '@
 
-function Find-WinampWindow([int]$Pid = 0) {
-  if ($Pid -gt 0) {
-    $target = Get-Process -Id $Pid -ErrorAction SilentlyContinue
+function Find-WinampWindow([int]$TargetProcessId = 0) {
+  if ($TargetProcessId -gt 0) {
+    $target = Get-Process -Id $TargetProcessId -ErrorAction SilentlyContinue
     if ($target -and $target.MainWindowHandle -ne [IntPtr]::Zero) { return [IntPtr]$target.MainWindowHandle }
     return [IntPtr]::Zero
   }
