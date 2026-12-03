@@ -33,6 +33,7 @@
       "manifest.json",
       "assets/**/*",
       "electron/**/*",
+      "!electron/yt-dlp.exe",
       "package.json"
     ],
     "extraResources": [
