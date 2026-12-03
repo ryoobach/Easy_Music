@@ -251,7 +251,7 @@ async function buildWinampPlaylist(items) {
     try {
       // Winamp/WACUP must receive YouTube's real CDN audio URL, never Easy Music's local proxy URL.
       const streamUrl = await resolveYoutubeAudioUrl(id);
-      if (!/^https?:\\/\\//i.test(streamUrl)) throw new Error('유효한 실제 오디오 주소가 아닙니다.');
+      if (!/^https?:\/\//i.test(streamUrl)) throw new Error('유효한 실제 오디오 주소가 아닙니다.');
       lines.push('#EXTINF:' + duration + ',' + title, streamUrl);
       prepared.push({ id, url: streamUrl, title, length: duration });
       appendWinampDiagnostic('Winamp 실제 YouTube 오디오 주소 준비 완료: id=' + id + ', 형식=M4A/AAC 우선');
