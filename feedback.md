@@ -1560,3 +1560,24 @@
 - 수정: 선택한 클립이 존재하는 동안은 시간표에 현재 활성 편성이 없더라도 해당 클립의 다음 곡으로 계속 진행하고, 재생목록 끝에서는 자동 곡 보충을 수행한다. 다른 예약 편성이 실제로 활성화된 경우에만 그 편성으로 전환하며, 선택한 편성이 삭제된 경우에만 중단한다.
 - 앱 내부 버전, 앱 정보창 버전, package.json, Windows ZIP/artifact 버전을 1.94로 통일한다. 개발일은 2026.12.03.
 - 검증: Windows x64 GitHub Actions 구문 검사 및 패키징을 확인한다. 연속 재생은 사용자 PC에서 실제 곡 종료 후 다음 곡 전환까지 확인해야 한다.
+
+
+## 2026-12-03 — v2.00 Winamp/WACUP 실제 YouTube 오디오 주소 직접 전달
+
+### 사용자 요청 및 확정 구조
+- Winamp/WACUP 재생목록에는 Easy Music의 로컬 HTTP 중계 주소가 아니라 yt-dlp가 YouTube에서 추출한 실제 오디오 CDN 스트림 URL을 기록한다.
+- 음원 파일을 내려받거나 MP3로 변환하지 않는다. yt-dlp는 오디오 스트림 주소 추출에만 사용한다.
+- Easy Music 자체 재생과 Winamp/WACUP 재생은 서로 독립적으로 유지한다.
+- 새 곡 추가 및 재생목록 전체 갱신 시에도 같은 실제 URL 방식으로 전달한다.
+
+### v2.00 구현
+- Winamp/WACUP용 M3U/M3U8 생성 함수에서 각 YouTube 영상 ID에 대해 yt-dlp의 `--get-url`을 실행하고 실제 오디오 URL을 추출한다.
+- 추출한 URL을 M3U/M3U8에 그대로 기록한다. `127.0.0.1`, `/youtube-audio/`, `/winamp-audio/` 등 Easy Music 내부 주소는 Winamp/WACUP 재생목록에 사용하지 않는다.
+- AAC/M4A 오디오를 우선 선택하고, 추출 실패 곡은 진단 로그와 실패 목록에 남긴다. 성공한 주소만 재생목록에 포함한다.
+- 기존 /ADD 전달, 재생목록 곡 수 검증, 사용자 편성·설정·저장 데이터는 유지한다.
+- 앱 정보창, 진단 로그, package.json, Windows ZIP/artifact 이름을 v2.00으로 통일한다.
+
+### 검증 기준 및 주의
+- Node 구문 검사, PowerShell 5.1 구문 검사, yt-dlp 실행 파일 패키징, ZIP 내부 리소스, SHA-256 및 GitHub Actions artifact 업로드를 확인한다.
+- 빌드 성공만으로 실제 YouTube 주소 추출 및 WACUP/Winamp 재생 성공을 단정하지 않는다. 사용자 PC에서 실제 재생, 제목 표시, 다음 곡 전환을 확인한다.
+- 직접 URL은 YouTube CDN의 서명 만료 시간이 있으므로 앱 메모리의 기존 4분 캐시를 사용하고, 새로 목록을 생성할 때 만료된 주소는 재추출한다.
