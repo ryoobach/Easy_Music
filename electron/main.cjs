@@ -31,6 +31,7 @@ let appUrl;
 let mainWindow = null;
 let winampQueueIds = [];
 let winampQueueInitialized = false;
+let winampBackgroundSyncPromise = Promise.resolve();
 
 function findWinampPath() {
   const candidates = [
@@ -470,6 +471,42 @@ function appendWinampPlaylistFiles(playlist) {
   return { modifiedAt: stat.mtime.toISOString(), verification };
 }
 
+async function appendWinampQueueInBackground(sourceItems, startAt) {
+  const snapshot = Array.isArray(sourceItems) ? sourceItems.slice(0, 500) : [];
+  const run = async () => {
+    let cursor = Math.max(0, startAt, winampQueueIds.length);
+    while (cursor < snapshot.length) {
+      if (winampQueueIds.some((id, index) => String(snapshot[index]?.id || '') !== id)) {
+        appendWinampDiagnostic('백그라운드 곡 공급 중단: 현재 클립과 공급 큐의 앞부분이 달라졌습니다.');
+        return;
+      }
+      const batch = snapshot.slice(cursor, Math.min(snapshot.length, cursor + 2))
+        .filter(item => /^[A-Za-z0-9_-]{11}$/.test(String(item?.id || '')));
+      if (!batch.length) return;
+      const playlist = await buildWinampPlaylist(batch);
+      if (playlist.count !== batch.length) {
+        appendWinampDiagnostic('백그라운드 실제 오디오 주소 추출 실패: 요청=' + batch.length +
+          ', 성공=' + playlist.count + ', 실패=' + JSON.stringify(playlist.failed));
+        return;
+      }
+      const appendPath = path.join(app.getPath('temp'), 'Easy_Music_Winamp_Background_' + Date.now() + '.m3u');
+      writePlaylistFileAtomic(appendPath, playlist.content);
+      appendWinampPlaylistFiles(playlist);
+      const result = await runWinampBridge({ action: 'append-playlist', path: appendPath, expectedCount: playlist.count });
+      if (!result?.ok) {
+        appendWinampDiagnostic('백그라운드 곡 전달 실패: ' + String(result?.error || 'Winamp/WACUP 응답 실패'));
+        return;
+      }
+      winampQueueIds = [...winampQueueIds, ...batch.map(item => String(item.id))];
+      cursor += batch.length;
+      appendWinampDiagnostic('백그라운드 곡 공급 완료: 이번 ' + batch.length + '곡, 누적 전달 ' +
+        winampQueueIds.length + '/' + snapshot.length + '곡');
+    }
+  };
+  winampBackgroundSyncPromise = winampBackgroundSyncPromise.catch(() => {}).then(run);
+  return winampBackgroundSyncPromise;
+}
+
 ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
   const sourceItems = Array.isArray(payload.items) ? payload.items.slice(0, 500) : [];
   const currentIndex = Number.isInteger(payload.currentIndex) ? Math.max(0, payload.currentIndex) : 0;
@@ -520,8 +557,13 @@ ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
   winampQueueInitialized = true;
   appendWinampDiagnostic('Winamp 점진 전달 완료: 현재 인덱스=' + currentIndex + ', 전체 대기=' +
     sourceItems.length + '곡, 전달 완료=' + winampQueueIds.length + '곡, 이번 전달=' + playlist.count + '곡');
+  if (sourceItems.length > winampQueueIds.length) {
+    appendWinampQueueInBackground(sourceItems, winampQueueIds.length).catch(error =>
+      appendWinampDiagnostic('백그라운드 곡 공급 예외: ' + String(error.message || error)));
+  }
   return { ok: true, replace, livePlaylistCount, added: playlist.count, count: winampQueueIds.length,
-    queuedCount: sourceItems.length, modifiedAt: writeResult?.modifiedAt, path: playlist.filePath,
+    queuedCount: sourceItems.length, backgroundQueued: Math.max(0, sourceItems.length - winampQueueIds.length),
+    modifiedAt: writeResult?.modifiedAt, path: playlist.filePath,
     path8: playlist.filePath8, logs: result.logs || [] };
 });
 ipcMain.handle('winamp:play', async (_event, payload = {}) => {
