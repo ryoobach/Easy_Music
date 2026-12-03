@@ -18,7 +18,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 2.03",
+    "앱 버전: 2.04",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "M3U/M3U8 자동 갱신: true",
@@ -832,12 +832,12 @@ function createYoutubePlayer(){
   requestAnimationFrame(()=>clampVideoWindow());
   youtubePlayer=new YT.Player("youtubePlayer",{
     width:"100%",height:"100%",videoId:id,
-    playerVars:{playsinline:1,rel:0,controls:1,fs:1,origin:window.location.origin,widget_referrer:window.location.href},
+    playerVars:{playsinline:1,rel:0,controls:1,fs:1,mute:1,origin:window.location.origin,widget_referrer:window.location.href},
     events:{
       onReady:()=>{
         const frame=youtubePlayer.getIframe();
         if(frame)frame.setAttribute("referrerpolicy","strict-origin-when-cross-origin");
-        if(window.easyMusicNative?.youtubeAudioUrl)youtubePlayer.mute();
+        if(window.easyMusicNative?.youtubeAudioUrl){youtubePlayer.mute();youtubePlayer.setVolume(0);}
         else if(youtubeMuted)youtubePlayer.mute();else youtubePlayer.setVolume(lastYoutubeVolume);
         if(pendingStartSeconds>0)youtubePlayer.seekTo(pendingStartSeconds,true);
         pendingStartSeconds=0;
@@ -848,6 +848,7 @@ function createYoutubePlayer(){
         if(winampOutputActive)return;
         if(window.easyMusicNative?.youtubeAudioUrl){
           // The YouTube iframe is the visible video; HTML Audio carries the sound.
+          youtubePlayer?.mute?.();youtubePlayer?.setVolume?.(0);
           if(e.data===YT.PlayerState.PAUSED){
             nativeAudioPausedByVideo=true;
             if(nativeAudioPlayer&&!nativeAudioPlayer.paused)nativeAudioPlayer.pause();
@@ -959,6 +960,7 @@ async function startYoutubeVideo(id,autoPlay=false,startSeconds=0,refreshStream=
     requestAnimationFrame(()=>clampVideoWindow());
     if(youtubePlayer?.loadVideoById){
       youtubePlayer.mute();
+      youtubePlayer.setVolume(0);
       const video={videoId:id,startSeconds:pendingStartSeconds};
       if(autoPlay){youtubePlayer.loadVideoById(video);youtubePlayer.playVideo();}
       else youtubePlayer.cueVideoById(video);
