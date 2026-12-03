@@ -249,11 +249,15 @@ async function buildWinampPlaylist(items) {
     const title = String(item.title || 'YouTube 음악').replace(/[\\r\\n\\0]/g, ' ').slice(0, 240);
     const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
     try {
-      const streamUrl = winampAudioStreamUrl(id);
+      // Winamp/WACUP must receive YouTube's real CDN audio URL, never Easy Music's local proxy URL.
+      const streamUrl = await resolveYoutubeAudioUrl(id);
+      if (!/^https?:\\/\\//i.test(streamUrl)) throw new Error('유효한 실제 오디오 주소가 아닙니다.');
       lines.push('#EXTINF:' + duration + ',' + title, streamUrl);
-      prepared.push({ url: streamUrl, title, length: duration });
+      prepared.push({ id, url: streamUrl, title, length: duration });
+      appendWinampDiagnostic('Winamp 실제 YouTube 오디오 주소 준비 완료: id=' + id + ', 형식=M4A/AAC 우선');
     } catch (error) {
       failed.push({ id, title, error: String(error.message || error) });
+      appendWinampDiagnostic('Winamp 실제 오디오 주소 추출 실패: id=' + id + ', ' + String(error.message || error));
     }
   }
   const content = '\\uFEFF' + lines.join('\\r\\n') + '\\r\\n';
@@ -297,7 +301,7 @@ ipcMain.handle('winamp:write-playlist', async (_event, payload = {}) => {
     const writeResult = writeWinampPlaylistFiles(playlist, Boolean(payload.allowEmpty));
     appendWinampDiagnostic('Winamp/WACUP 기본 PL 갱신: 요청=' + playlist.requestedCount + '곡, 기록=' + playlist.count + '곡, Winamp=' + playlist.filePath + ' / ' + playlist.filePath8 + ', WACUP=' + playlist.wacupFilePath + ' / ' + playlist.wacupFilePath8 + ', 검증=' + JSON.stringify(writeResult.verification || []) + ', 빈 목록 보호=' + Boolean(writeResult.preserved));
     const complete = playlist.count === playlist.requestedCount;
-    return { ok: complete, count: playlist.count, requestedCount: playlist.requestedCount, failedCount: playlist.failed.length, failed: playlist.failed, m3uCount: writeResult.m3uCount, m3u8Count: writeResult.m3u8Count, identical: writeResult.identical, fallbackCount: playlist.fallbackCount, modifiedAt: writeResult.modifiedAt, mtimeMs: writeResult.mtimeMs, sizeBytes: writeResult.sizeBytes, path: playlist.filePath, path8: playlist.filePath8, wacupPath: playlist.wacupFilePath, wacupPath8: playlist.wacupFilePath8, preserved: writeResult.preserved, error: complete ? null : ('MP3 준비 실패 ' + playlist.failed.length + '곡; 유효한 곡만 기록했습니다.') };
+    return { ok: complete, count: playlist.count, requestedCount: playlist.requestedCount, failedCount: playlist.failed.length, failed: playlist.failed, m3uCount: writeResult.m3uCount, m3u8Count: writeResult.m3u8Count, identical: writeResult.identical, fallbackCount: playlist.fallbackCount, modifiedAt: writeResult.modifiedAt, mtimeMs: writeResult.mtimeMs, sizeBytes: writeResult.sizeBytes, path: playlist.filePath, path8: playlist.filePath8, wacupPath: playlist.wacupFilePath, wacupPath8: playlist.wacupFilePath8, preserved: writeResult.preserved, error: complete ? null : ('실제 오디오 주소 추출 실패 ' + playlist.failed.length + '곡; 유효한 곡만 기록했습니다.') };
   } catch (error) {
     appendWinampDiagnostic('Winamp M3U/M3U8 재생목록 생성 실패: ' + String(error.message || error));
     return { ok: false, error: String(error.message || error) };
@@ -363,7 +367,7 @@ ipcMain.handle('winamp:append-to-live-playlist', async (_event, payload = {}) =>
     if (!source.length) return { ok: false, error: '추가할 곡이 없습니다.' };
     appendWinampDiagnostic('현재 Winamp PL 추가 준비 시작: 요청=' + source.length + '곡');
     const playlist = await buildWinampPlaylist(source);
-    if (!playlist.prepared.length) return { ok: false, error: 'Winamp에서 재생할 MP3를 준비하지 못했습니다.', failed: playlist.failed };
+    if (!playlist.prepared.length) return { ok: false, error: 'Winamp에서 재생할 실제 오디오 주소를 추출하지 못했습니다.', failed: playlist.failed };
     const tempAppendPath = path.join(app.getPath('temp'), 'Easy_Music_Live_Append_' + Date.now() + '.m3u');
     writePlaylistFileAtomic(tempAppendPath, playlist.content);
     const result = await runWinampBridge({
