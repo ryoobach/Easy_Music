@@ -18,7 +18,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 2.04",
+    "앱 버전: 2.05",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "M3U/M3U8 자동 갱신: true",
@@ -1424,16 +1424,31 @@ function advanceQueue(){
 $("youtubeVolume").addEventListener("input",event=>{
   const volume=Math.max(0,Math.min(100,Number(event.target.value)||0));
   lastYoutubeVolume=volume;
-  if(youtubePlayer?.setVolume)youtubePlayer.setVolume(volume);
+  if(window.easyMusicNative?.youtubeAudioUrl){
+    youtubePlayer?.mute?.();
+    youtubePlayer?.setVolume?.(0);
+  }else if(youtubePlayer?.setVolume)youtubePlayer.setVolume(volume);
   if(nativeAudioPlayer)nativeAudioPlayer.volume=volume/100;
   event.target.setAttribute("aria-valuetext",volume+"%");
 });
 $("youtubeMuteToggle").addEventListener("click",()=>{
   youtubeMuted=!youtubeMuted;
-  if(youtubeMuted){youtubePlayer?.mute?.();if(nativeAudioPlayer)nativeAudioPlayer.muted=true;$("youtubeMuteToggle").textContent="소리 켜기";}
-  else {youtubePlayer?.unMute?.();youtubePlayer?.setVolume?.(lastYoutubeVolume);if(nativeAudioPlayer){nativeAudioPlayer.muted=false;nativeAudioPlayer.volume=lastYoutubeVolume/100;}$("youtubeMuteToggle").textContent="무음";}
+  if(window.easyMusicNative?.youtubeAudioUrl){
+    // Electron: YouTube iframe is video-only. Never unmute it; HTML Audio is the sole sound source.
+    youtubePlayer?.mute?.();
+    youtubePlayer?.setVolume?.(0);
+    if(nativeAudioPlayer)nativeAudioPlayer.muted=youtubeMuted;
+    if(nativeAudioPlayer&&!youtubeMuted)nativeAudioPlayer.volume=lastYoutubeVolume/100;
+  }else if(youtubeMuted){
+    youtubePlayer?.mute?.();
+  }else{
+    youtubePlayer?.unMute?.();
+    youtubePlayer?.setVolume?.(lastYoutubeVolume);
+  }
+  if(!window.easyMusicNative?.youtubeAudioUrl&&nativeAudioPlayer)nativeAudioPlayer.muted=youtubeMuted;
+  $("youtubeMuteToggle").textContent=youtubeMuted?"소리 켜기":"무음";
   $("youtubeMuteToggle").setAttribute("aria-pressed",String(youtubeMuted));
-  recordDiagnosticLog("INFO",youtubeMuted?"영상 무음 활성":"영상 무음 해제","영상 재생은 계속되고 영상 소리만 제어합니다.");
+  recordDiagnosticLog("INFO",youtubeMuted?"음소거 활성":"음소거 해제",window.easyMusicNative?.youtubeAudioUrl?"HTML Audio만 음성 출력, YouTube 영상은 항상 음소거":"YouTube 플레이어 음량을 변경했습니다.");
 });
 function formatVideoClock(seconds){
   const value=Math.max(0,Math.floor(Number(seconds)||0));
