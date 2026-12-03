@@ -1538,3 +1538,11 @@
 - 결과: Windows x64 빌드 성공. app.js, Electron main/preload 구문 검사, package.json JSON 검사, yt-dlp.exe 실행 및 패키지 포함 여부 검증, ZIP 및 SHA-256 artifact 업로드 완료.
 - Artifact: Easy_Music_Windows_x64_v1.92 (165,696,071 bytes), SHA-256: 0f86bc372c758a7cd85a53a60d4b410c6e09ca062d304030ae3ce9dbafe14b3f
 - 빌드 성공은 패키징 및 정적 검증 결과이며, YouTube 실제 오디오 추출과 Winamp/WACUP 재생 호환성은 사용자 PC에서 확인해야 한다.
+
+
+## 2026-12-03 — v1.93 Windows 영상 표시 복구
+- 사용자 실기기 피드백: v1.92 설치 후 영상이 화면에 표시되지 않음.
+- 원인: Windows Electron의 yt-dlp 오디오 스트림 경로에서 YouTube 영상 래퍼에 `hidden` 클래스를 적용하고, iframe 플레이어를 일시정지해 영상 화면 자체를 감췄음.
+- 수정: 스트림 재생 중에도 영상 래퍼를 표시하고 YouTube IFrame Player를 해당 영상에 맞춰 재생/큐 등록한다. 영상 플레이어는 음소거하고 HTML Audio 스트림이 실제 음성을 담당하도록 분리한다. 영상 iframe의 상태/오류 이벤트가 오디오 재생 큐를 중단시키지 않도록 처리한다.
+- 앱 버전, 앱 정보 창, package.json, Windows ZIP/artifact 버전을 1.93으로 통일한다.
+- 검증: GitHub Actions Windows x64 빌드에서 JavaScript 구문 검사 및 패키징을 확인한다. 영상 표시와 오디오/영상 동기화는 사용자 PC 실기기 확인이 필요하다.
