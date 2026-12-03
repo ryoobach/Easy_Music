@@ -154,12 +154,27 @@ if ($action -eq 'sync') {
   if (-not $playlistPath -or -not (Test-Path -LiteralPath $playlistPath)) { throw 'M3U not found' }
   $expectedCount = [Math]::Max(0, [int]$data.expectedCount)
   $beforeCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
-  Send-WinampDropFiles $window @($playlistPath)
-  $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $expectedCount) 5000
+
+  # Ask the already-running Winamp/WACUP instance to append the completed M3U
+  # through its native command-line protocol. This updates the live PL memory;
+  # editing winamp.m3u/m3u8 on disk alone does not refresh the open playlist.
+  $playerProcess = $null
+  if ($TargetPid -gt 0) { $playerProcess = Get-Process -Id $TargetPid -ErrorAction SilentlyContinue }
+  $playerExe = if ($playerProcess) { [string]$playerProcess.Path } else { [string]$data.winampPath }
+  if (-not $playerExe -or -not (Test-Path -LiteralPath $playerExe)) {
+    throw '실행 중인 Winamp/WACUP의 실행 파일 경로를 확인할 수 없습니다.'
+  }
+  $quotedPlaylist = '"' + $playlistPath + '"'
+  Add-BridgeLog "명령줄 /ADD 전달 시작: exe=$playerExe, file=$playlistPath, expected=$expectedCount"
+  Start-Process -FilePath $playerExe -ArgumentList @('/ADD', $quotedPlaylist) -WindowStyle Hidden | Out-Null
+
+  $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $expectedCount) 8000
   if ($afterCount -ne ($beforeCount + $expectedCount)) {
-    [ordered]@{ ok = $false; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; error = 'M3U append mismatch'; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+    Add-BridgeLog "명령줄 /ADD 검증 실패: before=$beforeCount, expected=$expectedCount, after=$afterCount"
+    [ordered]@{ ok = $false; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; error = 'Winamp /ADD append mismatch'; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
     exit 0
   }
+  Add-BridgeLog "명령줄 /ADD 전달 및 PL 검증 성공: before=$beforeCount, added=$expectedCount, after=$afterCount"
   [ordered]@{ ok = $true; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
 } elseif ($action -eq 'open-playlist') {
   $playlistPath = [string]$data.path
