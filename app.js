@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
 let youtubeMuted=false,lastYoutubeVolume=70,lastQueueRefillAttemptAt=0;
+let nativeAudioPlayer=null,nativeAudioRetryCount=0;
 
 const diagnosticLogEntries = [];
 function recordDiagnosticLog(level, message, detail = "") {
@@ -16,7 +17,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 1.91",
+    "앱 버전: 1.92",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "M3U/M3U8 자동 갱신: true",
@@ -192,9 +193,9 @@ async function setWinampOutput(enabled) {
   if (enabled) {
     if (!native?.winampSync) throw new Error("Winamp 연동은 Windows 데스크톱 앱에서만 사용할 수 있습니다.");
     const startIndex = currentQueueIndex >= 0 ? currentQueueIndex : (youtubeQueue.length ? 0 : -1);
-    const youtubePosition = currentQueueIndex >= 0 && youtubePlayer?.getCurrentTime
-      ? Math.max(0, Number(youtubePlayer.getCurrentTime()) || 0) : 0;
-    const wasYoutubePlaying = Boolean(playerIsPlaying || youtubePlayer?.getPlayerState?.() === 1);
+    const youtubePosition = currentQueueIndex >= 0
+      ? Math.max(0, Number(nativeAudioPlayer?.currentTime ?? youtubePlayer?.getCurrentTime?.()) || 0) : 0;
+    const wasYoutubePlaying = Boolean(playerIsPlaying || (nativeAudioPlayer && !nativeAudioPlayer.paused) || youtubePlayer?.getPlayerState?.() === 1);
     // Keep YouTube playing while AAC cache files and the M3U are prepared.
     // Switch routing only after Winamp confirms that the playlist was loaded.
     const outgoingItems = winampQueueItems();
@@ -217,6 +218,7 @@ async function setWinampOutput(enabled) {
     }
     if (youtubePlayer?.mute) youtubePlayer.mute();
     if (youtubePlayer?.pauseVideo) youtubePlayer.pauseVideo();
+    if (nativeAudioPlayer && !nativeAudioPlayer.paused) nativeAudioPlayer.pause();
     recordDiagnosticLog("INFO", "YouTube 재생 전환", "Winamp M3U 로드 확인 후 YouTube 플레이어를 일시정지하고 음소거했습니다.");
     winampOutputActive = true;
     currentQueueIndex = startIndex;
@@ -894,23 +896,82 @@ function handleYoutubePlaybackError(code){
   }
   playerMessage("동영상을 재생할 수 없습니다. (오류 "+code+") 곡은 자동 삭제하지 않았습니다.");
 }
-function startYoutubeVideo(id,autoPlay=false,startSeconds=0){
+function getNativeAudioPlayer(){
+  if(nativeAudioPlayer)return nativeAudioPlayer;
+  nativeAudioPlayer=new Audio();
+  nativeAudioPlayer.preload="none";
+  nativeAudioPlayer.addEventListener("playing",()=>{
+    nativeAudioRetryCount=0;
+    playerIsPlaying=true;syncPlayToggle();renderYoutubeQueue();playerMessage("오디오 스트림 재생 중");
+  });
+  nativeAudioPlayer.addEventListener("pause",()=>{
+    if(nativeAudioPlayer.ended||winampOutputActive)return;
+    playerIsPlaying=false;syncPlayToggle();renderYoutubeQueue();
+  });
+  nativeAudioPlayer.addEventListener("ended",()=>{
+    playerIsPlaying=false;syncPlayToggle();advanceQueue();
+  });
+  nativeAudioPlayer.addEventListener("error",()=>{
+    if(!currentVideoId||winampOutputActive)return;
+    const failedId=currentVideoId;
+    if(nativeAudioRetryCount<1){
+      nativeAudioRetryCount++;
+      recordDiagnosticLog("WARN","오디오 스트림 재연결","주소를 새로 추출해 한 번 더 시도합니다: "+failedId);
+      startYoutubeVideo(failedId,true,0,true);
+      return;
+    }
+    playerIsPlaying=false;syncPlayToggle();
+    recordDiagnosticLog("ERROR","오디오 스트림 재생 실패","재추출 후에도 재생되지 않아 다음 곡으로 이동합니다: "+failedId);
+    playerMessage("오디오 스트림 재생 실패. 다음 곡으로 넘어갑니다.");
+    advanceQueue();
+  });
+  return nativeAudioPlayer;
+}
+async function startYoutubeVideo(id,autoPlay=false,startSeconds=0,refreshStream=false){
   currentVideoId=id;
   pendingAutoPlay=Boolean(autoPlay);
   pendingStartSeconds=Math.max(0,Number(startSeconds)||0);
+  if(window.easyMusicNative?.youtubeAudioUrl){
+    const audio=getNativeAudioPlayer();
+    if(youtubePlayer?.pauseVideo)youtubePlayer.pauseVideo();
+    $("youtubePlayerWrap").classList.add("hidden");
+    try{
+      audio.pause();
+      const result=await window.easyMusicNative.youtubeAudioUrl(id,refreshStream);
+      if(currentVideoId!==id)return;
+      if(!result?.ok||!result.url)throw new Error(result?.error||"오디오 스트림 주소를 받지 못했습니다.");
+      if(startSeconds>0){
+        audio.addEventListener("loadedmetadata",()=>{try{audio.currentTime=Math.min(startSeconds,Math.max(0,audio.duration||startSeconds))}catch{}},{once:true});
+      }
+      audio.src=result.url;
+      audio.volume=Math.max(0,Math.min(1,lastYoutubeVolume/100));
+      audio.muted=youtubeMuted;
+      audio.load();
+      if(autoPlay){
+        await audio.play();
+        recordDiagnosticLog("INFO","yt-dlp 오디오 스트림 재생 시작","videoId="+id+", 재생 위치="+startSeconds);
+      }else{
+        playerMessage("오디오 스트림이 준비됐습니다. 재생 버튼을 누르세요.");
+      }
+    }catch(error){
+      recordDiagnosticLog("ERROR","오디오 스트림 시작 실패",error?.stack||error?.message||String(error));
+      playerMessage("오디오 스트림 연결 실패: "+(error?.message||String(error)));
+      if(autoPlay)advanceQueue();
+    }
+    pendingStartSeconds=0;
+    return;
+  }
   $("youtubePlayerWrap").classList.remove("hidden");
   requestAnimationFrame(()=>clampVideoWindow());
   if(youtubePlayer&&youtubePlayer.loadVideoById){
     const video={videoId:id,startSeconds:pendingStartSeconds};
     if(autoPlay){
       youtubePlayer.loadVideoById(video);
-      // Explicitly issue play after loading. This also covers the case where
-      // the player was created while Winamp output was active and then reused.
       youtubePlayer.playVideo();
-      recordDiagnosticLog("INFO", "YouTube 곡 재생 명령", "loadVideoById 후 playVideo 호출: "+id);
+      recordDiagnosticLog("INFO","YouTube 곡 재생 명령","loadVideoById 후 playVideo 호출: "+id);
     }else{
       youtubePlayer.cueVideoById(video);
-      recordDiagnosticLog("INFO", "YouTube 곡 큐 등록", "cueVideoById 호출: "+id);
+      recordDiagnosticLog("INFO","YouTube 곡 큐 등록","cueVideoById 호출: "+id);
     }
     pendingStartSeconds=0;
     return;
@@ -1236,6 +1297,7 @@ function deleteQueueItems(){
 async function playQueueItem(i){
   if(!youtubeQueue.length)return;
   currentQueueIndex=(i+youtubeQueue.length)%youtubeQueue.length;
+  nativeAudioRetryCount=0;
   const item=youtubeQueue[currentQueueIndex];
   recordDiagnosticLog("INFO", "클립 재생 선택", "index="+currentQueueIndex+", Winamp 활성="+winampOutputActive+", player 준비="+Boolean(youtubePlayer)+", videoId="+item.id);
   if(winampOutputActive){
@@ -1312,12 +1374,13 @@ $("youtubeVolume").addEventListener("input",event=>{
   const volume=Math.max(0,Math.min(100,Number(event.target.value)||0));
   lastYoutubeVolume=volume;
   if(youtubePlayer?.setVolume)youtubePlayer.setVolume(volume);
+  if(nativeAudioPlayer)nativeAudioPlayer.volume=volume/100;
   event.target.setAttribute("aria-valuetext",volume+"%");
 });
 $("youtubeMuteToggle").addEventListener("click",()=>{
   youtubeMuted=!youtubeMuted;
-  if(youtubeMuted){youtubePlayer?.mute?.();$("youtubeMuteToggle").textContent="소리 켜기";}
-  else {youtubePlayer?.unMute?.();youtubePlayer?.setVolume?.(lastYoutubeVolume);$("youtubeMuteToggle").textContent="무음";}
+  if(youtubeMuted){youtubePlayer?.mute?.();if(nativeAudioPlayer)nativeAudioPlayer.muted=true;$("youtubeMuteToggle").textContent="소리 켜기";}
+  else {youtubePlayer?.unMute?.();youtubePlayer?.setVolume?.(lastYoutubeVolume);if(nativeAudioPlayer){nativeAudioPlayer.muted=false;nativeAudioPlayer.volume=lastYoutubeVolume/100;}$("youtubeMuteToggle").textContent="무음";}
   $("youtubeMuteToggle").setAttribute("aria-pressed",String(youtubeMuted));
   recordDiagnosticLog("INFO",youtubeMuted?"영상 무음 활성":"영상 무음 해제","영상 재생은 계속되고 영상 소리만 제어합니다.");
 });
@@ -1327,8 +1390,17 @@ function formatVideoClock(seconds){
   return h>0?h+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0"):m+":"+String(s).padStart(2,"0");
 }
 function updateYoutubeProgress(){
-  if(!youtubePlayer?.getCurrentTime||!youtubePlayer?.getDuration)return;
   try{
+    if(nativeAudioPlayer&&nativeAudioPlayer.src){
+      const duration=Math.max(0,Number(nativeAudioPlayer.duration)||0);
+      const current=Math.max(0,Number(nativeAudioPlayer.currentTime)||0);
+      $("youtubeProgressCurrent").textContent="현재 "+formatVideoClock(current);
+      $("youtubeProgressTotal").textContent="전체 "+formatVideoClock(duration);
+      $("youtubeSeekBar").value=duration>0?String(Math.round(Math.min(1,current/duration)*1000)):"0";
+      $("youtubeSeekBar").disabled=duration<=0;
+      return;
+    }
+    if(!youtubePlayer?.getCurrentTime||!youtubePlayer?.getDuration)return;
     const duration=Math.max(0,Number(youtubePlayer.getDuration())||0);
     const current=Math.max(0,Number(youtubePlayer.getCurrentTime())||0);
     $("youtubeProgressCurrent").textContent="현재 "+formatVideoClock(current);
@@ -1338,6 +1410,11 @@ function updateYoutubeProgress(){
   }catch{}
 }
 $("youtubeSeekBar").addEventListener("change",event=>{
+  if(nativeAudioPlayer&&nativeAudioPlayer.src){
+    const duration=Number(nativeAudioPlayer.duration)||0;
+    if(duration>0)nativeAudioPlayer.currentTime=duration*(Number(event.target.value)||0)/1000;
+    return;
+  }
   const duration=Number(youtubePlayer?.getDuration?.())||0;
   if(duration>0)youtubePlayer.seekTo(duration*(Number(event.target.value)||0)/1000,true);
 });
@@ -1432,6 +1509,10 @@ $("playPauseToggle").addEventListener("click",()=>{
   if(winampOutputActive){
     window.easyMusicNative.winampToggle().then(()=>pollWinampStatus()).catch(error=>playerMessage("Winamp 조작 실패: "+error.message));
     return;
+  }
+  if(nativeAudioPlayer&&nativeAudioPlayer.src){
+    if(!nativeAudioPlayer.paused){nativeAudioPlayer.pause();return;}
+    nativeAudioPlayer.play().catch(error=>playerMessage("오디오 재생 실패: "+error.message));return;
   }
   const state= youtubePlayer?.getPlayerState ? youtubePlayer.getPlayerState() : -1;
   if(playerIsPlaying||state===YT.PlayerState.PLAYING){youtubePlayer.pauseVideo();return}
