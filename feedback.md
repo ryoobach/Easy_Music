@@ -1682,3 +1682,24 @@
 ### 검증 범위
 - 빌드에서는 JavaScript/Electron 구문 검사 및 Windows x64 패키징을 확인.
 - 이중 음성이 실제로 해소됐는지는 사용자 PC에서 v2.04 실행 후 청취 확인이 필요.
+
+
+## 2026-12-03 — v2.05 Easy Music 이중 음성 출력 및 M3U 인코딩 수정
+
+### 사용자 실기기 피드백
+- v2.04에서 기본 편성을 선택해 클립을 만든 뒤 같은 음악이 두 겹으로 들리는 현상.
+- WACUP 재생목록 항목에 `C:\\uFEFF#EXTM3U\\r\\n#EXTENC:UTF-8\\r\\n`처럼 M3U 헤더/이스케이프 문자열이 곡 경로처럼 표시되는 현상.
+
+### 원인 분석
+- Windows Electron은 YouTube IFrame을 영상 표시용으로, 별도 HTML Audio를 실제 음성 출력용으로 사용한다. 그런데 음소거 토글과 볼륨 조절 코드가 YouTube IFrame을 다시 unMute할 수 있어 두 음성 경로가 동시에 출력될 수 있었다.
+- M3U 파일 생성 코드에서 BOM 및 줄바꿈 이스케이프가 이중 이스케이프되어 실제 BOM/CRLF가 아닌 문자 그대로의 `\\uFEFF`, `\\r\\n`이 기록될 수 있었다.
+
+### v2.05 수정
+- Electron의 YouTube IFrame은 모든 상태에서 음소거 및 볼륨 0으로 고정한다. 음소거 토글과 볼륨 조절은 HTML Audio에만 적용해 실제 음성 경로를 하나로 제한한다.
+- 일반 웹/Android의 기존 YouTube 플레이어 음량 제어는 유지한다.
+- M3U/M3U8 생성 시 실제 UTF-8 BOM과 CRLF 줄바꿈을 기록하도록 이스케이프를 수정한다.
+- 앱 정보창, 진단 로그, package.json, Windows ZIP/artifact 버전을 2.05로 통일한다.
+
+### 검증 범위
+- Node 구문 검사, PowerShell 5.1 브리지 검사, Windows x64 패키징, SHA-256 및 artifact 업로드를 확인한다.
+- 이중 음성 해소 및 WACUP 재생목록의 실제 재생은 사용자 PC에서 최종 청취/동작 확인이 필요하다.
