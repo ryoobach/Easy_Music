@@ -837,19 +837,26 @@ function createYoutubePlayer(){
       onReady:()=>{
         const frame=youtubePlayer.getIframe();
         if(frame)frame.setAttribute("referrerpolicy","strict-origin-when-cross-origin");
-        if(youtubeMuted)youtubePlayer.mute();else youtubePlayer.setVolume(lastYoutubeVolume);
+        if(window.easyMusicNative?.youtubeAudioUrl)youtubePlayer.mute();
+        else if(youtubeMuted)youtubePlayer.mute();else youtubePlayer.setVolume(lastYoutubeVolume);
         if(pendingStartSeconds>0)youtubePlayer.seekTo(pendingStartSeconds,true);
         pendingStartSeconds=0;
         if(pendingAutoPlay){pendingAutoPlay=false;youtubePlayer.playVideo()}
         else playerMessage("영상이 준비됐습니다. 아래 음표 버튼으로 재생하세요.")
       },
       onStateChange:e=>{
-        if(winampOutputActive)return;
+        if(winampOutputActive||window.easyMusicNative?.youtubeAudioUrl)return;
         if(e.data===YT.PlayerState.ENDED){playerIsPlaying=false;syncPlayToggle();advanceQueue()}
         else if(e.data===YT.PlayerState.PLAYING){consecutivePlaybackErrors=0;playerIsPlaying=true;syncPlayToggle();renderYoutubeQueue();playerMessage("재생 중")}
         else if(e.data===YT.PlayerState.PAUSED){playerIsPlaying=false;syncPlayToggle();renderYoutubeQueue();playerMessage("일시정지")}
       },
-      onError:e=>handleYoutubePlaybackError(e.data)
+      onError:e=>{
+        if(window.easyMusicNative?.youtubeAudioUrl){
+          recordDiagnosticLog("WARN","영상 표시 재생 오류","오디오 스트림 재생은 별도로 유지합니다. YouTube 영상 오류 코드="+e.data);
+          return;
+        }
+        handleYoutubePlaybackError(e.data);
+      }
     }
   });
 }
@@ -933,8 +940,17 @@ async function startYoutubeVideo(id,autoPlay=false,startSeconds=0,refreshStream=
   pendingStartSeconds=Math.max(0,Number(startSeconds)||0);
   if(window.easyMusicNative?.youtubeAudioUrl){
     const audio=getNativeAudioPlayer();
-    if(youtubePlayer?.pauseVideo)youtubePlayer.pauseVideo();
-    $("youtubePlayerWrap").classList.add("hidden");
+    $("youtubePlayerWrap").classList.remove("hidden");
+    requestAnimationFrame(()=>clampVideoWindow());
+    if(youtubePlayer?.loadVideoById){
+      youtubePlayer.mute();
+      const video={videoId:id,startSeconds:pendingStartSeconds};
+      if(autoPlay){youtubePlayer.loadVideoById(video);youtubePlayer.playVideo();}
+      else youtubePlayer.cueVideoById(video);
+    }else{
+      pendingVideoId=id;
+      ensureYoutubeApi();
+    }
     try{
       audio.pause();
       const result=await window.easyMusicNative.youtubeAudioUrl(id,refreshStream);
