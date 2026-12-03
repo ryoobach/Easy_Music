@@ -1589,3 +1589,6 @@
 - 실패는 `Install dependencies and prepare icon` 단계에서 발생했으며, 해당 단계 안의 의존성 설치/자산 준비/Node 구문 검사/JSON 검사 중 어느 명령이 종료했는지는 현재 노출된 작업 단계 요약만으로 확정할 수 없다. 실패 원인을 확인하지 않은 채 특정 패키지 오류로 단정하지 않는다.
 - 2026-12-03 16:03 KST, 실패한 Windows x64 작업만 GitHub Actions 재실행(attempt 2) 요청을 접수했다. 재실행 결과에서 실패 명령을 다시 확인한다.
 - v2.00의 Winamp 전체 재생목록 생성 경로는 yt-dlp가 추출한 실제 CDN 오디오 URL을 M3U/M3U8에 기록하도록 구현되어 있다. 단, 드래그 전달 경로는 별도 검토가 필요하며 내부 중계 주소가 남아 있는지 확인한다.
+
+- 실패 원인 확정(2026-12-03 16:17 KST): `electron/main.cjs`의 실제 오디오 URL 검사 정규식이 `/^https?:\\\\/\\\\//i`로 잘못 이스케이프되어 Node.js 20에서 `SyntaxError: Invalid regular expression flags` 발생. npm 의존성 설치는 정상 완료했고, `node --check electron/main.cjs`에서 실패해 패키징 단계가 건너뛰어짐.
+- 수정: 정규식을 `/^https?:\\/\\//i`로 바로잡아 HTTP/HTTPS URL 검증이 정상 파싱되도록 변경. 다음 Windows x64 빌드에서 동일 구문 검사를 재실행한다.
