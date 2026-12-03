@@ -1592,3 +1592,26 @@
 
 - 실패 원인 확정(2026-12-03 16:17 KST): `electron/main.cjs`의 실제 오디오 URL 검사 정규식이 `/^https?:\\\\/\\\\//i`로 잘못 이스케이프되어 Node.js 20에서 `SyntaxError: Invalid regular expression flags` 발생. npm 의존성 설치는 정상 완료했고, `node --check electron/main.cjs`에서 실패해 패키징 단계가 건너뛰어짐.
 - 수정: 정규식을 `/^https?:\\/\\//i`로 바로잡아 HTTP/HTTPS URL 검증이 정상 파싱되도록 변경. 다음 Windows x64 빌드에서 동일 구문 검사를 재실행한다.
+
+
+## 2026-12-03 — v2.01 Winamp 점진 전달 및 영상·오디오 일시정지 동기화
+
+### 사용자 실기기 피드백
+- 영상을 일시정지해도 오디오만 계속 재생되는 현상.
+- 3분 이상 기다려도 Winamp/WACUP에 첫 곡조차 전달되지 않는 현상.
+
+### 원인 분석
+- Electron 모드에서 YouTube IFrame 상태 변경 처리기가 오디오 스트림 모드일 때 즉시 return하여, 영상 플레이어의 PAUSED 상태를 별도 HTML Audio 오디오 플레이어에 전달하지 않았다. 따라서 영상만 멈추고 실제 소리는 계속 재생될 수 있었다.
+- v2.00의 Winamp 동기화는 재생목록에 있는 모든 곡을 순차적으로 yt-dlp에 전달해 URL을 추출한 다음에야 Winamp에 M3U를 전달했다. 곡이 많이 쌓여 있으면 첫 곡 전달도 전체 URL 추출이 끝날 때까지 지연될 수 있었다.
+- Winamp 연결 시작 시 M3U 전체 생성과 동기화 함수가 같은 목록을 각각 준비해 중복 작업을 수행했다.
+
+### v2.01 수정
+- 영상 플레이어가 일시정지되면 실제 오디오 플레이어도 일시정지한다. 영상에서 다시 재생하면 오디오도 재개하며, Easy Music 재생/일시정지 버튼은 영상과 오디오를 함께 제어한다.
+- Winamp에는 현재 곡과 다음 곡, 최대 2곡만 먼저 전달한다. Winamp가 다음 곡으로 넘어가면 상태 감지 후 다음 한 곡의 실제 CDN URL을 추출해 기존 PL 끝에 추가한다. 전체 큐 URL 추출이 끝날 때까지 첫 곡 전달을 기다리지 않는다.
+- 추가 곡은 실행 중인 Winamp/WACUP의 /ADD 경로로 전달하고, 기존 목록을 보존한다. M3U/M3U8 파일에도 실제 URL 항목을 누적하고 두 파일의 내용/곡 수를 검증한다.
+- Winamp 연결 시작 시 중복된 전체 M3U 사전 생성을 제거한다.
+- 앱 표시 버전, 진단 로그, package.json, ZIP 및 artifact 이름을 2.01로 통일한다.
+
+### 검증 범위
+- GitHub Actions에서 JavaScript/Electron 구문 검사, Windows PowerShell 5.1 검사, yt-dlp 실행, Windows x64 패키징, 리소스 검사, SHA-256 생성 및 artifact 업로드를 확인한다.
+- 실제 YouTube URL 추출과 WACUP/Winamp 재생·곡 전환은 사용자 PC 실기기에서 확인한다.

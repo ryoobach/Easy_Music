@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
 let youtubeMuted=false,lastYoutubeVolume=70,lastQueueRefillAttemptAt=0;
+let nativeAudioPausedByVideo=false;
 let nativeAudioPlayer=null,nativeAudioRetryCount=0,nativeAudioTrackId=null;
 
 const diagnosticLogEntries = [];
@@ -17,7 +18,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 2.00",
+    "앱 버전: 2.01",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "M3U/M3U8 자동 갱신: true",
@@ -120,11 +121,12 @@ let winampPlaylistWriteSequence = 0;
 async function writeWinampPlaylistFile(allowEmpty = false, reason = "목록 변경") {
   const native = window.easyMusicNative;
   if (!native?.winampWritePlaylist) return { ok: false, skipped: true };
-  const items = winampQueueItems();
+  const allItems = winampQueueItems();
+  const items = allItems.slice(0, Math.min(allItems.length, Math.max(2, currentQueueIndex + 2)));
   const sequence = ++winampPlaylistWriteSequence;
   const source = activePlaylistPresetId ? "클립 " + activePlaylistPresetId : "일반 재생목록";
   recordDiagnosticLog("INFO", "M3U 갱신 예약", "이유=" + reason + ", 원본=" + source + ", 클립 큐=" + youtubeQueue.length + "곡, 전달=" + items.length + "곡");
-  // Serialize writes so a slower two-track snapshot cannot overwrite a newer full queue.
+  // Serialize short rolling-window writes so an older snapshot cannot overwrite a newer one.
   const write = async () => {
     try {
       if (sequence !== winampPlaylistWriteSequence) {
@@ -196,12 +198,10 @@ async function setWinampOutput(enabled) {
     const youtubePosition = currentQueueIndex >= 0
       ? Math.max(0, Number(nativeAudioPlayer?.currentTime ?? youtubePlayer?.getCurrentTime?.()) || 0) : 0;
     const wasYoutubePlaying = Boolean(playerIsPlaying || (nativeAudioPlayer && !nativeAudioPlayer.paused) || youtubePlayer?.getPlayerState?.() === 1);
-    // Keep YouTube playing while AAC cache files and the M3U are prepared.
-    // Switch routing only after Winamp confirms that the playlist was loaded.
+    // Send only the current track and one successor first. Further tracks are
+    // resolved and appended as Winamp advances, instead of blocking on the full queue.
     const outgoingItems = winampQueueItems();
-    const playlistFile = await native.winampWritePlaylist({ items: outgoingItems });
-    if (!playlistFile?.ok) throw new Error(playlistFile?.error || "Winamp M3U 파일 생성 실패");
-    recordDiagnosticLog("INFO", "Winamp 연결 및 재생목록 전송 시작", "곡 수=" + outgoingItems.length + ", 시작 인덱스=" + startIndex + ", 재생 위치=" + youtubePosition.toFixed(1) + "초");
+    recordDiagnosticLog("INFO", "Winamp 연결 및 재생목록 전송 시작", "전체 대기곡=" + outgoingItems.length + ", 최초 전달은 현재곡+다음곡, 시작 인덱스=" + startIndex + ", 재생 위치=" + youtubePosition.toFixed(1) + "초");
     const result = await native.winampSync({
       items: outgoingItems, currentIndex: startIndex, force: true,
       playCurrent: startIndex >= 0, seekSeconds: youtubePosition
@@ -845,7 +845,21 @@ function createYoutubePlayer(){
         else playerMessage("영상이 준비됐습니다. 아래 음표 버튼으로 재생하세요.")
       },
       onStateChange:e=>{
-        if(winampOutputActive||window.easyMusicNative?.youtubeAudioUrl)return;
+        if(winampOutputActive)return;
+        if(window.easyMusicNative?.youtubeAudioUrl){
+          // The YouTube iframe is the visible video; HTML Audio carries the sound.
+          if(e.data===YT.PlayerState.PAUSED){
+            nativeAudioPausedByVideo=true;
+            if(nativeAudioPlayer&&!nativeAudioPlayer.paused)nativeAudioPlayer.pause();
+            playerIsPlaying=false;syncPlayToggle();renderYoutubeQueue();playerMessage("일시정지");
+          }else if(e.data===YT.PlayerState.PLAYING&&nativeAudioPausedByVideo){
+            nativeAudioPausedByVideo=false;
+            if(nativeAudioPlayer?.src&&nativeAudioPlayer.paused&&!nativeAudioPlayer.ended){
+              nativeAudioPlayer.play().catch(error=>recordDiagnosticLog("ERROR","영상 재개 후 오디오 재생 실패",error?.message||String(error)));
+            }
+          }
+          return;
+        }
         if(e.data===YT.PlayerState.ENDED){playerIsPlaying=false;syncPlayToggle();advanceQueue()}
         else if(e.data===YT.PlayerState.PLAYING){consecutivePlaybackErrors=0;playerIsPlaying=true;syncPlayToggle();renderYoutubeQueue();playerMessage("재생 중")}
         else if(e.data===YT.PlayerState.PAUSED){playerIsPlaying=false;syncPlayToggle();renderYoutubeQueue();playerMessage("일시정지")}
@@ -940,6 +954,7 @@ async function startYoutubeVideo(id,autoPlay=false,startSeconds=0,refreshStream=
   pendingStartSeconds=Math.max(0,Number(startSeconds)||0);
   if(window.easyMusicNative?.youtubeAudioUrl){
     const audio=getNativeAudioPlayer();
+    nativeAudioPausedByVideo=false;
     $("youtubePlayerWrap").classList.remove("hidden");
     requestAnimationFrame(()=>clampVideoWindow());
     if(youtubePlayer?.loadVideoById){
@@ -1531,8 +1546,14 @@ $("playPauseToggle").addEventListener("click",()=>{
     return;
   }
   if(nativeAudioPlayer&&nativeAudioPlayer.src){
-    if(!nativeAudioPlayer.paused){nativeAudioPlayer.pause();return;}
-    nativeAudioPlayer.play().catch(error=>playerMessage("오디오 재생 실패: "+error.message));return;
+    if(!nativeAudioPlayer.paused){
+      nativeAudioPlayer.pause();
+      youtubePlayer?.pauseVideo?.();
+      return;
+    }
+    nativeAudioPausedByVideo=false;
+    nativeAudioPlayer.play().then(()=>youtubePlayer?.playVideo?.()).catch(error=>playerMessage("오디오 재생 실패: "+error.message));
+    return;
   }
   const state= youtubePlayer?.getPlayerState ? youtubePlayer.getPlayerState() : -1;
   if(playerIsPlaying||state===window.YT?.PlayerState?.PLAYING){youtubePlayer?.pauseVideo?.();return}
@@ -1811,6 +1832,7 @@ async function pollWinampStatus(){
       if(index>=0&&index<youtubeQueue.length&&index!==currentQueueIndex){
         currentQueueIndex=index;renderYoutubeQueue();
         playerMessage("Winamp 재생 중: "+(youtubeQueue[index].title||"YouTube 음악"));
+        void syncWinampQueue().catch(error=>recordDiagnosticLog("ERROR","Winamp 다음 곡 선전달 실패",error?.stack||error?.message||String(error)));
         if(youtubeQueue.length-currentQueueIndex-1<=5)refillPresetQueue();
       }
       const playing=Boolean(status.playing);

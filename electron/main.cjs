@@ -440,51 +440,84 @@ async function runWinampBridge(data) {
     error:allOk?null:results.filter(result=>!result.ok).map(result=>'PID '+(result.pid||'auto')+': '+(result.error||'실패')).join(' / ')};
 }
 
+function appendWinampPlaylistFiles(playlist) {
+  const targets = [
+    { label: 'Winamp', m3u: playlist.filePath, m3u8: playlist.filePath8 },
+    { label: 'WACUP', m3u: playlist.wacupFilePath, m3u8: playlist.wacupFilePath8 }
+  ];
+  const entries = playlist.content.replace(/^\uFEFF/, '').split(/\r?\n/).slice(2).filter(Boolean).join('\r\n');
+  const countEntries = value => value.replace(/^\uFEFF/, '').split(/\r?\n/).filter(line => line && !line.startsWith('#')).length;
+  const verification = [];
+  for (const target of targets) {
+    for (const filePath of [target.m3u, target.m3u8]) {
+      let existing = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '').trimEnd() : '';
+      if (!existing) existing = '#EXTM3U\r\n#EXTENC:UTF-8';
+      const content = '\uFEFF' + existing + '\r\n' + entries + '\r\n';
+      writePlaylistFileAtomic(filePath, content);
+    }
+    const m3u = fs.readFileSync(target.m3u, 'utf8');
+    const m3u8 = fs.readFileSync(target.m3u8, 'utf8');
+    const m3uCount = countEntries(m3u), m3u8Count = countEntries(m3u8);
+    if (m3u !== m3u8 || m3uCount !== m3u8Count) throw new Error(target.label + ' M3U/M3U8 append 검증 불일치');
+    verification.push({ label: target.label, m3uCount, m3u8Count, identical: true });
+  }
+  const stat = fs.statSync(playlist.filePath);
+  return { modifiedAt: stat.mtime.toISOString(), verification };
+}
+
 ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
   const sourceItems = Array.isArray(payload.items) ? payload.items.slice(0, 500) : [];
-  const items = sourceItems.filter(item => /^[A-Za-z0-9_-]{11}$/.test(String(item?.id || '')));
+  const currentIndex = Number.isInteger(payload.currentIndex) ? Math.max(0, payload.currentIndex) : 0;
+  const targetCount = Math.min(sourceItems.length, Math.max(2, currentIndex + 2));
+  const items = sourceItems.slice(0, targetCount).filter(item => /^[A-Za-z0-9_-]{11}$/.test(String(item?.id || '')));
   const ids = items.map(item => String(item.id));
-  // Always compare Easy Music's expected queue length with the live Winamp/WACUP
-  // Playlist Editor. The in-memory state becomes stale when the player is cleared
-  // or restarted while Easy Music remains open.
   const liveStatus = await runWinampBridge({ action: 'status' });
   const livePlaylistCount = liveStatus?.ok && Number.isFinite(Number(liveStatus.total))
     ? Math.max(0, Number(liveStatus.total)) : null;
-  const livePlaylistMismatch = livePlaylistCount !== null && livePlaylistCount !== ids.length;
+  const livePlaylistMismatch = livePlaylistCount !== null && winampQueueInitialized &&
+    livePlaylistCount !== winampQueueIds.length;
   if (livePlaylistCount !== null) {
     appendWinampDiagnostic('실제 Winamp/WACUP 재생목록 확인: 플레이어=' + livePlaylistCount +
-      '곡, Easy Music=' + ids.length + '곡, 전체 재전송=' + livePlaylistMismatch);
+      '곡, Easy Music 전달 완료=' + winampQueueIds.length + '곡, 다음 전달 목표=' + ids.length +
+      '곡, 외부 변경=' + livePlaylistMismatch);
   }
+  const knownPrefixChanged = winampQueueIds.some((id, index) => ids[index] !== id);
   const replace = !winampQueueInitialized || Boolean(payload.force) || livePlaylistMismatch ||
-    ids.length < winampQueueIds.length ||
-    winampQueueIds.some((id, index) => ids[index] !== id);
+    ids.length < winampQueueIds.length || knownPrefixChanged;
   const additions = replace ? items : items.slice(winampQueueIds.length);
-
-  const playlist = await buildWinampPlaylist(items);
-  const writeResult = writeWinampPlaylistFiles(playlist);
-  appendWinampDiagnostic('Winamp 기본 PL(winamp.m3u / winamp.m3u8) 갱신: 요청=' + playlist.requestedCount + '곡, 기록=' + playlist.count + '곡, HTTP 대체=' + playlist.fallbackCount + '곡, 수정=' + (writeResult.modifiedAt || '미확인'));
+  if (!additions.length && !replace) {
+    return { ok: true, replace: false, livePlaylistCount, added: 0, count: winampQueueIds.length,
+      queuedCount: ids.length, logs: [] };
+  }
+  const playlist = await buildWinampPlaylist(replace ? items : additions);
+  const expected = replace ? items.length : additions.length;
+  if (playlist.count !== expected) {
+    appendWinampDiagnostic('Winamp 실제 URL 추출 실패: 요청=' + expected +
+      ', 성공=' + playlist.count + ', 실패=' + JSON.stringify(playlist.failed));
+    return { ok: false, error: 'YouTube 실제 오디오 주소를 일부 추출하지 못했습니다.', failed: playlist.failed };
+  }
   let result = { ok: true, logs: [] };
-  let playIndex = -1;
-  if (payload.playCurrent && Number.isInteger(payload.currentIndex) &&
-      payload.currentIndex >= 0 && payload.currentIndex < items.length) playIndex = payload.currentIndex;
+  let writeResult = null;
+  const playIndex = payload.playCurrent && currentIndex < items.length ? currentIndex : -1;
   const seekSeconds = Math.max(0, Number(payload.seekSeconds) || 0);
   if (replace) {
-    result = await runWinampBridge({
-      action: 'open-playlist', path: playlist.filePath,
-      expectedCount: playlist.count, playIndex, seekSeconds
-    });
-  } else if (additions.length) {
-    const appendPlaylist = await buildWinampPlaylist(additions);
-    if (appendPlaylist.count > 0) {
-      const appendPath = path.join(app.getPath('temp'), 'Easy_Music_Winamp_Append_' + Date.now() + '.m3u');
-      writePlaylistFileAtomic(appendPath, appendPlaylist.content);
-      result = await runWinampBridge({ action: 'append-playlist', path: appendPath, expectedCount: appendPlaylist.count });
-    }
+    writeResult = writeWinampPlaylistFiles(playlist);
+    result = await runWinampBridge({ action: 'open-playlist', path: playlist.filePath,
+      expectedCount: playlist.count, playIndex, seekSeconds });
+  } else {
+    const appendPath = path.join(app.getPath('temp'), 'Easy_Music_Winamp_Append_' + Date.now() + '.m3u');
+    writePlaylistFileAtomic(appendPath, playlist.content);
+    writeResult = appendWinampPlaylistFiles(playlist);
+    result = await runWinampBridge({ action: 'append-playlist', path: appendPath, expectedCount: playlist.count });
   }
   if (!result?.ok) return result;
-  winampQueueIds = ids;
+  winampQueueIds = replace ? ids : [...winampQueueIds, ...additions.map(item => String(item.id))];
   winampQueueInitialized = true;
-  return { ok: true, replace, livePlaylistCount, added: replace ? playlist.count : additions.length, count: playlist.count, fallbackCount: playlist.fallbackCount, modifiedAt: writeResult.modifiedAt, path: playlist.filePath, path8: playlist.filePath8, preservedEmpty: writeResult.preserved, logs: result.logs || [] };
+  appendWinampDiagnostic('Winamp 점진 전달 완료: 현재 인덱스=' + currentIndex + ', 전체 대기=' +
+    sourceItems.length + '곡, 전달 완료=' + winampQueueIds.length + '곡, 이번 전달=' + playlist.count + '곡');
+  return { ok: true, replace, livePlaylistCount, added: playlist.count, count: winampQueueIds.length,
+    queuedCount: sourceItems.length, modifiedAt: writeResult?.modifiedAt, path: playlist.filePath,
+    path8: playlist.filePath8, logs: result.logs || [] };
 });
 ipcMain.handle('winamp:play', async (_event, payload = {}) => {
   const index = Number(payload.index);
