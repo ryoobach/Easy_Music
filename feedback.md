@@ -1531,3 +1531,10 @@
 - yt-dlp의 YouTube 추출 성공, WACUP/Winamp에서 M4A 스트림 재생, HTTP Range 처리, 주소 만료 시 재추출, 실제 PC에서의 자동 다음 곡 이동은 사용자 PC 실기기 검증이 필요하다.
 - YouTube 이용 권한 및 서비스 약관을 준수한다.
 - 앱/패키지/ZIP/artifact 버전은 1.92로 통일한다.
+
+
+### v1.92 빌드 결과
+- GitHub Actions 실행: https://github.com/ryoobach/Easy_Music/actions/runs/47042405416
+- 결과: Windows x64 빌드 성공. app.js, Electron main/preload 구문 검사, package.json JSON 검사, yt-dlp.exe 실행 및 패키지 포함 여부 검증, ZIP 및 SHA-256 artifact 업로드 완료.
+- Artifact: Easy_Music_Windows_x64_v1.92 (165,696,071 bytes), SHA-256: 0f86bc372c758a7cd85a53a60d4b410c6e09ca062d304030ae3ce9dbafe14b3f
+- 빌드 성공은 패키징 및 정적 검증 결과이며, YouTube 실제 오디오 추출과 Winamp/WACUP 재생 호환성은 사용자 PC에서 확인해야 한다.
