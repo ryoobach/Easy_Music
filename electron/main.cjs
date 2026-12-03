@@ -270,7 +270,7 @@ async function buildWinampPlaylist(items) {
       appendWinampDiagnostic('Winamp 실제 오디오 주소 추출 실패: id=' + id + ', ' + String(error.message || error));
     }
   }
-  const content = '\\uFEFF' + lines.join('\\r\\n') + '\\r\\n';
+  const content = '\uFEFF' + lines.join('\r\n') + '\r\n';
   return { content, count: prepared.length, fallbackCount: 0, failed, prepared, requestedCount: valid.length, filePath: winampPlaylistPath(), filePath8: winampPlaylist8Path(), wacupFilePath: wacupPlaylistPath(), wacupFilePath8: wacupPlaylist8Path() };
 }
 function writeWinampPlaylistFiles(playlist, allowEmpty = false) {
