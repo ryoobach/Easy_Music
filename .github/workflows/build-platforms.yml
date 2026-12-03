@@ -45,6 +45,8 @@ jobs:
           New-Item -ItemType Directory -Force electron | Out-Null
           Invoke-WebRequest -Uri 'https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp.exe' -OutFile 'electron/yt-dlp.exe'
           if ((Get-Item 'electron/yt-dlp.exe').Length -lt 10000000) { throw 'yt-dlp.exe download is missing or unexpectedly small.' }
+          & electron/yt-dlp.exe --version
+          if ($LASTEXITCODE -ne 0) { throw 'yt-dlp.exe could not start.' }
       - name: Install dependencies and prepare icon
         shell: pwsh
         run: |
@@ -57,10 +59,14 @@ jobs:
             if ($attempt -lt 4) { Start-Sleep -Seconds 12 }
           }
           if (-not $installed) { throw 'npm install failed after four attempts; inspect npm/sharp download logs.' }
+          node --check app.js
+          if ($LASTEXITCODE -ne 0) { throw 'app.js syntax check failed.' }
           node --check electron/main.cjs
           if ($LASTEXITCODE -ne 0) { throw 'electron/main.cjs syntax check failed.' }
           node --check electron/preload.cjs
           if ($LASTEXITCODE -ne 0) { throw 'electron/preload.cjs syntax check failed.' }
+          node -e "JSON.parse(require('fs').readFileSync('package.json','utf8'))"
+          if ($LASTEXITCODE -ne 0) { throw 'package.json JSON validation failed.' }
           if (!(Test-Path electron/winamp-ipc.ps1)) { throw 'Winamp IPC bridge is missing.' }
           $null = [scriptblock]::Create((Get-Content electron/winamp-ipc.ps1 -Raw))
           npm run desktop:prepare
