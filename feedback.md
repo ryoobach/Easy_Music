@@ -1615,3 +1615,24 @@
 ### 검증 범위
 - GitHub Actions에서 JavaScript/Electron 구문 검사, Windows PowerShell 5.1 검사, yt-dlp 실행, Windows x64 패키징, 리소스 검사, SHA-256 생성 및 artifact 업로드를 확인한다.
 - 실제 YouTube URL 추출과 WACUP/Winamp 재생·곡 전환은 사용자 PC 실기기에서 확인한다.
+
+
+## 2026-12-03 — v2.02 차단 Easy Music 내부 주소의 Winamp 전달
+
+### 사용자 실기기 피드백
+- v2.01 설치 후에도 Winamp 재생목록에 Easy Music 내부 오디오 주소가 표시되는 것으로 확인됨.
+
+### 원인 분석
+- 기본 M3U 생성(winamp:write-playlist), 자동 동기화(winamp:sync), 라이브 목록 추가(winamp:append-to-live-playlist)는 yt-dlp의 실제 CDN URL을 사용하고 있었음.
+- 별도 WACUP/Winamp 드래그 경로(winamp:drag-playlist-sync)는 여전히 winampAudioStreamUrl()을 호출해 Easy Music 내부 /youtube-audio/ 중계 URL을 M3U에 기록하고 있었음.
+- winampAudioStreamUrl()은 Easy Music 자체 HTML Audio 플레이어용 내부 재생 주소이며 Winamp 전달에 사용하면 안 됨.
+
+### v2.02 수정
+- 모든 Winamp용 재생목록 URL에 공통 검증을 적용. localhost, 127.0.0.1, *.localhost 및 /youtube-audio/ 내부 중계 주소는 거부한다.
+- 드래그 재생목록도 yt-dlp가 이미 추출해 캐시한 실제 CDN URL만 기록한다. 캐시에 실제 주소가 없거나 만료된 경우 내부 주소로 대체하지 않고 명확한 오류를 반환한다.
+- Easy Music 자체 오디오 재생에서 사용하는 내부 중계 주소는 유지하되, Winamp/WACUP 재생목록 생성 경로와 분리한다.
+- package.json 2.2.0, 앱 표시 버전 2.02, Windows ZIP/artifact 파일명을 모두 2.02로 통일한다.
+
+### 검증
+- Windows x64 빌드에서 Node 구문 검사, PowerShell 5.1 브리지 검사, 패키징, 리소스 검사, SHA-256 생성 및 artifact 업로드를 수행한다.
+- 소스 검사상 Winamp 재생목록 생성 경로에서 내부 주소를 사용하지 않도록 차단한다.

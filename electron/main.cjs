@@ -204,6 +204,17 @@ function ytDlpExecutablePath() {
   return app.isPackaged ? path.join(process.resourcesPath, 'yt-dlp.exe') : path.join(appRoot, 'electron', 'yt-dlp.exe');
 }
 
+function requireDirectCdnAudioUrl(value) {
+  const parsed = new URL(String(value || ''));
+  if (!/^https?:$/.test(parsed.protocol)) throw new Error('실제 CDN 오디오 주소가 아닙니다.');
+  const host = parsed.hostname.toLowerCase();
+  if (host === 'localhost' || host === '127.0.0.1' || host === '::1' ||
+      host.endsWith('.localhost') || /\/youtube-audio\//i.test(parsed.pathname)) {
+    throw new Error('Easy Music 내부 중계 주소는 Winamp에 전달할 수 없습니다.');
+  }
+  return parsed.toString();
+}
+
 async function resolveYoutubeAudioUrl(videoId, forceRefresh = false) {
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) throw new Error('잘못된 YouTube 영상 ID입니다.');
   const cached = ytDlpAudioUrlCache.get(videoId);
@@ -250,8 +261,7 @@ async function buildWinampPlaylist(items) {
     const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
     try {
       // Winamp/WACUP must receive YouTube's real CDN audio URL, never Easy Music's local proxy URL.
-      const streamUrl = await resolveYoutubeAudioUrl(id);
-      if (!/^https?:\/\//i.test(streamUrl)) throw new Error('유효한 실제 오디오 주소가 아닙니다.');
+      const streamUrl = requireDirectCdnAudioUrl(await resolveYoutubeAudioUrl(id));
       lines.push('#EXTINF:' + duration + ',' + title, streamUrl);
       prepared.push({ id, url: streamUrl, title, length: duration });
       appendWinampDiagnostic('Winamp 실제 YouTube 오디오 주소 준비 완료: id=' + id + ', 형식=M4A/AAC 우선');
@@ -312,22 +322,17 @@ ipcMain.on('winamp:drag-playlist-sync', (event, payload = {}) => {
     if (process.platform !== 'win32') throw new Error('Winamp/WACUP 드래그 전달은 Windows 앱에서만 사용할 수 있습니다.');
     const items = (Array.isArray(payload.items) ? payload.items : []).slice(0, 500);
     if (!items.length) throw new Error('끌어다 놓을 곡이 없습니다.');
-    const cacheDir = winampAudioCacheDir();
-    fs.mkdirSync(cacheDir, { recursive: true });
     const entries = [];
     for (const item of items) {
       const id = String(item?.id || '');
       if (!/^[A-Za-z0-9_-]{11}$/.test(id)) continue;
-      let cachedPath = winampMp3FilePath(id, item.title);
-      if (!fs.existsSync(cachedPath)) {
-        try {
-          const legacyName = fs.readdirSync(cacheDir).find(name => name === id + '.mp3' || name.endsWith(' [' + id + '].mp3'));
-          cachedPath = legacyName ? path.join(cacheDir, legacyName) : '';
-        } catch { cachedPath = ''; }
+      const cached = ytDlpAudioUrlCache.get(id);
+      if (!cached || cached.expiresAt <= Date.now()) {
+        throw new Error('실제 YouTube CDN 주소가 아직 준비되지 않았습니다. 먼저 Winamp 연결로 주소를 준비한 뒤 드래그해 주세요.');
       }
+      const dragSource = requireDirectCdnAudioUrl(cached.url);
       const title = String(item.title || 'YouTube 음악').replace(/[\r\n\0]/g, ' ').slice(0, 240);
       const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
-      const dragSource = winampAudioStreamUrl(id);
       entries.push('#EXTINF:' + duration + ',' + title, dragSource);
     }
     if (!entries.length) throw new Error('유효한 곡을 찾지 못했습니다.');
@@ -346,7 +351,7 @@ ipcMain.on('winamp:drag-playlist-sync', (event, payload = {}) => {
 
     event.sender.startDrag({ file: dragPath, icon: dragIcon });
     const count = entries.length / 2;
-    appendWinampDiagnostic('Winamp/WACUP 드래그 재생목록 준비 완료: 곡 수=' + count + ', 경로=' + dragPath);
+    appendWinampDiagnostic('Winamp/WACUP 드래그 재생목록 준비 완료: 실제 CDN 주소=' + count + '곡, 경로=' + dragPath);
     event.returnValue = { ok: true, count };
   } catch (error) {
     appendWinampDiagnostic('Winamp/WACUP 드래그 전달 실패: ' + String(error.message || error));
