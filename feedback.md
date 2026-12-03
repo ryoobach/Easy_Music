@@ -1581,3 +1581,11 @@
 - Node 구문 검사, PowerShell 5.1 구문 검사, yt-dlp 실행 파일 패키징, ZIP 내부 리소스, SHA-256 및 GitHub Actions artifact 업로드를 확인한다.
 - 빌드 성공만으로 실제 YouTube 주소 추출 및 WACUP/Winamp 재생 성공을 단정하지 않는다. 사용자 PC에서 실제 재생, 제목 표시, 다음 곡 전환을 확인한다.
 - 직접 URL은 YouTube CDN의 서명 만료 시간이 있으므로 앱 메모리의 기존 4분 캐시를 사용하고, 새로 목록을 생성할 때 만료된 주소는 재추출한다.
+
+
+### v2.00 첫 빌드 실패 분석 및 재시도
+- GitHub Actions 실행 [47052623638](https://github.com/ryoobach/Easy_Music/actions/runs/47052623638), 실행 번호 401, 커밋 `762a5a951bcbcf6cd2b0e56878fafc558f861c41`.
+- Windows x64 작업에서 브라우저 실행기 구문 검사, Windows PowerShell 5.1 Winamp 브리지 구문 검사, yt-dlp.exe 다운로드 및 실행 확인은 통과했다.
+- 실패는 `Install dependencies and prepare icon` 단계에서 발생했으며, 해당 단계 안의 의존성 설치/자산 준비/Node 구문 검사/JSON 검사 중 어느 명령이 종료했는지는 현재 노출된 작업 단계 요약만으로 확정할 수 없다. 실패 원인을 확인하지 않은 채 특정 패키지 오류로 단정하지 않는다.
+- 2026-12-03 16:03 KST, 실패한 Windows x64 작업만 GitHub Actions 재실행(attempt 2) 요청을 접수했다. 재실행 결과에서 실패 명령을 다시 확인한다.
+- v2.00의 Winamp 전체 재생목록 생성 경로는 yt-dlp가 추출한 실제 CDN 오디오 URL을 M3U/M3U8에 기록하도록 구현되어 있다. 단, 드래그 전달 경로는 별도 검토가 필요하며 내부 중계 주소가 남아 있는지 확인한다.
