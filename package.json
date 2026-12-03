@@ -1,6 +1,6 @@
 {
   "name": "easy-music",
-  "version": "1.91.0",
+  "version": "1.92.0",
   "private": true,
   "description": "Easy Music desktop and Android application",
   "main": "electron/main.cjs",
@@ -43,6 +43,10 @@
       {
         "from": "node_modules/ffmpeg-static/ffmpeg.exe",
         "to": "ffmpeg.exe"
+      },
+      {
+        "from": "electron/yt-dlp.exe",
+        "to": "yt-dlp.exe"
       }
     ],
     "win": {
