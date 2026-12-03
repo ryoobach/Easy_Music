@@ -38,6 +38,13 @@ jobs:
           $null = [scriptblock]::Create($source)
           $bytes = [System.IO.File]::ReadAllBytes('electron/winamp-ipc.ps1')
           if ($bytes.Length -lt 3 -or $bytes[0] -ne 239 -or $bytes[1] -ne 187 -or $bytes[2] -ne 191) { throw 'Winamp bridge must be UTF-8 with BOM for Windows PowerShell 5.1.' }
+      - name: Download yt-dlp audio extractor
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force electron | Out-Null
+          Invoke-WebRequest -Uri 'https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp.exe' -OutFile 'electron/yt-dlp.exe'
+          if ((Get-Item 'electron/yt-dlp.exe').Length -lt 10000000) { throw 'yt-dlp.exe download is missing or unexpectedly small.' }
       - name: Install dependencies and prepare icon
         shell: pwsh
         run: |
@@ -65,27 +72,29 @@ jobs:
         run: |
           $source = Get-ChildItem release -Filter '*win*.zip' | Select-Object -First 1
           if (-not $source) { throw 'Windows x64 ZIP was not generated.' }
-          Copy-Item $source.FullName Easy_Music_Windows_x64_v1.91.zip
+          Copy-Item $source.FullName Easy_Music_Windows_x64_v1.92.zip
       - name: Verify external Winamp bridge resource
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path Easy_Music_Windows_x64_v1.91.zip).Path)
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path Easy_Music_Windows_x64_v1.92.zip).Path)
           try {
             $bridge = $archive.Entries | Where-Object { $_.FullName.Replace('\\','/').EndsWith('resources/winamp-ipc.ps1') } | Select-Object -First 1
             if (-not $bridge) { throw 'Packaged Winamp bridge resource is missing outside app.asar.' }
             $ffmpeg = $archive.Entries | Where-Object { $_.FullName.Replace('\\','/').EndsWith('resources/ffmpeg.exe') } | Select-Object -First 1
             if (-not $ffmpeg -or $ffmpeg.Length -lt 1000000) { throw 'Packaged ffmpeg.exe resource is missing or unexpectedly small.' }
+            $ytDlp = $archive.Entries | Where-Object { $_.FullName.Replace('\\','/').EndsWith('resources/yt-dlp.exe') } | Select-Object -First 1
+            if (-not $ytDlp -or $ytDlp.Length -lt 10000000) { throw 'Packaged yt-dlp.exe resource is missing or unexpectedly small.' }
           } finally { $archive.Dispose() }
       - name: Create SHA-256 checksum
         shell: pwsh
         run: |
-          $hash = (Get-FileHash Easy_Music_Windows_x64_v1.91.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'Easy_Music_Windows_x64_v1.91.zip.sha256'), "$hash  Easy_Music_Windows_x64_v1.91.zip`n", [System.Text.Encoding]::ASCII)
+          $hash = (Get-FileHash Easy_Music_Windows_x64_v1.92.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'Easy_Music_Windows_x64_v1.92.zip.sha256'), "$hash  Easy_Music_Windows_x64_v1.92.zip`n", [System.Text.Encoding]::ASCII)
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_Windows_x64_v1.91
+          name: Easy_Music_Windows_x64_v1.92
           path: |
-            Easy_Music_Windows_x64_v1.91.zip
-            Easy_Music_Windows_x64_v1.91.zip.sha256
+            Easy_Music_Windows_x64_v1.92.zip
+            Easy_Music_Windows_x64_v1.92.zip.sha256
           if-no-files-found: error
