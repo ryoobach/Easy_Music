@@ -1499,3 +1499,12 @@
 - 앱/패키지/ZIP/artifact 버전을 1.90으로 맞춘다. package.json은 1.90.0.
 - GitHub Actions에서 Node 및 Windows PowerShell 5.1 구문 검사, x64 ZIP 패키징, 체크섬과 artifact 업로드를 검증한다. Winamp 5.00과 WACUP의 실기기 재생목록 반영은 사용자 PC에서 확인하기 전까지 완료로 단정하지 않는다.
 - 이번 수정은 두 프로그램이 실행 중일 때 각각 대상으로 한다. 실행되지 않은 프로그램을 강제로 함께 실행하지는 않는다.
+
+## 2026-12-03 — v1.91 WACUP/Winamp 실시간 재생목록 /ADD 전달
+- 사용자 실기기 확인: Easy Music이 winamp.m3u와 winamp.m3u8 파일 내용을 갱신해도 실행 중인 WACUP 재생목록 창은 즉시 바뀌지 않으며, WACUP을 종료하고 재실행하면 디스크의 최신 목록이 나타남.
+- 사용자가 확인한 해결 방식: Winamp 실행 파일을 `/ADD` 인수와 새로 생성된 M3U 파일 경로로 호출하면 실행 중인 플레이어의 메모리 재생목록 끝에 목록을 추가할 수 있음.
+- 기존 Electron 동기화는 새 곡 전용 임시 M3U를 만들지만 PowerShell 브리지의 `append-playlist`가 WM_DROPFILES만 사용했음. 이 동작을 실행 중인 각 Winamp/WACUP 프로세스의 실제 실행 파일 경로로 `/ADD` 명령을 호출하도록 변경함.
+- 기존 재생목록은 지우지 않고 append만 수행하며, 전달 전후 Winamp IPC 곡 수를 비교해 정확히 요청한 곡 수가 추가됐는지 확인한다. 결과와 실행 파일/목록 경로를 Winamp 진단 로그에 기록한다.
+- 자동 보충으로 새 곡이 들어오는 기존 동기화 흐름을 유지하고, 앱의 기존 ID 기반 추가 곡 계산 및 중복 방지 동작을 그대로 사용한다. 전체 목록 재설정이 필요한 경우에만 기존 전체 교체 흐름을 사용한다.
+- Windows PowerShell 5.1 구문 검사와 Windows x64 ZIP 빌드를 수행한다. WACUP 및 Winamp 5.00에서 실제 /ADD 전달, 기존 재생 유지, 새 곡 중복 여부는 사용자 PC에서 최종 확인한다.
+- 버전 표기: 앱 1.91, package.json 1.91.0, Windows ZIP/artifact 1.91.
