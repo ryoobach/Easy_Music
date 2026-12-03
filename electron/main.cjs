@@ -528,8 +528,12 @@ ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
     ids.length < winampQueueIds.length || knownPrefixChanged;
   const additions = replace ? items : items.slice(winampQueueIds.length);
   if (!additions.length && !replace) {
+    if (sourceItems.length > winampQueueIds.length) {
+      appendWinampQueueInBackground(sourceItems, winampQueueIds.length).catch(error =>
+        appendWinampDiagnostic('백그라운드 곡 공급 예외: ' + String(error.message || error)));
+    }
     return { ok: true, replace: false, livePlaylistCount, added: 0, count: winampQueueIds.length,
-      queuedCount: ids.length, logs: [] };
+      queuedCount: sourceItems.length, backgroundQueued: Math.max(0, sourceItems.length - winampQueueIds.length), logs: [] };
   }
   const playlist = await buildWinampPlaylist(replace ? items : additions);
   const expected = replace ? items.length : additions.length;
