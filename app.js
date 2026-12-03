@@ -18,7 +18,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 2.01",
+    "앱 버전: 2.03",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "M3U/M3U8 자동 갱신: true",
@@ -1240,12 +1240,26 @@ function selectQueueIndex(index,event,checked){
 }
 function startWacupDragFromItems(items,event){
   const native=window.easyMusicNative;
-  if(!native?.winampDragPlaylist){event.preventDefault();playerMessage("WACUP으로 드래그하는 기능은 Windows 데스크톱 앱에서 사용할 수 있습니다.");return}
-  event.dataTransfer.effectAllowed="copy";
-  event.dataTransfer.setData("text/plain",items.map(track=>track.title).join("\n"));
-  const result=native.winampDragPlaylist(items);
-  if(!result?.ok){event.preventDefault();playerMessage("WACUP 드래그 준비 실패: "+(result?.error||"알 수 없는 오류"))}
-  else playerMessage(result.count+"곡을 WACUP으로 끌어다 놓으세요.")
+  if(!native?.winampAppendToLivePlaylist){event.preventDefault();playerMessage("WACUP 재생목록 전달은 Windows 데스크톱 앱에서 사용할 수 있습니다.");return}
+  event.preventDefault();
+  event.stopPropagation();
+  const selected=(Array.isArray(items)?items:[]).filter(track=>track&&track.id);
+  if(!selected.length){playerMessage("전달할 곡이 없습니다.");return}
+  playerMessage(selected.length+"곡의 실제 오디오 주소를 추출해 WACUP에 전달하고 있습니다.");
+  native.winampAppendToLivePlaylist({items:selected}).then(result=>{
+    if(!result?.ok){
+      const detail=result?.error||"재생목록 추가를 확인하지 못했습니다.";
+      playerMessage("WACUP 전달 실패: "+detail);
+      recordDiagnosticLog("ERROR","WACUP 직접 전달 실패",detail);
+      return;
+    }
+    playerMessage(result.count+"곡을 WACUP 재생목록에 추가했습니다. (기존 "+(result.beforeCount??"?")+"곡 → "+(result.afterCount??"?")+"곡)");
+    recordDiagnosticLog("INFO","WACUP 직접 전달 완료","추가="+result.count+", 기존="+(result.beforeCount??"?")+", 이후="+(result.afterCount??"?"));
+  }).catch(error=>{
+    const detail=String(error?.message||error);
+    playerMessage("WACUP 전달 실패: "+detail);
+    recordDiagnosticLog("ERROR","WACUP 직접 전달 예외",detail);
+  });
 }
 function renderYoutubeQueue(){
   const list=$("youtubeQueue"),count=$("queueCount");
@@ -1262,7 +1276,7 @@ function renderYoutubeQueue(){
     grip.addEventListener("dragstart",event=>{event.stopPropagation();draggedQueueIndex=i;event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",String(i));row.classList.add("dragging")});
     const title=document.createElement("span");title.className="queue-title";title.textContent=item.title||("YouTube 곡 "+(i+1));
     const duration=document.createElement("span");duration.className="queue-duration";duration.textContent=formatTrackDuration(item.durationSeconds)||"—:—";duration.setAttribute("aria-label",duration.textContent==="—:—"?"재생시간 확인 중":"재생시간 "+duration.textContent);
-    const dragOut=document.createElement("span");dragOut.className="queue-drag-out";dragOut.textContent="♫";dragOut.draggable=true;dragOut.title="WACUP으로 끌어다 놓기";dragOut.setAttribute("aria-label","WACUP으로 끌어다 놓기");
+    const dragOut=document.createElement("span");dragOut.className="queue-drag-out";dragOut.textContent="♫";dragOut.draggable=true;dragOut.title="WACUP 재생목록에 추가";dragOut.setAttribute("aria-label","WACUP 재생목록에 추가");
     dragOut.addEventListener("dragstart",event=>{
       event.stopPropagation();
       const indices=queueSelectedIndices.has(i)?[...queueSelectedIndices].sort((a,b)=>a-b):[i];
@@ -1638,7 +1652,7 @@ function renderSongSearchResults(){
   const list=$("songSearchResults");list.replaceChildren();searchSelectionAnchor=-1;searchSelectedIndices.clear();updateSearchAddButton();
   if(!songSearchResults.length){const empty=document.createElement("p");empty.className="empty";empty.textContent="검색 결과가 없습니다.";list.append(empty);return}
   songSearchResults.forEach((item,index)=>{
-    const row=document.createElement("div");row.className="search-result-row";row.draggable=true;row.title="선택한 곡을 WACUP 재생목록으로 끌어다 놓기";
+    const row=document.createElement("div");row.className="search-result-row";row.draggable=true;row.title="선택한 곡을 WACUP 재생목록에 추가";
     const check=document.createElement("input");check.type="checkbox";check.className="search-result-check";check.value=String(index);check.setAttribute("aria-label",item.title+" 선택");check.setAttribute("aria-checked","false");
     check.addEventListener("click",event=>{
       event.stopPropagation();
@@ -1665,7 +1679,7 @@ function renderSongSearchResults(){
     });
     const title=document.createElement("span");title.className="search-result-title";title.textContent=item.title;
     const duration=document.createElement("span");duration.className="search-result-duration";duration.textContent=formatTrackDuration(item.durationSeconds);
-    const dragOut=document.createElement("span");dragOut.className="search-drag-out";dragOut.textContent="♫";dragOut.draggable=true;dragOut.title="WACUP으로 끌어다 놓기";dragOut.setAttribute("aria-label","WACUP으로 끌어다 놓기");
+    const dragOut=document.createElement("span");dragOut.className="search-drag-out";dragOut.textContent="♫";dragOut.draggable=true;dragOut.title="WACUP 재생목록에 추가";dragOut.setAttribute("aria-label","WACUP 재생목록에 추가");
     dragOut.addEventListener("click",event=>event.stopPropagation());
     dragOut.addEventListener("dragstart",event=>{
       event.stopPropagation();
