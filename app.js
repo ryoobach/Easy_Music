@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 let youtubeMuted=false,lastYoutubeVolume=70,lastQueueRefillAttemptAt=0;
-let nativeAudioPlayer=null,nativeAudioRetryCount=0;
+let nativeAudioPlayer=null,nativeAudioRetryCount=0,nativeAudioTrackId=null;
 
 const diagnosticLogEntries = [];
 function recordDiagnosticLog(level, message, detail = "") {
@@ -912,8 +912,8 @@ function getNativeAudioPlayer(){
     playerIsPlaying=false;syncPlayToggle();advanceQueue();
   });
   nativeAudioPlayer.addEventListener("error",()=>{
-    if(!currentVideoId||winampOutputActive)return;
-    const failedId=currentVideoId;
+    if(!currentVideoId||winampOutputActive||nativeAudioTrackId!==currentVideoId)return;
+    const failedId=nativeAudioTrackId;
     if(nativeAudioRetryCount<1){
       nativeAudioRetryCount++;
       recordDiagnosticLog("WARN","오디오 스트림 재연결","주소를 새로 추출해 한 번 더 시도합니다: "+failedId);
@@ -943,6 +943,7 @@ async function startYoutubeVideo(id,autoPlay=false,startSeconds=0,refreshStream=
       if(startSeconds>0){
         audio.addEventListener("loadedmetadata",()=>{try{audio.currentTime=Math.min(startSeconds,Math.max(0,audio.duration||startSeconds))}catch{}},{once:true});
       }
+      nativeAudioTrackId=id;
       audio.src=result.url;
       audio.volume=Math.max(0,Math.min(1,lastYoutubeVolume/100));
       audio.muted=youtubeMuted;
@@ -1515,10 +1516,10 @@ $("playPauseToggle").addEventListener("click",()=>{
     nativeAudioPlayer.play().catch(error=>playerMessage("오디오 재생 실패: "+error.message));return;
   }
   const state= youtubePlayer?.getPlayerState ? youtubePlayer.getPlayerState() : -1;
-  if(playerIsPlaying||state===YT.PlayerState.PLAYING){youtubePlayer.pauseVideo();return}
+  if(playerIsPlaying||state===window.YT?.PlayerState?.PLAYING){youtubePlayer?.pauseVideo?.();return}
   // Resume the loaded track only while it is still paused/buffering/cued.
   // If the previous track has ended (or the queue has no current index), start the queue's first item.
-  if(currentQueueIndex>=0&&currentVideoId&&[YT.PlayerState.PAUSED,YT.PlayerState.BUFFERING,YT.PlayerState.CUED].includes(state)){
+  if(currentQueueIndex>=0&&currentVideoId&&[window.YT?.PlayerState?.PAUSED,window.YT?.PlayerState?.BUFFERING,window.YT?.PlayerState?.CUED].includes(state)){
     youtubePlayer.playVideo();return;
   }
   if(youtubeQueue.length){playQueueItem(0);return}
