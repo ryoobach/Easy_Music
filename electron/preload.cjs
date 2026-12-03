@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('easyMusicNative', Object.freeze({
+  youtubeAudioUrl: (id, refresh = false) => ipcRenderer.invoke('youtube:audio-url', { id, refresh }),
   winampSync: payload => ipcRenderer.invoke('winamp:sync', payload),
   winampWritePlaylist: payload => ipcRenderer.invoke('winamp:write-playlist', payload),
   winampDragPlaylist: items => ipcRenderer.sendSync('winamp:drag-playlist-sync', { items }),
