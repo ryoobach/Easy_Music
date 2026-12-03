@@ -17,7 +17,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 1.93",
+    "앱 버전: 1.94",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "M3U/M3U8 자동 갱신: true",
@@ -1372,14 +1372,17 @@ async function refillPresetQueue(force=false){
 function advanceQueue(){
   const now=new Date(),minute=now.getHours()*60+now.getMinutes(),slot=Math.floor(minute/30);
   const active=state.presets.find(p=>p.mode==="scheduled"&&Array.isArray(p.slots)&&p.slots.includes(slot))||state.presets.find(p=>p.mode==="all");
+  const selectedPreset=activePlaylistPresetId?state.presets.find(p=>p.id===activePlaylistPresetId):null;
+  // A manually selected clip remains playable even when it is not the currently scheduled preset.
+  // Only switch away when another scheduled preset is actually active; stop only if the selected preset was deleted.
+  if(activePlaylistPresetId&&!selectedPreset){playerIsPlaying=false;syncPlayToggle();playerMessage("선택한 편성이 삭제되어 재생을 중단했습니다.");return}
   if(activePlaylistPresetId&&active&&active.id!==activePlaylistPresetId){openPlaylistPopup(active.id);return}
-  if(activePlaylistPresetId&&!active){playerIsPlaying=false;syncPlayToggle();playerMessage("현재 시간에 적용할 편성이 없습니다.");return}
   const next=currentQueueIndex+1;
   if(next<youtubeQueue.length){playQueueItem(next);return}
-  if(active&&active.id===activePlaylistPresetId){
+  if(selectedPreset){
     playerMessage("다음 곡을 준비하고 있습니다…");
     refillPresetQueue(true).then(()=>{
-      if(activePlaylistPresetId!==active.id)return;
+      if(activePlaylistPresetId!==selectedPreset.id)return;
       if(currentQueueIndex+1<youtubeQueue.length)playQueueItem(currentQueueIndex+1);
       else{playerIsPlaying=false;syncPlayToggle();playerMessage("중복되지 않는 새 곡을 더 찾지 못했습니다.")}
     });
