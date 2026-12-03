@@ -72,6 +72,7 @@ function findWinampPath() {
 }
 
 const winampAudioDownloads = new Map();
+const ytDlpAudioUrlCache = new Map();
 function winampAudioCacheDir() { return path.join(app.getPath('userData'), 'WinampAudio'); }
 function winampAudioFilePath(videoId, title) {
   const safeTitle = String(title || 'YouTube 음악')
@@ -196,8 +197,41 @@ function wacupPlaylistPath() { return path.join(wacupDefaultPlaylistDirectory(),
 function wacupPlaylist8Path() { return path.join(wacupDefaultPlaylistDirectory(), 'winamp.m3u8'); }
 function winampAudioStreamUrl(videoId) {
   if (!appUrl) throw new Error('로컬 오디오 서버가 아직 준비되지 않았습니다.');
-  return new URL('/winamp-audio/' + encodeURIComponent(videoId) + '.mp3', appUrl).toString();
+  return new URL('/youtube-audio/' + encodeURIComponent(videoId) + '.m4a', appUrl).toString();
 }
+
+function ytDlpExecutablePath() {
+  return app.isPackaged ? path.join(process.resourcesPath, 'yt-dlp.exe') : path.join(appRoot, 'electron', 'yt-dlp.exe');
+}
+
+async function resolveYoutubeAudioUrl(videoId, forceRefresh = false) {
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) throw new Error('잘못된 YouTube 영상 ID입니다.');
+  const cached = ytDlpAudioUrlCache.get(videoId);
+  if (!forceRefresh && cached && cached.expiresAt > Date.now()) return cached.url;
+  const executable = ytDlpExecutablePath();
+  if (!fs.existsSync(executable)) throw new Error('yt-dlp 실행 파일을 찾을 수 없습니다.');
+  const format = 'bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/bestaudio';
+  const videoUrl = 'https://www.youtube.com/watch?v=' + encodeURIComponent(videoId);
+  const { stdout } = await execFileAsync(executable, ['--no-warnings', '--no-playlist', '--get-url', '--format', format, videoUrl], {
+    windowsHide: true, timeout: 45000, maxBuffer: 1024 * 1024, encoding: 'utf8'
+  });
+  const streamUrl = String(stdout || '').trim().split(/\r?\n/).map(value => value.trim()).find(value => /^https?:\/\//i.test(value));
+  if (!streamUrl) throw new Error('yt-dlp가 오디오 스트림 주소를 반환하지 않았습니다.');
+  ytDlpAudioUrlCache.set(videoId, { url: streamUrl, expiresAt: Date.now() + 4 * 60 * 1000 });
+  appendWinampDiagnostic('yt-dlp 오디오 주소 추출 완료: id=' + videoId + ', 캐시=4분');
+  return streamUrl;
+}
+
+ipcMain.handle('youtube:audio-url', async (_event, payload = {}) => {
+  try {
+    const id = String(payload.id || '');
+    const url = winampAudioStreamUrl(id) + (payload.refresh ? '?refresh=1' : '');
+    return { ok: true, url };
+  } catch (error) {
+    appendWinampDiagnostic('오디오 스트림 주소 생성 실패: ' + String(error.message || error));
+    return { ok: false, error: String(error.message || error) };
+  }
+});
 function writePlaylistFileAtomic(filePath, content) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tempPath = filePath + '.' + process.pid + '.tmp';
@@ -208,25 +242,22 @@ async function buildWinampPlaylist(items) {
   const valid = (Array.isArray(items) ? items : []).slice(0, 500)
     .filter(item => /^[A-Za-z0-9_-]{11}$/.test(String(item?.id || '')));
   const lines = ['#EXTM3U', '#EXTENC:UTF-8'];
-  let written = 0;
   const failed = [];
   const prepared = [];
   for (const item of valid) {
     const id = String(item.id);
-    const title = String(item.title || 'YouTube 음악').replace(/[\r\n\0]/g, ' ').slice(0, 240);
+    const title = String(item.title || 'YouTube 음악').replace(/[\\r\\n\\0]/g, ' ').slice(0, 240);
     const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
     try {
-      const audioPath = await ensureWinampMp3File(id, title);
-      lines.push('#EXTINF:' + duration + ',' + title, audioPath);
-      prepared.push({ url: audioPath, title, length: duration });
-      written++;
+      const streamUrl = winampAudioStreamUrl(id);
+      lines.push('#EXTINF:' + duration + ',' + title, streamUrl);
+      prepared.push({ url: streamUrl, title, length: duration });
     } catch (error) {
       failed.push({ id, title, error: String(error.message || error) });
-      appendWinampDiagnostic('재생 가능한 MP3 준비 실패, 목록에서 제외: id=' + id + ', title=' + title + ', 오류=' + String(error.message || error));
     }
   }
-  const content = '\uFEFF' + lines.join('\r\n') + '\r\n';
-  return { content, count: written, fallbackCount: 0, failed, prepared, requestedCount: valid.length, filePath: winampPlaylistPath(), filePath8: winampPlaylist8Path(), wacupFilePath: wacupPlaylistPath(), wacupFilePath8: wacupPlaylist8Path() };
+  const content = '\\uFEFF' + lines.join('\\r\\n') + '\\r\\n';
+  return { content, count: prepared.length, fallbackCount: 0, failed, prepared, requestedCount: valid.length, filePath: winampPlaylistPath(), filePath8: winampPlaylist8Path(), wacupFilePath: wacupPlaylistPath(), wacupFilePath8: wacupPlaylist8Path() };
 }
 function writeWinampPlaylistFiles(playlist, allowEmpty = false) {
   const targets = [
@@ -292,7 +323,7 @@ ipcMain.on('winamp:drag-playlist-sync', (event, payload = {}) => {
       }
       const title = String(item.title || 'YouTube 음악').replace(/[\r\n\0]/g, ' ').slice(0, 240);
       const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
-      const dragSource = cachedPath && fs.existsSync(cachedPath) ? cachedPath : winampAudioStreamUrl(id);
+      const dragSource = winampAudioStreamUrl(id);
       entries.push('#EXTINF:' + duration + ',' + title, dragSource);
     }
     if (!entries.length) throw new Error('유효한 곡을 찾지 못했습니다.');
@@ -470,97 +501,51 @@ ipcMain.handle('winamp:read-log', async () => {
   catch (error) { return { ok: false, error: String(error.message || error) }; }
 });
 
-async function handleWinampAudio(req, res, videoId) {
-  appendWinampDiagnostic("오디오 스트림 요청 시작: id=" + videoId + ", method=" + req.method);
+async function handleYoutubeAudio(req, res, videoId) {
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
     res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Invalid video id');
     return;
   }
-
+  const forceRefresh = new URL(req.url, 'http://127.0.0.1').searchParams.get('refresh') === '1';
   try {
-    const cacheDir = winampAudioCacheDir();
-    if (fs.existsSync(cacheDir)) {
-      const mp3Name = fs.readdirSync(cacheDir).find(n => n === videoId + '.mp3' || n.endsWith(' [' + videoId + '].mp3'));
-      if (mp3Name) {
-        const mp3Path = path.join(cacheDir, mp3Name);
-        const stat = fs.statSync(mp3Path);
-        if (stat.isFile() && stat.size > 4096) {
-          res.writeHead(200, {
-            'Content-Type': 'audio/mpeg',
-            'Content-Length': stat.size,
-            'Accept-Ranges': 'bytes',
-            'Cache-Control': 'no-store'
-          });
-          if (req.method === 'HEAD') { res.end(); return; }
-          fs.createReadStream(mp3Path).pipe(res);
-          return;
-        }
-      }
+    let streamUrl = await resolveYoutubeAudioUrl(videoId, forceRefresh);
+    const requestHeaders = {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+      'Referer': 'https://www.youtube.com/',
+      ...(req.headers.range ? { Range: req.headers.range } : {})
+    };
+    let upstream = await fetch(streamUrl, { method: req.method === 'HEAD' ? 'HEAD' : 'GET', redirect: 'follow', headers: requestHeaders });
+    if ([403, 410].includes(upstream.status)) {
+      ytDlpAudioUrlCache.delete(videoId);
+      streamUrl = await resolveYoutubeAudioUrl(videoId, true);
+      upstream = await fetch(streamUrl, { method: req.method === 'HEAD' ? 'HEAD' : 'GET', redirect: 'follow', headers: requestHeaders });
     }
-  } catch {}
-
-  if (req.method === 'HEAD') {
-    res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' }).end();
-    return;
-  }
-
-  const ffmpegPath = app.isPackaged ? path.join(process.resourcesPath, 'ffmpeg.exe') : require('ffmpeg-static');
-  if (!ffmpegPath || !fs.existsSync(ffmpegPath)) {
-    res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' }).end('ffmpeg missing');
-    return;
-  }
-
-  let lastError = 'Winamp에서 재생할 수 있는 오디오 스트림을 찾지 못했습니다.';
-  for (const base of invidiousInstances) {
-    try {
-      const metadataResponse = await fetch(base + '/api/v1/videos/' + encodeURIComponent(videoId) + '?region=KR', {
-        headers: { Accept: 'application/json' }
-      });
-      if (!metadataResponse.ok) { lastError = '음원 정보 요청 실패: HTTP ' + metadataResponse.status; continue; }
-      const metadata = await metadataResponse.json();
-      const formats = Array.isArray(metadata.adaptiveFormats) ? metadata.adaptiveFormats : [];
-      const audioFormats = formats.filter(format => /^audio\/mp4\b/i.test(String(format.type || '')) && format.url)
-        .sort((a, b) => (Number(b.bitrate) || 0) - (Number(a.bitrate) || 0));
-      if (!audioFormats.length) { lastError = 'AAC 오디오 형식이 없습니다.'; continue; }
-
-      for (const format of audioFormats.slice(0, 2)) {
-        const upstream = await fetch(format.url, { method: 'GET', redirect: 'follow' });
-        if (!upstream.ok || !upstream.body) { lastError = '오디오 스트림 요청 실패: HTTP ' + upstream.status; continue; }
-
-        res.writeHead(200, {
-          'Content-Type': 'audio/mpeg',
-          'Cache-Control': 'no-store'
-        });
-
-        const ff = spawn(ffmpegPath, [
-          '-hide_banner', '-loglevel', 'error',
-          '-i', 'pipe:0',
-          '-vn', '-codec:a', 'libmp3lame', '-b:a', '192k', '-ar', '44100', '-ac', '2',
-          '-f', 'mp3', 'pipe:1'
-        ], { windowsHide: true });
-
-        const inputStream = Readable.fromWeb(upstream.body);
-        inputStream.on('error', () => { try { ff.kill(); } catch {} });
-        ff.stdin.on('error', () => {});
-        inputStream.pipe(ff.stdin);
-        ff.stdout.pipe(res);
-
-        res.on('close', () => {
-          try { inputStream.destroy(); } catch {}
-          try { ff.kill(); } catch {}
-        });
-
-        void ensureWinampMp3File(videoId, metadata.title || 'YouTube 음악').catch(() => {});
-        return;
-      }
-    } catch (error) {
-      lastError = String(error.message || error);
-      appendWinampDiagnostic("실시간 MP3 스트림 예외: " + base + ", " + lastError);
+    if (!upstream.ok) throw new Error('YouTube 오디오 스트림 응답 실패: HTTP ' + upstream.status);
+    const headers = {
+      'Content-Type': upstream.headers.get('content-type') || 'audio/mp4',
+      'Cache-Control': 'no-store',
+      'Accept-Ranges': upstream.headers.get('accept-ranges') || 'bytes'
+    };
+    for (const key of ['content-length', 'content-range']) {
+      const value = upstream.headers.get(key);
+      if (value) headers[key] = value;
     }
+    res.writeHead(upstream.status, headers);
+    if (req.method === 'HEAD' || !upstream.body) { res.end(); return; }
+    const stream = Readable.fromWeb(upstream.body);
+    res.on('close', () => { try { stream.destroy(); } catch {} });
+    stream.on('error', error => {
+      appendWinampDiagnostic('YouTube 오디오 중계 스트림 오류: id=' + videoId + ', ' + String(error.message || error));
+      if (!res.destroyed) res.destroy(error);
+    });
+    stream.pipe(res);
+    appendWinampDiagnostic('YouTube 오디오 스트림 연결: id=' + videoId + ', upstream=' + (upstream.headers.get('content-type') || 'unknown') + ', status=' + upstream.status);
+  } catch (error) {
+    ytDlpAudioUrlCache.delete(videoId);
+    appendWinampDiagnostic('yt-dlp 오디오 스트림 실패: id=' + videoId + ', ' + String(error.message || error));
+    if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+    if (!res.destroyed) res.end(String(error.message || error));
   }
-  appendWinampDiagnostic("오디오 스트림 최종 실패: id=" + videoId + ", " + lastError);
-  res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-  res.end(lastError);
 }
 
 function startLocalServer() {
@@ -569,9 +554,10 @@ function startLocalServer() {
       let pathname;
       try { pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname); }
       catch { res.writeHead(400).end('Bad request'); return; }
-      if (pathname.startsWith('/winamp-audio/')) {
-        const cleanId = pathname.slice('/winamp-audio/'.length).replace(/\.(m4a|mp3)$/i, '');
-        void handleWinampAudio(req, res, cleanId);
+      if (pathname.startsWith('/youtube-audio/') || pathname.startsWith('/winamp-audio/')) {
+        const prefix = pathname.startsWith('/youtube-audio/') ? '/youtube-audio/' : '/winamp-audio/';
+        const cleanId = pathname.slice(prefix.length).replace(/\.(m4a|mp3)$/i, '');
+        void handleYoutubeAudio(req, res, cleanId);
         return;
       }
       if (pathname === '/') pathname = '/index.html';
