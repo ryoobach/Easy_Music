@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, nativeImage, safeStorage } = require('electron');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -417,6 +417,108 @@ ipcMain.handle('winamp:show-playlist', () => {
 });
 
 function winampDiagnosticPath() { return path.join(app.getPath('userData'), 'winamp-diagnostics.log'); }
+function githubTokenPath() { return path.join(app.getPath('userData'), 'github-token.enc'); }
+function readGithubToken() {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows 안전 저장소를 사용할 수 없습니다.');
+  const filePath = githubTokenPath();
+  if (!fs.existsSync(filePath)) return '';
+  return safeStorage.decryptString(fs.readFileSync(filePath));
+}
+function sanitizeDiagnosticText(value) {
+  let text = String(value || '');
+  const replacements = [
+    [app.getPath('userData'), '%EASYMUSIC_USERDATA%'],
+    [app.getPath('appData'), '%APPDATA%'],
+    [app.getPath('home'), '%USERPROFILE%'],
+    [app.getPath('temp'), '%TEMP%'],
+    [process.env.USERPROFILE || '', '%USERPROFILE%'],
+    [process.env.APPDATA || '', '%APPDATA%'],
+    [process.env.LOCALAPPDATA || '', '%LOCALAPPDATA%']
+  ].filter(([source]) => source && source.length > 3).sort((a, b) => b[0].length - a[0].length);
+  for (const [source, replacement] of replacements) {
+    text = text.split(source).join(replacement);
+    text = text.split(source.replace(/\\/g, '/')).join(replacement);
+  }
+  text = text.replace(/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9_]{20,}/g, '[REDACTED_GITHUB_TOKEN]');
+  text = text.replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]');
+  text = text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]');
+  return text;
+}
+ipcMain.handle('diagnostics:set-github-token', async (_event, payload = {}) => {
+  try {
+    const token = String(payload.token || '').trim();
+    if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(token)) {
+      throw new Error('GitHub 토큰 형식이 올바르지 않습니다. Fine-grained token 또는 classic token을 확인해 주세요.');
+    }
+    if (!safeStorage.isEncryptionAvailable()) throw new Error('이 PC에서 Windows 안전 저장소를 사용할 수 없습니다.');
+    fs.mkdirSync(path.dirname(githubTokenPath()), { recursive: true });
+    fs.writeFileSync(githubTokenPath(), safeStorage.encryptString(token));
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: String(error.message || error) };
+  }
+});
+ipcMain.handle('diagnostics:upload', async (_event, payload = {}) => {
+  try {
+    const token = readGithubToken();
+    if (!token) return { ok: false, needsToken: true };
+    const rendererLog = String(payload.rendererLog || '').slice(-400000);
+    let winampLog = '';
+    try {
+      const filePath = winampDiagnosticPath();
+      if (fs.existsSync(filePath)) {
+        const buffer = fs.readFileSync(filePath);
+        winampLog = buffer.subarray(Math.max(0, buffer.length - 400000)).toString('utf8');
+      }
+    } catch (error) {
+      winampLog = 'Winamp 로그 읽기 실패: ' + String(error.message || error);
+    }
+    const report = [
+      'Easy Music 자동 진단 보고서',
+      '앱 버전: ' + app.getVersion(),
+      '개발 환경: Windows ' + process.arch + ', Electron ' + process.versions.electron + ', Node ' + process.versions.node,
+      '보고 시각(UTC): ' + new Date().toISOString(),
+      '',
+      '===== Easy Music 화면 로그 =====',
+      rendererLog || '(화면 로그 없음)',
+      '',
+      '===== WinAmp/WACUP 및 MP3 공급 로그 =====',
+      winampLog || '(WinAmp 로그 없음)'
+    ].join('\\r\\n');
+    const safeReport = sanitizeDiagnosticText(report).slice(-800000);
+    const now = new Date();
+    const datePath = now.toISOString().slice(0, 10).replace(/-/g, '/');
+    const fileName = 'easy-music-' + now.toISOString().replace(/[-:.]/g, '').replace('T', '-') + '.log';
+    const repoPath = 'logs/' + datePath + '/' + fileName;
+    const response = await fetch('https://api.github.com/repos/ryoobach/Easy_Music/contents/' + repoPath.split('/').map(encodeURIComponent).join('/'), {
+      method: 'PUT',
+      headers: {
+        'Accept': 'application/vnd.github+json',
+        'Authorization': 'Bearer ' + token,
+        'X-GitHub-Api-Version': '2022-11-28',
+        'Content-Type': 'application/json',
+        'User-Agent': 'Easy-Music-Diagnostics'
+      },
+      body: JSON.stringify({
+        message: 'Upload Easy Music diagnostics ' + now.toISOString(),
+        content: Buffer.from(safeReport, 'utf8').toString('base64'),
+        branch: 'main'
+      })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const message = response.status === 401 || response.status === 403
+        ? 'GitHub 인증 또는 저장소 Contents 쓰기 권한이 없습니다. 토큰 권한을 확인해 주세요.'
+        : String(result.message || ('GitHub 업로드 실패: HTTP ' + response.status));
+      throw new Error(message);
+    }
+    appendWinampDiagnostic('진단 로그 GitHub 업로드 완료: ' + repoPath);
+    return { ok: true, path: repoPath, url: result.content?.html_url || ('https://github.com/ryoobach/Easy_Music/blob/main/' + repoPath) };
+  } catch (error) {
+    appendWinampDiagnostic('진단 로그 GitHub 업로드 실패: ' + String(error.message || error));
+    return { ok: false, error: String(error.message || error) };
+  }
+});
 function appendWinampDiagnostic(lines) {
   const list = Array.isArray(lines) ? lines : [String(lines || '')];
   const text = list.filter(Boolean).map(line => '[' + new Date().toISOString() + '] ' + String(line)).join('\r\n') + '\r\n';
