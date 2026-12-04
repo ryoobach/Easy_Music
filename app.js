@@ -1092,18 +1092,18 @@ function isSingleSongResult(x,topicExclusions=[]){
   const title=String(x.title||"");
   if(COMPILATION_TITLE_FILTER.test(title))return false;
   const description=String(x.description||x.descriptionHtml||"")
-    .replace(/<br\\s*\\/?\\s*>/gi,"\\n")
+    .replace(/<br\s*\/?\s*>/gi,"\n")
     .replace(/<[^>]*>/g," ")
     .replace(/&nbsp;/gi," ");
   const descriptionHead=description.slice(0,5000);
   if(isDprkPropagandaResult(x,title,descriptionHead))return false;
-  if(matchesTopicExclusions(title+"\\n"+descriptionHead,topicExclusions))return false;
+  if(matchesTopicExclusions(title+"\n"+descriptionHead,topicExclusions))return false;
   // Accept a single live/broadcast performance, but reject talk/interview formats.
-  const nonSongFormat=/(?:인터뷰|대담|토크쇼|출연자\\s*토크|게스트\\s*토크|리액션|반응\\s*영상|팟캐스트|강연|연설|뉴스\\s*보도|기자회견|비하인드|메이킹\\s*필름|예고편|티저|홍보\\s*영상|광고|질의응답|interview|talk\\s*show|podcast|reaction\\s*(?:video|to)|commentary|lecture|speech|news\\s*report|press\\s*conference|behind\\s*the\\s*scenes|making\\s*of|trailer|teaser|promo(?:tional)?\\s*video|advertisement|Q\\s*&\\s*A|red\\s*carpet|documentary|discussion|panel\\s*discussion)/i;
+  const nonSongFormat=/(?:인터뷰|대담|토크쇼|출연자\s*토크|게스트\s*토크|리액션|반응\s*영상|팟캐스트|강연|연설|뉴스\s*보도|기자회견|비하인드|메이킹\s*필름|예고편|티저|홍보\s*영상|광고|질의응답|interview|talk\s*show|podcast|reaction\s*(?:video|to)|commentary|lecture|speech|news\s*report|press\s*conference|behind\s*the\s*scenes|making\s*of|trailer|teaser|promo(?:tional)?\s*video|advertisement|Q\s*&\s*A|red\s*carpet|documentary|discussion|panel\s*discussion)/i;
   if(nonSongFormat.test(title)||nonSongFormat.test(descriptionHead))return false;
   // A track-list, multi-song chapter list, or compilation is not a one-song result.
-  if(/트랙\\s*리스트|track\\s*list|set\\s*list|재생\\s*목록|여러\\s*곡|수록곡|곡\\s*모음|노래\\s*모음|playlist|medley|non[- ]?stop|compilation|full\\s*album|greatest\\s*hits|song\\s*collection|music\\s*collection/i.test(descriptionHead))return false;
-  const chapterLines=description.match(/^\\s*(?:\\d{1,2}:)?\\d{1,2}:\\d{2}\\s+\\S+/gm)||[];
+  if(/트랙\s*리스트|track\s*list|set\s*list|재생\s*목록|여러\s*곡|수록곡|곡\s*모음|노래\s*모음|playlist|medley|non[- ]?stop|compilation|full\s*album|greatest\s*hits|song\s*collection|music\s*collection/i.test(descriptionHead))return false;
+  const chapterLines=description.match(/^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}\s+\S+/gm)||[];
   if(chapterLines.length>=2)return false;
   const seconds=Number(x.lengthSeconds);
   if(seconds>0&&(seconds<60||seconds>7*60))return false;
@@ -1112,8 +1112,8 @@ function isSingleSongResult(x,topicExclusions=[]){
 async function searchPresetSongs(p,excludeIds=[],startPage=1,limit=20,excludeTitles=[]){
   const generation=searchFilterGeneration;
   const queries=buildPresetSearchQueries(p),topicExclusions=parseSearchTopic(p.topic).exclusions,errors=[];
-  const seen=new Set([...excludeIds,...Object.keys(unplayableVideos)]);
-  const seenTitles=new Set(excludeTitles.map(normalizeSongDedupeKey).filter(Boolean));
+  const seen=new Set([...excludeIds,...Object.keys(unplayableVideos),...recentPlayedSongs.map(item=>item.id)]);
+  const seenTitles=new Set([...excludeTitles,...recentPlayedSongs.map(item=>item.title)].map(normalizeSongDedupeKey).filter(Boolean));
   const items=[];
   let nextPage=startPage;
   async function searchOne(query,page){
