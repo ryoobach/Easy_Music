@@ -476,9 +476,15 @@ ipcMain.handle('diagnostics:upload', async (_event, payload = {}) => {
   try {
     const token = readGithubToken();
     if (!token) return { ok: false, needsToken: true };
+
+    const now = new Date();
+    const stamp = now.toISOString().replace(/[-:.]/g, '').replace('T', '-');
+    const datePath = now.toISOString().slice(0, 10).replace(/-/g, '/');
     const rendererLog = String(payload.rendererLog || '').slice(-400000);
+    const extraLog = String(payload.extraLog || '').slice(-200000);
     let winampLog = '';
     let nextWinampLogOffset = readDiagnosticUploadOffset();
+
     try {
       const filePath = winampDiagnosticPath();
       if (fs.existsSync(filePath)) {
@@ -493,53 +499,68 @@ ipcMain.handle('diagnostics:upload', async (_event, payload = {}) => {
     } catch (error) {
       winampLog = 'Winamp 로그 읽기 실패: ' + String(error.message || error);
     }
-    const extraLog = String(payload.extraLog || '').slice(-200000);
-    if (!rendererLog && !winampLog && !extraLog) return { ok: true, skipped: true };
-    const report = [
-      'Easy Music 자동 진단 보고서',
+
+    const environment = [
       '앱 버전: ' + app.getVersion(),
       '개발 환경: Windows ' + process.arch + ', Electron ' + process.versions.electron + ', Node ' + process.versions.node,
-      '보고 시각(UTC): ' + new Date().toISOString(),
-      '',
-      '===== Easy Music 화면 로그 =====',
-      rendererLog || '(이번 전송분 화면 로그 없음)',
-      '',
-      '===== WinAmp/WACUP 및 MP3 공급 로그 =====',
-      winampLog || '(이번 전송분 WinAmp 로그 없음)',
-      '',
-      '===== 추가 로그 =====',
-      extraLog || '(추가 로그 없음)'
-    ].join('\r\n');
-    const safeReport = sanitizeDiagnosticText(report).slice(-800000);
-    const now = new Date();
-    const datePath = now.toISOString().slice(0, 10).replace(/-/g, '/');
-    const fileName = 'easy-music-' + now.toISOString().replace(/[-:.]/g, '').replace('T', '-') + '.log';
-    const repoPath = 'logs/' + datePath + '/' + fileName;
-    const response = await fetch('https://api.github.com/repos/ryoobach/Easy_Music/contents/' + repoPath.split('/').map(encodeURIComponent).join('/'), {
-      method: 'PUT',
-      headers: {
-        'Accept': 'application/vnd.github+json',
-        'Authorization': 'Bearer ' + token,
-        'X-GitHub-Api-Version': '2022-11-28',
-        'Content-Type': 'application/json',
-        'User-Agent': 'Easy-Music-Diagnostics'
-      },
-      body: JSON.stringify({
-        message: 'Upload Easy Music diagnostics ' + now.toISOString(),
-        content: Buffer.from(safeReport, 'utf8').toString('base64'),
-        branch: 'main'
-      })
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const message = response.status === 401 || response.status === 403
-        ? 'GitHub 인증 또는 저장소 Contents 쓰기 권한이 없습니다. 토큰 권한을 확인해 주세요.'
-        : String(result.message || ('GitHub 업로드 실패: HTTP ' + response.status));
-      throw new Error(message);
+      '보고 시각(UTC): ' + now.toISOString()
+    ].join('\\r\\n');
+    const uploads = [];
+    const uploadOne = async (fileName, body, label) => {
+      const repoPath = 'logs/' + datePath + '/' + fileName;
+      const safeBody = sanitizeDiagnosticText(body).slice(-800000);
+      const response = await fetch('https://api.github.com/repos/ryoobach/Easy_Music/contents/' + repoPath.split('/').map(encodeURIComponent).join('/'), {
+        method: 'PUT',
+        headers: {
+          'Accept': 'application/vnd.github+json',
+          'Authorization': 'Bearer ' + token,
+          'X-GitHub-Api-Version': '2022-11-28',
+          'Content-Type': 'application/json',
+          'User-Agent': 'Easy-Music-Diagnostics'
+        },
+        body: JSON.stringify({
+          message: 'Upload ' + label + ' diagnostics ' + now.toISOString(),
+          content: Buffer.from(safeBody, 'utf8').toString('base64'),
+          branch: 'main'
+        })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message = response.status === 401 || response.status === 403
+          ? 'GitHub 인증 또는 저장소 Contents 쓰기 권한이 없습니다. 토큰 권한을 확인해 주세요.'
+          : String(result.message || ('GitHub 업로드 실패: HTTP ' + response.status));
+        throw new Error(label + ' 로그 저장 실패: ' + message);
+      }
+      uploads.push({ label, path: repoPath, url: result.content?.html_url || ('https://github.com/ryoobach/Easy_Music/blob/main/' + repoPath) });
+    };
+
+    if (rendererLog) {
+      const rendererReport = [
+        '===== EASY MUSIC APP LOG =====',
+        environment,
+        '',
+        rendererLog
+      ].join('\\r\\n');
+      await uploadOne('easy-music-' + stamp + '.log', rendererReport, 'Easy Music');
     }
-    writeDiagnosticUploadOffset(nextWinampLogOffset);
-    appendWinampDiagnostic('진단 로그 GitHub 업로드 완료: ' + repoPath);
-    return { ok: true, path: repoPath, url: result.content?.html_url || ('https://github.com/ryoobach/Easy_Music/blob/main/' + repoPath) };
+
+    if (winampLog || extraLog) {
+      const winampReport = [
+        '===== WINAMP / WACUP LOG =====',
+        environment,
+        '',
+        winampLog || '(이번 전송분 WinAmp/WACUP 로그 없음)',
+        '',
+        extraLog || ''
+      ].join('\\r\\n');
+      await uploadOne('winamp-wacup-' + stamp + '.log', winampReport, 'WinAmp/WACUP');
+      writeDiagnosticUploadOffset(nextWinampLogOffset);
+    }
+
+    if (uploads.length === 0) return { ok: true, skipped: true };
+    const paths = uploads.map(item => item.path);
+    appendWinampDiagnostic('진단 로그 GitHub 업로드 완료: ' + paths.join(', '));
+    return { ok: true, path: paths.join(' | '), paths, urls: uploads.map(item => item.url) };
   } catch (error) {
     appendWinampDiagnostic('진단 로그 GitHub 업로드 실패: ' + String(error.message || error));
     return { ok: false, error: String(error.message || error) };
