@@ -1785,3 +1785,20 @@
 ### 검증 및 한계
 - Node.js 구문 검사, Windows PowerShell 5.1 브리지 구문 검사, Windows x64 ZIP 패키징, 리소스 검사, SHA-256 및 artifact 업로드.
 - 네이티브 드래그 후 실제 Winamp/WACUP Playlist Editor에서 커서가 놓인 위치에 삽입되는지와 기존 목록 보존은 사용자 PC에서 확인해야 한다.
+
+
+## 2026-12-04 — v2.12 이지세이브 URL 전용 드래그
+### 사용자 요청
+- Easy Music에서 선택한 곡을 Easy Save로 드래그했을 때 YouTube 주소를 받아 추출할 수 있도록 한다.
+- Easy Save는 수정하지 않고, Easy Music에서 드롭 대상에 맞는 전달 내용을 선택적으로 제공한다.
+
+### v2.12 수정
+- 기존 Winamp/WACUP용 음원 파일 드래그(♫)는 MP3/M3U 전달 경로를 그대로 유지한다.
+- 곡 목록과 검색 결과에 별도의 URL 드래그 핸들(↗)을 추가한다. 이 핸들은 YouTube watch URL을 text/plain 및 text/uri-list 형식으로 전달하므로 Easy Save의 기존 주소 입력/드롭 처리를 이용한다.
+- 다중 선택 시 선택한 곡의 YouTube 주소를 줄바꿈으로 묶어 전달한다. 선택이 없으면 드래그한 해당 곡 하나만 전달한다.
+- Winamp MP3 준비/드래그 IPC와 Easy Save URL 드래그를 분리해 기존 PL 동작에 영향을 주지 않도록 한다.
+- 앱 표시 버전 2.12, package.json 2.12.0, Windows ZIP/artifact 및 SHA-256 파일명을 2.12로 통일한다.
+
+### 검증 및 한계
+- Node 구문 검사, Windows PowerShell 5.1 브리지 검사, Windows x64 ZIP 패키징, 리소스 검사, SHA-256 및 artifact 업로드를 수행한다.
+- URL drag data 전달은 앱 간 실제 Windows 드롭으로 확인해야 한다. Easy Save가 text/plain 또는 text/uri-list 드롭을 받는지 실기기에서 최종 확인한다.

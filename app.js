@@ -1285,6 +1285,18 @@ function startWacupDragFromItems(items,event){
     recordDiagnosticLog("ERROR","Winamp PL 네이티브 드래그 예외",detail);
   });
 }
+function startEasySaveUrlDragFromItems(items,event){
+  event.stopPropagation();
+  const selected=(Array.isArray(items)?items:[]).filter(track=>track&&/^[A-Za-z0-9_-]{11}$/.test(String(track.id||"")));
+  if(!selected.length){event.preventDefault();playerMessage("전달할 YouTube 주소가 없습니다.");return}
+  const urls=[...new Set(selected.map(track=>"https://www.youtube.com/watch?v="+track.id))];
+  const payload=urls.join("\r\n");
+  event.dataTransfer.effectAllowed="copy";
+  event.dataTransfer.setData("text/plain",payload);
+  event.dataTransfer.setData("text/uri-list",payload);
+  event.dataTransfer.setData("text/x-moz-url",urls.map((url,index)=>url+"\r\n"+String(selected[index]?.title||"YouTube 음악")).join("\r\n"));
+  playerMessage(urls.length+"개의 YouTube 주소를 이지세이브로 전달할 준비가 됐습니다.");
+}
 function renderYoutubeQueue(){
   const list=$("youtubeQueue"),count=$("queueCount");
   queueSelectedIndices=new Set([...queueSelectedIndices].filter(i=>i>=0&&i<youtubeQueue.length));
@@ -1307,7 +1319,13 @@ function renderYoutubeQueue(){
       const items=indices.map(index=>youtubeQueue[index]).filter(Boolean).map(track=>({id:track.id,title:track.title||"YouTube 음악",durationSeconds:Number(track.durationSeconds)||0}));
       startWacupDragFromItems(items,event);
     });
-    row.append(select,grip,title,duration,dragOut);
+    const urlDragOut=document.createElement("span");urlDragOut.className="queue-url-drag-out";urlDragOut.textContent="↗";urlDragOut.draggable=true;urlDragOut.title="이지세이브로 YouTube 주소 전달";urlDragOut.setAttribute("aria-label","이지세이브로 YouTube 주소 전달");
+    urlDragOut.addEventListener("dragstart",event=>{
+      const indices=queueSelectedIndices.has(i)?[...queueSelectedIndices].sort((a,b)=>a-b):[i];
+      const items=indices.map(index=>youtubeQueue[index]).filter(Boolean);
+      startEasySaveUrlDragFromItems(items,event);
+    });
+    row.append(select,grip,title,duration,dragOut,urlDragOut);
     row.addEventListener("click",event=>{
       if(event.target.closest(".queue-title"))playQueueItem(i);
     });
@@ -1731,12 +1749,19 @@ function renderSongSearchResults(){
       const items=indices.map(selectedIndex=>songSearchResults[selectedIndex]).filter(Boolean).map(track=>({id:track.id,title:track.title||"YouTube 음악",durationSeconds:Number(track.durationSeconds)||0}));
       startWacupDragFromItems(items,event);
     });
+    const urlDragOut=document.createElement("span");urlDragOut.className="search-url-drag-out";urlDragOut.textContent="↗";urlDragOut.draggable=true;urlDragOut.title="이지세이브로 YouTube 주소 전달";urlDragOut.setAttribute("aria-label","이지세이브로 YouTube 주소 전달");
+    urlDragOut.addEventListener("click",event=>event.stopPropagation());
+    urlDragOut.addEventListener("dragstart",event=>{
+      const indices=searchSelectedIndices.has(index)?[...searchSelectedIndices].sort((a,b)=>a-b):[index];
+      const items=indices.map(selectedIndex=>songSearchResults[selectedIndex]).filter(Boolean);
+      startEasySaveUrlDragFromItems(items,event);
+    });
     row.addEventListener("dragstart",event=>{
        const indices=searchSelectedIndices.has(index)?[...searchSelectedIndices].sort((a,b)=>a-b):[index];
        const items=indices.map(selectedIndex=>songSearchResults[selectedIndex]).filter(Boolean).map(track=>({id:track.id,title:track.title||"YouTube 음악",durationSeconds:Number(track.durationSeconds)||0}));
        startWacupDragFromItems(items,event);
      });
-     row.append(check,title,duration,dragOut);
+     row.append(check,title,duration,dragOut,urlDragOut);
     // 검색 결과 전체 선택은 검색창 상단의 전용 버튼으로만 제공한다.
     list.append(row);
   });

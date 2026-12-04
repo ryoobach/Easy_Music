@@ -365,3 +365,9 @@
 .song-search-card .song-search-brand strong{font-size:16px;line-height:1.2;flex:none}
 .song-search-card .song-search-brand h2{margin:0;min-width:0;font-size:17px;line-height:1.2;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:440px){.song-search-card .song-search-brand{gap:7px}.song-search-card .song-search-brand img{width:27px;height:27px}.song-search-card .song-search-brand strong{font-size:14px}.song-search-card .song-search-brand h2{font-size:15px}}
+
+
+/* v2.12: dedicated URL drag handle for Easy Save, separate from Winamp MP3 drag */
+.queue-url-drag-out,.search-url-drag-out{flex:none!important;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid #4f9c83;border-radius:7px;color:#8de0bd!important;font-size:18px!important;font-weight:700;cursor:grab;user-select:none;touch-action:none}
+.queue-url-drag-out:hover,.search-url-drag-out:hover{background:#245b4a;color:#fff!important;border-color:#8de0bd}
+.queue-url-drag-out:active,.search-url-drag-out:active{cursor:grabbing}
