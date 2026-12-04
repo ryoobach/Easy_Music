@@ -1733,3 +1733,12 @@
 - 검색 결과가 부족하더라도 중복곡으로 채우지 않는다.
 - v2.07은 이전 v2.06 성공 빌드 이후 아직 성공 여부가 확인되지 않은 버전이므로 이번 빌드도 2.07로 유지한다. 빌드 성공 후에만 다음 버전을 2.08로 올린다.
 - 검증: GitHub Actions에서 Node 구문 검사 및 Windows x64 패키징, artifact와 SHA-256 업로드를 확인한다. 검색 결과의 실제 품질과 재생 이력 동작은 설치 후 사용자 실기기 시험으로 확인한다.
+
+
+## 2026-12-04 — v2.08 Electron 창 가림 상태에서도 재생 유지
+- 사용자 실기기 관찰: Easy Music 창이 브라우저 창의 영역 안에 완전히 가려질 때 영상과 소리가 함께 멈추며, Easy Music 창이 브라우저 영역 밖으로 조금이라도 나와 있으면 브라우저를 조작해도 계속 재생됨. 단순 포커스 전환보다는 Chromium/Electron의 창 가림(occlusion) 상태 처리와 백그라운드 렌더러 제한이 관련된 것으로 판단.
+- 수정: Electron 시작 시 Chromium의 `disable-backgrounding-occluded-windows` 및 `disable-renderer-backgrounding` 스위치를 적용한다. BrowserWindow의 `webPreferences.backgroundThrottling`도 `false`로 지정해 창이 완전히 가려져도 렌더러 타이머와 미디어 관련 작업이 백그라운드 제한을 받지 않도록 한다.
+- 사용자 설정, 음악 편성, 재생 큐 및 최근 20곡 중복 방지 데이터는 변경하지 않는다.
+- 앱 정보창 버전 2.08 / 개발일 2026.12.04, package.json 2.8.0, Windows ZIP 및 artifact 이름 2.08로 통일한다.
+- 검증: Node 구문 검사, Windows PowerShell 5.1 Winamp 브리지 검사, Windows x64 ZIP 패키징, yt-dlp 리소스 포함 검사, SHA-256 생성 및 GitHub Actions artifact 업로드.
+- 한계: 정적 빌드 검증만으로 실제 창 가림 상황에서의 재생 지속까지 확정하지 않는다. 사용자가 v2.08에서 Easy Music 창을 브라우저 창 안에 완전히 가린 상태로 재생을 재시험해야 한다.
