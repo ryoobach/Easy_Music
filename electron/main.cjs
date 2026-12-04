@@ -3,7 +3,6 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
-const { pipeline } = require('node:stream/promises');
 const { execFile, execFileSync, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
@@ -72,118 +71,7 @@ function findWinampPath() {
   return candidates.find(candidate => candidate && fs.existsSync(candidate)) || null;
 }
 
-const winampAudioDownloads = new Map();
 const ytDlpAudioUrlCache = new Map();
-function winampAudioCacheDir() { return path.join(app.getPath('userData'), 'WinampAudio'); }
-function winampAudioFilePath(videoId, title) {
-  const safeTitle = String(title || 'YouTube 음악')
-    .normalize('NFKC')
-    .replace(/[<>:"/\\|?*\x00-\x1F]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .replace(/[. ]+$/g, '')
-    .trim()
-    .slice(0, 90) || 'YouTube 음악';
-  return path.join(winampAudioCacheDir(), safeTitle + ' [' + videoId + '].m4a');
-}
-async function ensureWinampAudioFile(videoId, title = 'YouTube 음악') {
-  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) throw new Error('잘못된 YouTube 영상 ID입니다.');
-  const directory = winampAudioCacheDir();
-  fs.mkdirSync(directory, { recursive: true });
-  const filePath = winampAudioFilePath(videoId, title);
-  const findCachedFile = () => {
-    try {
-      const names = fs.readdirSync(directory);
-      const match = names.find(name => name === videoId + '.m4a' || name.endsWith(' [' + videoId + '].m4a'));
-      if (!match) return null;
-      const candidate = path.join(directory, match);
-      const stat = fs.statSync(candidate);
-      return stat.isFile() && stat.size > 0 ? candidate : null;
-    } catch { return null; }
-  };
-  try {
-    const stat = fs.statSync(filePath);
-    if (stat.isFile() && stat.size > 0) {
-      appendWinampDiagnostic('AAC 원본 캐시 재사용: id=' + videoId + ', bytes=' + stat.size);
-      return filePath;
-    }
-  } catch {}
-  if (winampAudioDownloads.has(videoId)) return winampAudioDownloads.get(videoId);
-  const downloadPromise = (async () => {
-    const cachedPath = findCachedFile();
-    if (cachedPath) {
-      if (cachedPath !== filePath) {
-        try { fs.renameSync(cachedPath, filePath); }
-        catch { return cachedPath; }
-      }
-      const stat = fs.statSync(filePath);
-      appendWinampDiagnostic('기존 AAC 캐시 재사용 및 제목 파일명 적용: id=' + videoId + ', bytes=' + stat.size);
-      return filePath;
-    }
-    let lastError = 'AAC 오디오 파일을 내려받지 못했습니다.';
-    for (const base of invidiousInstances) {
-      try {
-        const metadataResponse = await fetch(base + '/api/v1/videos/' + encodeURIComponent(videoId) + '?region=KR', { headers: { Accept: 'application/json' } });
-        if (!metadataResponse.ok) { lastError = '음원 정보 요청 실패: HTTP ' + metadataResponse.status; continue; }
-        const metadata = await metadataResponse.json();
-        const formats = Array.isArray(metadata.adaptiveFormats) ? metadata.adaptiveFormats : [];
-        const audioFormats = formats.filter(format => /^audio\/mp4\b/i.test(String(format.type || '')) && format.url).sort((a,b) => (Number(b.bitrate)||0) - (Number(a.bitrate)||0));
-        if (!audioFormats.length) { lastError = 'AAC 오디오 형식이 없습니다.'; continue; }
-        for (const format of audioFormats.slice(0,2)) {
-          const tempPath = filePath + '.' + process.pid + '.part';
-          try {
-            const upstream = await fetch(format.url, { method:'GET', redirect:'follow' });
-            if (!upstream.ok || !upstream.body) { lastError = 'AAC 다운로드 응답 실패: HTTP ' + upstream.status; continue; }
-            await pipeline(Readable.fromWeb(upstream.body), fs.createWriteStream(tempPath));
-            const stat = fs.statSync(tempPath);
-            if (!stat.size) throw new Error('다운로드한 AAC 파일이 비어 있습니다.');
-            fs.rmSync(filePath, { force: true });
-            fs.renameSync(tempPath,filePath);
-            appendWinampDiagnostic('AAC 원본 다운로드 및 캐시 완료: id=' + videoId + ', bytes=' + stat.size + ', bitrate=' + (format.bitrate || 'unknown'));
-            return filePath;
-          } catch(error) { try { fs.rmSync(tempPath,{force:true}); } catch {} lastError = String(error.message || error); appendWinampDiagnostic('AAC 원본 다운로드 실패: id=' + videoId + ', source=' + base + ', ' + lastError); }
-        }
-      } catch(error) { lastError = String(error.message || error); appendWinampDiagnostic('AAC 메타데이터 조회 실패: id=' + videoId + ', source=' + base + ', ' + lastError); }
-    }
-    throw new Error(lastError);
-  })();
-  winampAudioDownloads.set(videoId,downloadPromise);
-  try { return await downloadPromise; } finally { winampAudioDownloads.delete(videoId); }
-}
-function winampMp3FilePath(videoId, title) {
-  const sourcePath = winampAudioFilePath(videoId, title);
-  return sourcePath.slice(0, -4) + '.mp3';
-}
-async function ensureWinampMp3File(videoId, title = 'YouTube 음악') {
-  const sourcePath = await ensureWinampAudioFile(videoId, title);
-  const outputPath = winampMp3FilePath(videoId, title);
-  const tempPath = outputPath + '.' + process.pid + '.part';
-  try {
-    const sourceStat = fs.statSync(sourcePath);
-    const outputStat = fs.statSync(outputPath);
-    if (outputStat.isFile() && outputStat.size > 4096 && outputStat.mtimeMs >= sourceStat.mtimeMs) {
-      appendWinampDiagnostic('MP3 호환 캐시 재사용: id=' + videoId + ', bytes=' + outputStat.size);
-      return outputPath;
-    }
-  } catch {}
-  const ffmpegPath = app.isPackaged ? path.join(process.resourcesPath, 'ffmpeg.exe') : require('ffmpeg-static');
-  if (!ffmpegPath || !fs.existsSync(ffmpegPath)) throw new Error('Winamp 호환 MP3 변환기(ffmpeg)를 찾을 수 없습니다.');
-  try {
-    await execFileAsync(ffmpegPath, ['-hide_banner','-loglevel','error','-y','-i',sourcePath,'-vn','-codec:a','libmp3lame','-b:a','192k','-ar','44100','-ac','2','-f','mp3',tempPath], {
-      windowsHide: true, timeout: 180000, maxBuffer: 4 * 1024 * 1024
-    });
-    const stat = fs.statSync(tempPath);
-    if (!stat.isFile() || stat.size <= 4096) throw new Error('변환된 MP3 파일이 비어 있거나 너무 작습니다.');
-    fs.rmSync(outputPath, { force: true });
-    fs.renameSync(tempPath, outputPath);
-    appendWinampDiagnostic('Winamp 호환 MP3 변환 완료: id=' + videoId + ', bytes=' + stat.size);
-    return outputPath;
-  } catch (error) {
-    try { fs.rmSync(tempPath, { force: true }); } catch {}
-    appendWinampDiagnostic('Winamp 호환 MP3 변환 실패: id=' + videoId + ', 오류=' + String(error.message || error) + (error.stderr ? ', ffmpeg=' + String(error.stderr).slice(0,1600) : ''));
-    throw error;
-  }
-}
-
 function winampDefaultPlaylistDirectory() {
   const roaming = process.env.APPDATA || path.join(require('node:os').homedir(), 'AppData', 'Roaming');
   return path.join(roaming, 'Winamp');
