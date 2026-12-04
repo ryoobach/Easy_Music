@@ -1956,3 +1956,9 @@
 ### 빌드
 - package.json, 앱 정보 창, Windows x64 ZIP/SHA-256 artifact를 2.18 후보로 맞춘다.
 - v2.18 빌드 성공만으로 실기기 동작 해결을 단정하지 않는다. 사용자 PC에서 WACUP/WinAmp를 재시작하지 않고 PL 수 증가, 현재 재생 유지, 끝곡 전에 자동 보충 및 연속 재생을 확인해야 한다.
+
+### v2.18 빌드 결과
+- GitHub Actions run [47433919780](https://github.com/ryoobach/Easy_Music/actions/runs/47433919780): **success**
+- Windows x64 ZIP 패키징, WinAmp 브리지 리소스 확인, SHA-256 생성 및 artifact 업로드 성공.
+- 산출물 artifact: `Easy_Music_Windows_x64_v2.18`, ID `15895331857`.
+- 빌드 성공은 코드/패키지 검증 결과다. 실제 WinAmp/WACUP에서 현재 곡/전체 곡 감시와 선제 append가 재시작 없이 동작하는지는 사용자 PC 실기기 확인 대기.
