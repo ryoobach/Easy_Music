@@ -1,4 +1,4 @@
-name: Easy Music Windows x64 only
+name: Easy Music Windows x64 only # v2.07 build
 on:
   push:
     branches: [main]
