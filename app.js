@@ -145,6 +145,9 @@ let winampSyncChain = Promise.resolve();
 let winampTransitionChain = Promise.resolve();
 let lastWinampPositionSeconds = 0;
 let lastWinampPlaying = false;
+let winampDeliveredQueueIds = new Set();
+let winampAppendInProgress = false;
+let lastWinampAppendRetryAt = 0;
 function winampQueueItems() {
   return youtubeQueue.map(item => ({
     id: item.id,
@@ -201,6 +204,8 @@ function syncWinampQueue(force = false) {
       (result?.error ? "\n오류: " + result.error : "") +
       (Array.isArray(result?.logs) ? "\n" + result.logs.join("\n") : ""));
     if (!result?.ok) throw new Error(result?.error || "Winamp 목록 동기화 실패");
+    winampDeliveredQueueIds = new Set(items.map(item => String(item.id)));
+    recordDiagnosticLog("INFO", "Winamp 전달 이력 갱신", "전달 완료 추적=" + winampDeliveredQueueIds.size + "곡");
     return result;
   }).catch(error => { recordDiagnosticLog("ERROR", "Winamp 목록 동기화 예외", error?.stack || error?.message || String(error)); throw error; });
   return winampSyncChain;
@@ -209,27 +214,45 @@ function syncWinampQueue(force = false) {
 async function syncWinampQueueAfterChange(reason, addedItems = []) {
   if (!winampOutputActive) return true;
   const native = window.easyMusicNative;
-  const items = (Array.isArray(addedItems) ? addedItems : []).filter(item => item && /^[A-Za-z0-9_-]{11}$/.test(String(item.id || "")));
-  if (!items.length) return syncWinampQueue();
+  const candidates = (Array.isArray(addedItems) ? addedItems : [])
+    .filter(item => item && /^[A-Za-z0-9_-]{11}$/.test(String(item.id || "")));
+  const items = candidates.filter(item => !winampDeliveredQueueIds.has(String(item.id)));
+  if (!items.length) return true;
   if (!native?.winampAppendToLivePlaylist) {
-    recordDiagnosticLog("ERROR", "자동 곡 WACUP 전달 실패", "수동 PL 추가와 동일한 append 기능을 찾을 수 없습니다.");
+    recordDiagnosticLog("ERROR", "자동 곡 WACUP 전달 실패", "append 기능을 찾을 수 없습니다.");
     playerMessage("새 곡은 이지뮤직 목록에 추가됐지만 WACUP 전달 기능을 찾지 못했습니다. 현재 재생은 유지합니다.");
     return false;
   }
-  recordDiagnosticLog("INFO", "자동 곡 WACUP 직접 추가 시작", "이유=" + (reason || "자동 보충") + ", 새 곡=" + items.length + "곡; 수동 PL 추가와 동일한 경로");
+  if (winampAppendInProgress) {
+    recordDiagnosticLog("WARN", "Winamp append 중복 요청 보류", "다른 append가 끝난 뒤 감시 주기에서 다시 확인합니다.");
+    return false;
+  }
+  winampAppendInProgress = true;
+  recordDiagnosticLog("INFO", "자동 곡 WACUP 직접 추가 시작",
+    "이유=" + (reason || "자동 보충") + ", 신규 미전달 곡=" + items.length + "곡; IPC_ENQUEUEFILE append 경로");
   try {
-    const result = await native.winampAppendToLivePlaylist({ items, trackQueue: true });
+    const result = await native.winampAppendToLivePlaylist({
+      items, trackQueue: true,
+      resumeIfAtEnd: /자동|누락/.test(String(reason || ""))
+    });
     recordDiagnosticLog(result?.ok ? "INFO" : "ERROR", "자동 곡 WACUP 직접 추가 결과",
       "요청=" + items.length + "곡, 추가=" + (result?.count ?? "미확인") +
-      ", 기존=" + (result?.beforeCount ?? "미확인") + ", 이후=" + (result?.afterCount ?? "미확인") +
+      ", 기존 PL=" + (result?.beforeCount ?? "미확인") + ", 이후 PL=" + (result?.afterCount ?? "미확인") +
+      ", 재생 유지=" + (result?.playbackPreserved ?? "미확인") +
+      ", 끝곡 자동 재개=" + Boolean(result?.autoResumed) +
       (result?.error ? ", 오류=" + result.error : ""));
     if (!result?.ok) throw new Error(result?.error || "WACUP 재생목록 추가 확인 실패");
-    recordDiagnosticLog("INFO", "자동 곡 WACUP 전달 완료", (reason || "자동 보충") + ", " + result.count + "곡");
+    for (const item of items) winampDeliveredQueueIds.add(String(item.id));
+    recordDiagnosticLog("INFO", "자동 곡 WACUP 전달 완료",
+      (reason || "자동 보충") + ", " + result.count + "곡, 누적 추적=" + winampDeliveredQueueIds.size + "곡");
     return true;
   } catch (error) {
-    recordDiagnosticLog("ERROR", "자동 곡 WACUP 전달 실패", (reason || "자동 보충") + "\\n" + (error?.stack || error?.message || String(error)));
-    playerMessage("새 곡을 WACUP에 추가하지 못했습니다. 현재 재생과 기존 재생목록은 유지합니다.");
+    recordDiagnosticLog("ERROR", "자동 곡 WACUP 전달 실패",
+      (reason || "자동 보충") + "\n" + (error?.stack || error?.message || String(error)));
+    playerMessage("새 곡을 WACUP에 추가하지 못했습니다. 자동 감시가 다시 전달을 시도합니다.");
     return false;
+  } finally {
+    winampAppendInProgress = false;
   }
 }
 async function setWinampOutput(enabled) {
@@ -263,6 +286,8 @@ async function setWinampOutput(enabled) {
     if (nativeAudioPlayer && !nativeAudioPlayer.paused) nativeAudioPlayer.pause();
     recordDiagnosticLog("INFO", "YouTube 재생 전환", "Winamp M3U 로드 확인 후 YouTube 플레이어를 일시정지하고 음소거했습니다.");
     winampOutputActive = true;
+    winampDeliveredQueueIds = new Set(outgoingItems.map(item => String(item.id)));
+    recordDiagnosticLog("INFO", "최초 Winamp 전달 이력 설정", "전달 완료 추적=" + winampDeliveredQueueIds.size + "곡");
     currentQueueIndex = startIndex;
     lastWinampPositionSeconds = youtubePosition;
     lastWinampPlaying = wasYoutubePlaying;
@@ -2008,6 +2033,13 @@ async function pollWinampStatus(){
       lastWinampPositionSeconds=Math.max(0,Number(status.positionSeconds)||0);
       lastWinampPlaying=playing;
       if(playerIsPlaying!==playing){playerIsPlaying=playing;syncPlayToggle()}
+      const missingWinampItems = youtubeQueue.filter(item => item?.id && !winampDeliveredQueueIds.has(String(item.id)));
+      if (missingWinampItems.length && !winampAppendInProgress && Date.now() - lastWinampAppendRetryAt > 5000) {
+        lastWinampAppendRetryAt = Date.now();
+        recordDiagnosticLog("WARN", "Winamp PL 누락 항목 감지", "Easy Music 큐=" + youtubeQueue.length +
+          "곡, Winamp 미전달=" + missingWinampItems.length + "곡, 플레이어 PL=" + Number(status.total || 0) + "곡");
+        void syncWinampQueueAfterChange("자동 PL 누락 항목 재전달", missingWinampItems);
+      }
       const remaining=youtubeQueue.length-currentQueueIndex-1;
       if(activePlaylistPresetId&&remaining<=5&&!queueRefillPromise&&Date.now()-lastQueueRefillAttemptAt>20000){
         recordDiagnosticLog("INFO","Winamp 재생목록 자동 보충 감시","현재 인덱스="+currentQueueIndex+", 남은 곡="+remaining);
