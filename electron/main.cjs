@@ -8,6 +8,11 @@ const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
 
 app.setName('Easy Music');
+
+// Keep Chromium media and renderer work active when the Easy Music window is
+// fully occluded by another application window (for example, a browser).
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
 const appRoot = path.resolve(__dirname, '..');
 const winampBridgePath = app.isPackaged
   ? path.join(process.resourcesPath, 'winamp-ipc.ps1')
@@ -566,7 +571,8 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true, nodeIntegration: false, sandbox: true,
-      autoplayPolicy: 'no-user-gesture-required'
+      autoplayPolicy: 'no-user-gesture-required',
+      backgroundThrottling: false
     }
   });
   mainWindow = win;
