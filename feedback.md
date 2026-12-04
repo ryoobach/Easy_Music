@@ -1938,3 +1938,21 @@
 - 산출물: `Easy_Music_Windows_x64_v2.17` (ZIP 및 SHA-256 파일)
 - Actions artifact ID: `15895250329`
 - 이 결과는 빌드 및 패키징 성공이다. 실제 WinAmp/WACUP에서 재시작 없이 append되고 끝곡 뒤 자동으로 이어지는지는 사용자 PC에서 최종 실기기 확인이 필요하다.
+
+## 2026-12-05 — v2.18 실제 WinAmp PL 위치 기반 자동 공급 보완
+### 사용자 요청
+- Easy Music에서 WinAmp/WACUP의 현재 재생 곡과 전체 재생목록 수를 확인할 수 있다면, 남은 곡이 적을 때 새 곡을 계속 뒤로 공급하면 된다는 방향으로 확정.
+- 최초 목록 전달만 되는 것이 아니라, Easy Music 목록이 갱신될 때마다 실행 중인 플레이어 PL에 새 곡이 계속 추가되어야 한다.
+### 코드 조사 결과
+- WinAmp 브리지는 이미 상태 조회 응답으로 `index`(0-based 현재 곡 위치), `total`(실제 전체 PL 항목 수), `playing`, `paused`, `positionSeconds`를 반환하고 있었다.
+- 기존 렌더러는 곡 인덱스가 바뀔 때마다 `syncWinampQueue()`를 호출하고 있었다.
+- 해당 `syncWinampQueue()`는 Windows 브리지의 전체 목록 동기화로 이어지고, 브리지 `sync` 동작은 기존 PL을 지운 다음 전체 항목을 다시 넣는다. 즉, 곡이 넘어갈 때마다 기존 재생목록을 교체하는 경로가 자동 실행되고 있었다. 이는 append-only 목표와 정면으로 충돌하는 코드 결함이다.
+### v2.18 수정
+- 곡 인덱스 변경 시 전체 PL 동기화를 호출하지 않는다. 현재 곡/재생 강조와 재생 이력만 갱신하고 기존 PL은 유지한다.
+- 1.2초마다 실제 WinAmp/WACUP의 `index`와 `total`을 감시하고, `현재 곡 = index + 1 / total`, `남은 곡 = total - index - 1`로 계산한다.
+- 실제 플레이어 PL의 남은 곡이 5곡 이하이면 Easy Music 편성 검색을 미리 실행한다. 내부 Easy Music 큐 잔여 수 기준도 보조 조건으로 유지한다.
+- 새로 확보된 곡은 기존 PL을 비우지 않는 `IPC_ENQUEUEFILE` append 경로로만 맨 뒤에 추가한다. 추가 전후 PL 수와 현재 곡 위치/재생 상태를 로그에 기록한다.
+- 진단 로그에 실제 PL의 현재 곡/전체 곡, 잔여 곡, Easy Music 내부 잔여 곡, 자동 보충 시작 및 append 결과를 남긴다.
+### 빌드
+- package.json, 앱 정보 창, Windows x64 ZIP/SHA-256 artifact를 2.18 후보로 맞춘다.
+- v2.18 빌드 성공만으로 실기기 동작 해결을 단정하지 않는다. 사용자 PC에서 WACUP/WinAmp를 재시작하지 않고 PL 수 증가, 현재 재생 유지, 끝곡 전에 자동 보충 및 연속 재생을 확인해야 한다.
