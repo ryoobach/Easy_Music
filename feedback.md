@@ -1802,3 +1802,22 @@
 ### 검증 및 한계
 - Node 구문 검사, Windows PowerShell 5.1 브리지 검사, Windows x64 ZIP 패키징, 리소스 검사, SHA-256 및 artifact 업로드를 수행한다.
 - URL drag data 전달은 앱 간 실제 Windows 드롭으로 확인해야 한다. Easy Save가 text/plain 또는 text/uri-list 드롭을 받는지 실기기에서 최종 확인한다.
+
+
+## 2026-12-04 — v2.12 URL 드래그 실사용 실패 및 v2.13 링크 드래그 전환
+### 사용자 실기기 피드백
+- v2.12에서 Easy Save로 12곡을 각각 드래그했으나 모든 항목에서 동일하게 "드롭한 항목에서 웹 주소를 찾지 못했습니다" 오류가 발생함.
+- 개별 곡/YouTube ID 문제가 아니라, 기존 span 요소에서 DataTransfer MIME 형식을 직접 지정하던 앱 간 전달 방식이 Easy Save와 호환되지 않는 것으로 판단.
+
+### v2.13 수정
+- Easy Save URL 전달 핸들을 단순 span에서 실제 href를 가진 HTML 앵커(`<a>`)로 변경.
+- 단일 곡 드래그는 Chromium이 기본 제공하는 네이티브 링크 데이터(text/uri-list, text/plain, text/html)에 맡기고, 단일 URL의 DataTransfer 데이터를 임의로 덮어쓰지 않음.
+- 다중 선택 시에만 여러 URL을 text/uri-list, text/plain 및 HTML 링크 목록으로 제공.
+- URL 핸들 클릭 시 브라우저 이동을 막고 드래그만 수행하도록 처리.
+- 기존 Winamp/WACUP MP3 드래그(♫)와 Easy Save URL 링크 드래그(↗)는 계속 분리 유지.
+- Easy Save 소스는 변경하지 않음.
+- 앱 표시 버전 2.13, package.json 2.13.0, Windows ZIP/artifact 및 SHA-256 이름을 2.13으로 통일.
+
+### 검증 범위
+- 정적 소스 검토 및 GitHub Actions Windows x64 빌드 검증.
+- Easy Save가 실제로 네이티브 앵커 드래그 URL을 인식하는지는 v2.13 설치 후 단일 곡과 다중 선택으로 실기기 재확인 필요.

@@ -1290,11 +1290,15 @@ function startEasySaveUrlDragFromItems(items,event){
   const selected=(Array.isArray(items)?items:[]).filter(track=>track&&/^[A-Za-z0-9_-]{11}$/.test(String(track.id||"")));
   if(!selected.length){event.preventDefault();playerMessage("전달할 YouTube 주소가 없습니다.");return}
   const urls=[...new Set(selected.map(track=>"https://www.youtube.com/watch?v="+track.id))];
-  const payload=urls.join("\r\n");
   event.dataTransfer.effectAllowed="copy";
-  event.dataTransfer.setData("text/plain",payload);
-  event.dataTransfer.setData("text/uri-list",payload);
-  event.dataTransfer.setData("text/x-moz-url",urls.map((url,index)=>url+"\r\n"+String(selected[index]?.title||"YouTube 음악")).join("\r\n"));
+  // A single item is a real draggable anchor: Chromium supplies the native
+  // URL, plain-text and HTML link formats. Only multi-select needs custom data.
+  if(urls.length>1){
+    const payload=urls.join("\r\n");
+    event.dataTransfer.setData("text/uri-list",payload);
+    event.dataTransfer.setData("text/plain",payload);
+    event.dataTransfer.setData("text/html",urls.map(url=>'<a href="'+url+'">'+url+'</a>').join("<br>"));
+  }
   playerMessage(urls.length+"개의 YouTube 주소를 이지세이브로 전달할 준비가 됐습니다.");
 }
 function renderYoutubeQueue(){
@@ -1319,7 +1323,8 @@ function renderYoutubeQueue(){
       const items=indices.map(index=>youtubeQueue[index]).filter(Boolean).map(track=>({id:track.id,title:track.title||"YouTube 음악",durationSeconds:Number(track.durationSeconds)||0}));
       startWacupDragFromItems(items,event);
     });
-    const urlDragOut=document.createElement("span");urlDragOut.className="queue-url-drag-out";urlDragOut.textContent="↗";urlDragOut.draggable=true;urlDragOut.title="이지세이브로 YouTube 주소 전달";urlDragOut.setAttribute("aria-label","이지세이브로 YouTube 주소 전달");
+    const urlDragOut=document.createElement("a");urlDragOut.className="queue-url-drag-out";urlDragOut.textContent="↗";urlDragOut.href="https://www.youtube.com/watch?v="+item.id;urlDragOut.draggable=true;urlDragOut.title="이지세이브로 YouTube 주소 전달";urlDragOut.setAttribute("aria-label","이지세이브로 YouTube 주소 전달");
+    urlDragOut.addEventListener("click",event=>{event.preventDefault();event.stopPropagation()});
     urlDragOut.addEventListener("dragstart",event=>{
       const indices=queueSelectedIndices.has(i)?[...queueSelectedIndices].sort((a,b)=>a-b):[i];
       const items=indices.map(index=>youtubeQueue[index]).filter(Boolean);
@@ -1749,8 +1754,8 @@ function renderSongSearchResults(){
       const items=indices.map(selectedIndex=>songSearchResults[selectedIndex]).filter(Boolean).map(track=>({id:track.id,title:track.title||"YouTube 음악",durationSeconds:Number(track.durationSeconds)||0}));
       startWacupDragFromItems(items,event);
     });
-    const urlDragOut=document.createElement("span");urlDragOut.className="search-url-drag-out";urlDragOut.textContent="↗";urlDragOut.draggable=true;urlDragOut.title="이지세이브로 YouTube 주소 전달";urlDragOut.setAttribute("aria-label","이지세이브로 YouTube 주소 전달");
-    urlDragOut.addEventListener("click",event=>event.stopPropagation());
+    const urlDragOut=document.createElement("a");urlDragOut.className="search-url-drag-out";urlDragOut.textContent="↗";urlDragOut.href="https://www.youtube.com/watch?v="+songSearchResults[index].id;urlDragOut.draggable=true;urlDragOut.title="이지세이브로 YouTube 주소 전달";urlDragOut.setAttribute("aria-label","이지세이브로 YouTube 주소 전달");
+    urlDragOut.addEventListener("click",event=>{event.preventDefault();event.stopPropagation()});
     urlDragOut.addEventListener("dragstart",event=>{
       const indices=searchSelectedIndices.has(index)?[...searchSelectedIndices].sort((a,b)=>a-b):[index];
       const items=indices.map(selectedIndex=>songSearchResults[selectedIndex]).filter(Boolean);
