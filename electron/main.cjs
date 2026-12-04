@@ -389,7 +389,8 @@ ipcMain.handle('winamp:append-to-live-playlist', async (_event, payload = {}) =>
     const result = await runWinampBridge({
       action: 'append-playlist',
       path: tempAppendPath,
-      expectedCount: playlist.count
+      expectedCount: playlist.count,
+      resumeIfAtEnd: payload.resumeIfAtEnd === true
     });
     appendWinampDiagnostic('현재 Winamp PL 목록 끝에 추가: 요청=' + playlist.requestedCount + ', 준비=' + playlist.count +
       ', 기존 목록=' + (result?.beforeCount ?? '미확인') + ', 추가 후=' + (result?.afterCount ?? '미확인') +
