@@ -394,6 +394,15 @@ ipcMain.handle('winamp:append-to-live-playlist', async (_event, payload = {}) =>
     appendWinampDiagnostic('현재 Winamp PL 목록 끝에 추가: 요청=' + playlist.requestedCount + ', 준비=' + playlist.count +
       ', 기존 목록=' + (result?.beforeCount ?? '미확인') + ', 추가 후=' + (result?.afterCount ?? '미확인') +
       ', 성공=' + Boolean(result?.ok));
+    if (result?.ok && payload.trackQueue === true) {
+      const addedIds = source.map(item => String(item?.id || '')).filter(id => /^[A-Za-z0-9_-]{11}$/.test(id));
+      if (winampQueueInitialized && addedIds.length === source.length) {
+        winampQueueIds = [...winampQueueIds, ...addedIds];
+        appendWinampDiagnostic('자동 보충 전달 이력 동기화: ' + addedIds.length + '곡, Easy Music 추적=' + winampQueueIds.length + '곡');
+      } else {
+        appendWinampDiagnostic('자동 보충 전달은 성공했으나 기존 추적 목록과 일치 여부를 확인할 수 없어 추적 ID는 변경하지 않았습니다.');
+      }
+    }
     return { ...result, count: playlist.count, failed: playlist.failed, path: tempAppendPath };
   } catch (error) {
     appendWinampDiagnostic('현재 Winamp PL 목록 추가 실패: ' + String(error.message || error));
