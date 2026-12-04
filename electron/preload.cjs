@@ -15,5 +15,8 @@ contextBridge.exposeInMainWorld('easyMusicNative', Object.freeze({
   winampPause: () => ipcRenderer.invoke('winamp:pause'),
   winampVolume: volume => ipcRenderer.invoke('winamp:volume', { volume }),
   winampStatus: () => ipcRenderer.invoke('winamp:status'),
-  winampReadLog: () => ipcRenderer.invoke('winamp:read-log')
+  winampReadLog: () => ipcRenderer.invoke('winamp:read-log'),
+  setGitHubToken: token => ipcRenderer.invoke('diagnostics:set-github-token', { token }),
+  uploadDiagnostics: payload => ipcRenderer.invoke('diagnostics:upload', payload),
+  appVersion: require('../package.json').version
 }));
