@@ -1057,6 +1057,26 @@ function normalizeSongDedupeKey(title){
     .replace(/[^\p{L}\p{N}]+/gu,"")
     .trim();
 }
+const RECENT_PLAYED_KEY="easyMusic.recentPlayedSongs.v1";
+const RECENT_PLAYED_LIMIT=20;
+function loadRecentPlayedSongs(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(RECENT_PLAYED_KEY)||"[]");
+    return Array.isArray(saved)?saved.filter(item=>item&&/^[A-Za-z0-9_-]{11}$/.test(String(item.id||""))).slice(0,RECENT_PLAYED_LIMIT):[];
+  }catch{return[]}
+}
+let recentPlayedSongs=loadRecentPlayedSongs();
+function rememberPlayedSong(item){
+  if(!item||!/^[A-Za-z0-9_-]{11}$/.test(String(item.id||"")))return;
+  const key=normalizeSongDedupeKey(item.title);
+  recentPlayedSongs=[{id:String(item.id),title:String(item.title||""),key,playedAt:Date.now()},...recentPlayedSongs.filter(old=>old.id!==item.id&&(!key||old.key!==key))].slice(0,RECENT_PLAYED_LIMIT);
+  try{localStorage.setItem(RECENT_PLAYED_KEY,JSON.stringify(recentPlayedSongs))}catch{}
+}
+function isRecentlyPlayed(item){
+  if(!item)return false;
+  const key=normalizeSongDedupeKey(item.title);
+  return recentPlayedSongs.some(old=>old.id===item.id||(key&&old.key===key));
+}
 const DPRK_PROPAGANDA_TITLE_FILTER=/(?:북한|북조선|조선민주주의인민공화국|조선인민군|조선중앙tv|조선중앙텔레비죤|우리민족끼리|내나라|주체사상|우리식\s*사회주의|공화국찬가|김일성|김정일|김정은|수령님|장군님|위대한\s*영도자|인민의\s*어버이|혁명의\s*수도|모란봉악단|보천보전자악단|은하수관현악단|조선의\s*별|조선의\s*힘|사회주의\s*조국|인민의\s*낙원|조국찬가|조선\s*노래|북한\s*노래|북한\s*음악|혁명\s*가요|충성\s*맹세|수령\s*찬양|장군\s*찬양|김정은\s*찬양|김일성\s*찬양|김정일\s*찬양)/i;
 const DPRK_PROPAGANDA_CONTEXT_FILTER=/(?:북한|북조선|조선민주주의인민공화국|조선중앙tv|우리민족끼리|주체사상|김일성|김정일|김정은|수령님|장군님|모란봉악단|보천보전자악단|은하수관현악단)[\s\S]{0,100}(?:찬양|칭송|충성|영도|위대|영광|승리|혁명|선전|찬가|송가|맹세|장군|수령)|(?:찬양|칭송|충성|영도|위대|영광|승리|혁명|선전|찬가|송가|맹세)[\s\S]{0,100}(?:북한|북조선|조선민주주의인민공화국|조선중앙tv|우리민족끼리|주체사상|김일성|김정일|김정은|수령님|장군님)/i;
 function isDprkPropagandaResult(x,title,description){
@@ -1067,23 +1087,25 @@ function isDprkPropagandaResult(x,title,description){
 function isSingleSongResult(x,topicExclusions=[]){
   if (!Array.isArray(topicExclusions)) topicExclusions = [];
   if(!x||x.type!=="video"||!/^[A-Za-z0-9_-]{11}$/.test(x.videoId||""))return false;
-  // Reject obvious unavailable/upcoming/live entries before they reach the playback queue.
   if(x.liveNow===true||x.isUpcoming===true||x.videoIsUnavailable===true||x.isListed===false||x.error)return false;
   if(isKnownUnplayable(x.videoId))return false;
   const title=String(x.title||"");
   if(COMPILATION_TITLE_FILTER.test(title))return false;
   const description=String(x.description||x.descriptionHtml||"")
-    .replace(/<br\s*\/?\s*>/gi,"\n")
+    .replace(/<br\\s*\\/?\\s*>/gi,"\\n")
     .replace(/<[^>]*>/g," ")
     .replace(/&nbsp;/gi," ");
-  const descriptionHead=description.slice(0,3500);
+  const descriptionHead=description.slice(0,5000);
   if(isDprkPropagandaResult(x,title,descriptionHead))return false;
-  if(matchesTopicExclusions(title+"\n"+descriptionHead,topicExclusions))return false;
-  if(/트랙\s*리스트|track\s*list|set\s*list|재생\s*목록|여러\s*곡|수록곡|곡\s*모음|playlist|medley|non[- ]?stop|음악\s*예능|음악\s*토크|토크쇼|방송\s*클립|방송\s*하이라이트|패널|심사위원|출연진|출연자\s*토크|게스트\s*토크|인터뷰|리액션|예능\s*클립|behind\s*the\s*scenes|interview|reaction|talk\s*show|panelists?|highlight|preview|teaser/i.test(descriptionHead))return false;
-  const chapterLines=description.match(/^\s*(?:\d{1,2}:)?\d{1,2}:\d{2}\s+\S+/gm)||[];
+  if(matchesTopicExclusions(title+"\\n"+descriptionHead,topicExclusions))return false;
+  // Accept a single live/broadcast performance, but reject talk/interview formats.
+  const nonSongFormat=/(?:인터뷰|대담|토크쇼|출연자\\s*토크|게스트\\s*토크|리액션|반응\\s*영상|팟캐스트|강연|연설|뉴스\\s*보도|기자회견|비하인드|메이킹\\s*필름|예고편|티저|홍보\\s*영상|광고|질의응답|interview|talk\\s*show|podcast|reaction\\s*(?:video|to)|commentary|lecture|speech|news\\s*report|press\\s*conference|behind\\s*the\\s*scenes|making\\s*of|trailer|teaser|promo(?:tional)?\\s*video|advertisement|Q\\s*&\\s*A|red\\s*carpet|documentary|discussion|panel\\s*discussion)/i;
+  if(nonSongFormat.test(title)||nonSongFormat.test(descriptionHead))return false;
+  // A track-list, multi-song chapter list, or compilation is not a one-song result.
+  if(/트랙\\s*리스트|track\\s*list|set\\s*list|재생\\s*목록|여러\\s*곡|수록곡|곡\\s*모음|노래\\s*모음|playlist|medley|non[- ]?stop|compilation|full\\s*album|greatest\\s*hits|song\\s*collection|music\\s*collection/i.test(descriptionHead))return false;
+  const chapterLines=description.match(/^\\s*(?:\\d{1,2}:)?\\d{1,2}:\\d{2}\\s+\\S+/gm)||[];
   if(chapterLines.length>=2)return false;
   const seconds=Number(x.lengthSeconds);
-  // Keep individual tracks only: reject short clips and any known video longer than 7 minutes.
   if(seconds>0&&(seconds<60||seconds>7*60))return false;
   return true;
 }
@@ -1722,7 +1744,10 @@ async function runSongSearch(){
   const button=$("openSongSearch");button.disabled=true;
   $("songSearchResults").replaceChildren();
   $("songSearchStatus").textContent="노래 검색 중입니다. 잠시 기다려 주세요.";
-  songSearchResults=[];const seenIds=new Set(),seenTitles=new Set(),errors=[];
+  songSearchResults=[];
+  const seenIds=new Set([...youtubeQueue.map(item=>item.id),...recentPlayedSongs.map(item=>item.id)]);
+  const seenTitles=new Set([...youtubeQueue.map(item=>item.title),...recentPlayedSongs.map(item=>item.title)].map(normalizeSongDedupeKey).filter(Boolean));
+  const errors=[];
   let successfulPages=0;
   recordDiagnosticLog("INFO","노래 검색 시작","검색어="+query+", 검색 서버 수="+SEARCH_INSTANCES.length);
   try{
@@ -1736,7 +1761,7 @@ async function runSongSearch(){
           const data=await response.json();if(!Array.isArray(data))throw new Error("검색 응답 형식 오류");
           for(const item of data.filter(item=>isSingleSongResult(item, []))){
             const key=normalizeSongDedupeKey(item.title);
-            if(seenIds.has(item.videoId)||(key&&seenTitles.has(key)))continue;
+            if(seenIds.has(item.videoId)||(key&&seenTitles.has(key))||isRecentlyPlayed({id:item.videoId,title:item.title}))continue;
             seenIds.add(item.videoId);if(key)seenTitles.add(key);
             songSearchResults.push({id:item.videoId,title:item.title||"제목 없는 음악",durationSeconds:Number(item.lengthSeconds)||0});
             if(songSearchResults.length>=40)break;
