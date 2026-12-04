@@ -1938,7 +1938,8 @@ async function addSearchResults(mode="selected"){
   if(fresh.length)closeSongSearch();
 }
 function addSelectedSearchResults(){addSearchResults("selected")}
-$("copyDiagnosticLog")?.addEventListener("click", () => copyDiagnosticLog());\n$("uploadDiagnosticLog")?.addEventListener("click", uploadDiagnosticLog);
+$("copyDiagnosticLog")?.addEventListener("click", () => copyDiagnosticLog());
+$("uploadDiagnosticLog")?.addEventListener("click", uploadDiagnosticLog);
 $("copySongSearchDiagnosticLog")?.addEventListener("click", () => copyDiagnosticLog("songSearchDiagnosticCopyStatus"));
 $("copyWinampLog")?.addEventListener("click", async () => {
   const status = $("winampCopyStatus");
