@@ -18,7 +18,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 2.06",
+    "앱 버전: 2.07",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "M3U/M3U8 자동 갱신: true",
@@ -1870,6 +1870,11 @@ async function pollWinampStatus(){
       lastWinampPositionSeconds=Math.max(0,Number(status.positionSeconds)||0);
       lastWinampPlaying=playing;
       if(playerIsPlaying!==playing){playerIsPlaying=playing;syncPlayToggle()}
+      const remaining=youtubeQueue.length-currentQueueIndex-1;
+      if(activePlaylistPresetId&&remaining<=5&&!queueRefillPromise&&Date.now()-lastQueueRefillAttemptAt>20000){
+        recordDiagnosticLog("INFO","Winamp 재생목록 자동 보충 감시","현재 인덱스="+currentQueueIndex+", 남은 곡="+remaining);
+        void refillPresetQueue(true);
+      }
     }
   }catch(error){}finally{winampStatusChecking=false}
 }
