@@ -16,6 +16,10 @@ public static class EasyMusicWinampNative {
     public static extern IntPtr SendMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll", EntryPoint = "PostMessageW", CharSet = CharSet.Unicode, SetLastError = true)]
     public static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern IntPtr GlobalAlloc(uint uFlags, UIntPtr dwBytes);
     [DllImport("kernel32.dll", SetLastError = true)]
@@ -31,6 +35,10 @@ public static class EasyMusicWinampNative {
 
     public static int DropFiles(IntPtr hwnd, string[] paths) {
         if (hwnd == IntPtr.Zero || paths == null || paths.Length == 0) return 87;
+        RECT rect;
+        if (!GetWindowRect(hwnd, out rect)) return Marshal.GetLastWin32Error();
+        int dropX = rect.Left + Math.Max(8, (rect.Right - rect.Left) / 2);
+        int dropY = rect.Bottom - 8;
         byte[] pathBytes = Encoding.Unicode.GetBytes(string.Join("\0", paths) + "\0\0");
         int totalSize = 20 + pathBytes.Length;
         IntPtr hGlobal = GlobalAlloc(0x0042, new UIntPtr((uint)totalSize));
@@ -46,6 +54,9 @@ public static class EasyMusicWinampNative {
         }
         try {
             Marshal.WriteInt32(ptr, 0, 20);
+            Marshal.WriteInt32(ptr, 4, dropX);
+            Marshal.WriteInt32(ptr, 8, dropY);
+            Marshal.WriteInt32(ptr, 12, 1);
             Marshal.WriteInt32(ptr, 16, 1);
             Marshal.Copy(pathBytes, 0, IntPtr.Add(ptr, 20), pathBytes.Length);
         } finally {
@@ -94,6 +105,12 @@ function Ensure-WinampWindow {
     if ($w -ne [IntPtr]::Zero) { return $w }
   }
   throw 'Winamp timeout.'
+}
+
+function Find-WinampPlaylistEditor {
+  $pe = [EasyMusicWinampNative]::FindWindow('Winamp PE', $null)
+  if ($pe -eq [IntPtr]::Zero) { $pe = [EasyMusicWinampNative]::FindWindow('Winamp Playlist Editor', $null) }
+  return $pe
 }
 
 function Wait-WinampPlaylistCount([IntPtr]$Window, [int]$Expected, [int]$TimeoutMs = 4500) {
@@ -161,16 +178,26 @@ if ($action -eq 'sync') {
    foreach ($audioPath in $audioPaths) {
      if ($audioPath -match '^https?://' -or -not (Test-Path -LiteralPath $audioPath -PathType Leaf)) { throw "M3U entry is not a saved local audio file: $audioPath" }
    }
-   Add-BridgeLog "실행 중인 플레이어 창에 저장된 MP3 파일 추가: before=$beforeCount, expected=$expectedCount"
-   Send-WinampDropFiles $window $audioPaths
-   $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $expectedCount) 8000
-   if ($afterCount -ne ($beforeCount + $expectedCount)) {
-     Add-BridgeLog "로컬 MP3 추가 검증 실패: before=$beforeCount, expected=$expectedCount, after=$afterCount"
-     [ordered]@{ ok = $false; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; error = 'WM_DROPFILES append mismatch'; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+   $playlistEditor = Find-WinampPlaylistEditor
+   if ($playlistEditor -eq [IntPtr]::Zero) {
+     Add-BridgeLog "안전 중단: Playlist Editor 창을 찾지 못해 메인 창 드롭을 생략했습니다."
+     [ordered]@{ ok = $false; count = 0; beforeCount = $beforeCount; afterCount = $beforeCount; error = 'WACUP Playlist Editor 창을 열고 다시 시도해 주세요. 기존 재생목록 보호를 위해 추가를 중단했습니다.'; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
      exit 0
    }
-   Add-BridgeLog "실행 중인 플레이어 MP3 목록 추가 및 검증 성공: before=$beforeCount, added=$expectedCount, after=$afterCount"
-   [ordered]@{ ok = $true; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+   $beforeIndex = [EasyMusicWinampNative]::Ipc($window, 0, 125)
+   $beforeState = [EasyMusicWinampNative]::Ipc($window, 0, 104)
+   Add-BridgeLog "Playlist Editor 하단에 MP3 추가: before=$beforeCount, expected=$expectedCount, index=$beforeIndex, state=$beforeState"
+   Send-WinampDropFiles $playlistEditor $audioPaths
+   $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $expectedCount) 8000
+   $afterIndex = [EasyMusicWinampNative]::Ipc($window, 0, 125)
+   $afterState = [EasyMusicWinampNative]::Ipc($window, 0, 104)
+   if ($afterCount -ne ($beforeCount + $expectedCount)) {
+     Add-BridgeLog "Playlist Editor 추가 검증 실패: before=$beforeCount, expected=$expectedCount, after=$afterCount"
+     [ordered]@{ ok = $false; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; error = 'Playlist Editor append count mismatch'; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+     exit 0
+   }
+   Add-BridgeLog "Playlist Editor 하단 추가 검증 성공: before=$beforeCount, added=$expectedCount, after=$afterCount, index=$afterIndex, state=$afterState"
+   [ordered]@{ ok = $true; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; beforeIndex = $beforeIndex; afterIndex = $afterIndex; beforeState = $beforeState; afterState = $afterState; playbackPreserved = ($afterIndex -eq $beforeIndex -and $afterState -eq $beforeState); logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
  } elseif ($action -eq 'open-playlist') {
   $playlistPath = [string]$data.path
   if (-not $playlistPath -or -not (Test-Path -LiteralPath $playlistPath)) { throw 'M3U not found' }
