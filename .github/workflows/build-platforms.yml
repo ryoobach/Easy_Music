@@ -1,4 +1,4 @@
-name: Easy Music Windows x64 only # v2.08 build
+name: Easy Music Windows x64 only # v2.09 build
 on:
   push:
     branches: [main]
@@ -69,6 +69,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'package.json JSON validation failed.' }
           if (!(Test-Path electron/winamp-ipc.ps1)) { throw 'Winamp IPC bridge is missing.' }
           $null = [scriptblock]::Create((Get-Content electron/winamp-ipc.ps1 -Raw))
+          if (!(Test-Path node_modules/ffmpeg-static/ffmpeg.exe)) { throw 'ffmpeg-static executable is missing after npm install.' }
           npm run desktop:prepare
           if ($LASTEXITCODE -ne 0) { throw 'Desktop asset preparation failed.' }
       - name: Package Windows x64 application
@@ -78,27 +79,29 @@ jobs:
         run: |
           $source = Get-ChildItem release -Filter '*win*.zip' | Select-Object -First 1
           if (-not $source) { throw 'Windows x64 ZIP was not generated.' }
-          Copy-Item $source.FullName Easy_Music_Windows_x64_v2.08.zip
+          Copy-Item $source.FullName Easy_Music_Windows_x64_v2.09.zip
       - name: Verify external Winamp bridge resource
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path Easy_Music_Windows_x64_v2.08.zip).Path)
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path Easy_Music_Windows_x64_v2.09.zip).Path)
           try {
             $bridge = $archive.Entries | Where-Object { $_.FullName.Replace('\\','/').EndsWith('resources/winamp-ipc.ps1') } | Select-Object -First 1
             if (-not $bridge) { throw 'Packaged Winamp bridge resource is missing outside app.asar.' }
             $ytDlp = $archive.Entries | Where-Object { $_.FullName.Replace('\\','/').EndsWith('resources/yt-dlp.exe') } | Select-Object -First 1
             if (-not $ytDlp -or $ytDlp.Length -lt 10000000) { throw 'Packaged yt-dlp.exe resource is missing or unexpectedly small.' }
+            $ffmpeg = $archive.Entries | Where-Object { $_.FullName.Replace('\\','/').EndsWith('resources/ffmpeg.exe') } | Select-Object -First 1
+            if (-not $ffmpeg -or $ffmpeg.Length -lt 10000000) { throw 'Packaged ffmpeg.exe resource is missing or unexpectedly small.' }
           } finally { $archive.Dispose() }
       - name: Create SHA-256 checksum
         shell: pwsh
         run: |
-          $hash = (Get-FileHash Easy_Music_Windows_x64_v2.08.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'Easy_Music_Windows_x64_v2.08.zip.sha256'), "$hash  Easy_Music_Windows_x64_v2.08.zip`n", [System.Text.Encoding]::ASCII)
+          $hash = (Get-FileHash Easy_Music_Windows_x64_v2.09.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'Easy_Music_Windows_x64_v2.09.zip.sha256'), "$hash  Easy_Music_Windows_x64_v2.09.zip`n", [System.Text.Encoding]::ASCII)
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_Windows_x64_v2.08
+          name: Easy_Music_Windows_x64_v2.09
           path: |
-            Easy_Music_Windows_x64_v2.08.zip
-            Easy_Music_Windows_x64_v2.08.zip.sha256
+            Easy_Music_Windows_x64_v2.09.zip
+            Easy_Music_Windows_x64_v2.09.zip.sha256
           if-no-files-found: error

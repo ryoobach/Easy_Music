@@ -154,20 +154,22 @@ if ($action -eq 'sync') {
    if (-not $playlistPath -or -not (Test-Path -LiteralPath $playlistPath)) { throw 'M3U not found' }
    $expectedCount = [Math]::Max(0, [int]$data.expectedCount)
    $beforeCount = [EasyMusicWinampNative]::Ipc($window, 0, 124)
-   # Send actual CDN URLs directly to the already-running player window.
-   # This avoids launching a second process with the /ADD command-line switch.
+   # Send only verified local MP3 paths to the already-running player.
    $playlistLines = [System.IO.File]::ReadAllLines($playlistPath, [System.Text.Encoding]::UTF8)
-   $urls = @($playlistLines | ForEach-Object { [string]$_ } | Where-Object { $_ -and $_ -notmatch '^\s*#' })
-   if ($urls.Count -ne $expectedCount) { throw "M3U entry count mismatch: expected=$expectedCount, actual=$($urls.Count)" }
-   Add-BridgeLog "실행 중인 플레이어 창에 CDN 주소 직접 추가: before=$beforeCount, expected=$expectedCount"
-   Send-WinampDropFiles $window $urls
+   $audioPaths = @($playlistLines | ForEach-Object { [string]$_ } | Where-Object { $_ -and $_ -notmatch '^\s*#' })
+   if ($audioPaths.Count -ne $expectedCount) { throw "M3U entry count mismatch: expected=$expectedCount, actual=$($audioPaths.Count)" }
+   foreach ($audioPath in $audioPaths) {
+     if ($audioPath -match '^https?://' -or -not (Test-Path -LiteralPath $audioPath -PathType Leaf)) { throw "M3U entry is not a saved local audio file: $audioPath" }
+   }
+   Add-BridgeLog "실행 중인 플레이어 창에 저장된 MP3 파일 추가: before=$beforeCount, expected=$expectedCount"
+   Send-WinampDropFiles $window $audioPaths
    $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $expectedCount) 8000
    if ($afterCount -ne ($beforeCount + $expectedCount)) {
-     Add-BridgeLog "직접 주소 추가 검증 실패: before=$beforeCount, expected=$expectedCount, after=$afterCount"
+     Add-BridgeLog "로컬 MP3 추가 검증 실패: before=$beforeCount, expected=$expectedCount, after=$afterCount"
      [ordered]@{ ok = $false; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; error = 'WM_DROPFILES append mismatch'; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
      exit 0
    }
-   Add-BridgeLog "실행 중인 플레이어 목록 추가 및 검증 성공: before=$beforeCount, added=$expectedCount, after=$afterCount"
+   Add-BridgeLog "실행 중인 플레이어 MP3 목록 추가 및 검증 성공: before=$beforeCount, added=$expectedCount, after=$afterCount"
    [ordered]@{ ok = $true; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
  } elseif ($action -eq 'open-playlist') {
   $playlistPath = [string]$data.path

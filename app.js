@@ -18,7 +18,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 2.08",
+    "앱 버전: 2.09",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "M3U/M3U8 자동 갱신: true",
@@ -122,7 +122,7 @@ async function writeWinampPlaylistFile(allowEmpty = false, reason = "목록 변�
   const native = window.easyMusicNative;
   if (!native?.winampWritePlaylist) return { ok: false, skipped: true };
   const allItems = winampQueueItems();
-  const items = allItems.slice(0, Math.min(allItems.length, Math.max(2, currentQueueIndex + 2)));
+  const items = allItems;
   const sequence = ++winampPlaylistWriteSequence;
   const source = activePlaylistPresetId ? "클립 " + activePlaylistPresetId : "일반 재생목록";
   recordDiagnosticLog("INFO", "M3U 갱신 예약", "이유=" + reason + ", 원본=" + source + ", 클립 큐=" + youtubeQueue.length + "곡, 전달=" + items.length + "곡");
@@ -198,10 +198,9 @@ async function setWinampOutput(enabled) {
     const youtubePosition = currentQueueIndex >= 0
       ? Math.max(0, Number(nativeAudioPlayer?.currentTime ?? youtubePlayer?.getCurrentTime?.()) || 0) : 0;
     const wasYoutubePlaying = Boolean(playerIsPlaying || (nativeAudioPlayer && !nativeAudioPlayer.paused) || youtubePlayer?.getPlayerState?.() === 1);
-    // Send only the current track and one successor first. Further tracks are
-    // resolved and appended as Winamp advances, instead of blocking on the full queue.
+    // Winamp receives the complete queue only after every item is saved as MP3.
     const outgoingItems = winampQueueItems();
-    recordDiagnosticLog("INFO", "Winamp 연결 및 재생목록 전송 시작", "전체 대기곡=" + outgoingItems.length + ", 최초 전달은 현재곡+다음곡, 시작 인덱스=" + startIndex + ", 재생 위치=" + youtubePosition.toFixed(1) + "초");
+    recordDiagnosticLog("INFO", "Winamp 연결 및 재생목록 전송 시작", "전체 대기곡=" + outgoingItems.length + ", 전체 MP3 저장 후 한 번에 전달, 시작 인덱스=" + startIndex + ", 재생 위치=" + youtubePosition.toFixed(1) + "초");
     const result = await native.winampSync({
       items: outgoingItems, currentIndex: startIndex, force: true,
       playCurrent: startIndex >= 0, seekSeconds: youtubePosition

@@ -143,29 +143,91 @@ function writePlaylistFileAtomic(filePath, content) {
   fs.writeFileSync(tempPath, content, 'utf8');
   fs.renameSync(tempPath, filePath);
 }
-async function buildWinampPlaylist(items) {
-  const valid = (Array.isArray(items) ? items : []).slice(0, 500)
-    .filter(item => /^[A-Za-z0-9_-]{11}$/.test(String(item?.id || '')));
-  const lines = ['#EXTM3U', '#EXTENC:UTF-8'];
-  const failed = [];
-  const prepared = [];
-  for (const item of valid) {
-    const id = String(item.id);
-    const title = String(item.title || 'YouTube 음악').replace(/[\\r\\n\\0]/g, ' ').slice(0, 240);
-    const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
+const mp3PreparationPromises = new Map();
+function winampAudioCacheDirectory() { return path.join(app.getPath('userData'), 'music-cache'); }
+function ffmpegExecutablePath() {
+  const executable = app.isPackaged ? path.join(process.resourcesPath, 'ffmpeg.exe') : require('ffmpeg-static');
+  if (!executable || !fs.existsSync(executable)) throw new Error('MP3 변환용 ffmpeg.exe를 찾을 수 없습니다.');
+  return executable;
+}
+async function prepareWinampMp3(item) {
+  const id = String(item?.id || '');
+  if (!/^[A-Za-z0-9_-]{11}$/.test(id)) throw new Error('잘못된 YouTube 영상 ID입니다.');
+  const directory = winampAudioCacheDirectory(), finalPath = path.join(directory, id + '.mp3');
+  fs.mkdirSync(directory, { recursive: true });
+  try { const stat = fs.statSync(finalPath); if (stat.isFile() && stat.size >= 48 * 1024) { appendWinampDiagnostic('저장된 MP3 캐시 재사용: id=' + id + ', bytes=' + stat.size); return finalPath; } } catch {}
+  if (mp3PreparationPromises.has(id)) return mp3PreparationPromises.get(id);
+  const task = (async () => {
+    const ytdlp = ytDlpExecutablePath();
+    if (!fs.existsSync(ytdlp)) throw new Error('yt-dlp 실행 파일을 찾을 수 없습니다.');
+    const ffmpeg = ffmpegExecutablePath();
+    const work = path.join(directory, '.work-' + id + '-' + process.pid + '-' + Date.now());
+    fs.mkdirSync(work, { recursive: true });
     try {
-      // Winamp/WACUP must receive YouTube's real CDN audio URL, never Easy Music's local proxy URL.
-      const streamUrl = requireDirectCdnAudioUrl(await resolveYoutubeAudioUrl(id));
-      lines.push('#EXTINF:' + duration + ',' + title, streamUrl);
-      prepared.push({ id, url: streamUrl, title, length: duration });
-      appendWinampDiagnostic('Winamp 실제 YouTube 오디오 주소 준비 완료: id=' + id + ', 형식=M4A/AAC 우선');
-    } catch (error) {
-      failed.push({ id, title, error: String(error.message || error) });
-      appendWinampDiagnostic('Winamp 실제 오디오 주소 추출 실패: id=' + id + ', ' + String(error.message || error));
-    }
+      appendWinampDiagnostic('MP3 다운로드/변환 시작: id=' + id);
+      await execFileAsync(ytdlp, [
+        '--no-warnings','--no-playlist','--no-progress','--no-part','--force-overwrites',
+        '--format','bestaudio[ext=m4a]/bestaudio','--extract-audio','--audio-format','mp3','--audio-quality','0',
+        '--ffmpeg-location',ffmpeg,'--output',path.join(work,id+'.%(ext)s'),
+        'https://www.youtube.com/watch?v='+encodeURIComponent(id)
+      ], { windowsHide:true, timeout:12*60*1000, maxBuffer:2*1024*1024, encoding:'utf8' });
+      const generated=fs.readdirSync(work).map(name=>path.join(work,name)).find(file=>file.toLowerCase().endsWith('.mp3')&&fs.statSync(file).isFile());
+      if(!generated)throw new Error('yt-dlp/ffmpeg가 MP3 파일을 만들지 못했습니다.');
+      const stat=fs.statSync(generated);
+      if(stat.size<48*1024)throw new Error('변환된 MP3 파일 크기가 비정상적으로 작습니다: '+stat.size);
+      if(fs.existsSync(finalPath))fs.unlinkSync(finalPath);
+      fs.renameSync(generated,finalPath);
+      appendWinampDiagnostic('MP3 저장 완료: id='+id+', bytes='+stat.size+', path='+finalPath);
+      return finalPath;
+    } catch(error) { appendWinampDiagnostic('MP3 다운로드/변환 실패: id='+id+', '+String(error.message||error)); throw error; }
+    finally { try{fs.rmSync(work,{recursive:true,force:true})}catch{} }
+  })();
+  mp3PreparationPromises.set(id,task);
+  try{return await task}finally{mp3PreparationPromises.delete(id)}
+}
+async function mapWithConcurrency(items, concurrency, worker) {
+  const results=new Array(items.length);let cursor=0;
+  await Promise.all(Array.from({length:Math.min(concurrency,items.length)},async()=>{
+    while(true){const index=cursor++;if(index>=items.length)return;results[index]=await worker(items[index],index)}
+  }));
+  return results;
+}
+function pruneWinampAudioCache(protectedIds=[]) {
+  const directory=winampAudioCacheDirectory();if(!fs.existsSync(directory))return;
+  const protectedSet=new Set(protectedIds.map(String));
+  const files=fs.readdirSync(directory).filter(name=>/^[A-Za-z0-9_-]{11}\.mp3$/i.test(name)).map(name=>{
+    const filePath=path.join(directory,name),stat=fs.statSync(filePath);
+    return{id:path.basename(name,'.mp3'),path:filePath,size:stat.size,mtimeMs:stat.mtimeMs};
+  }).sort((a,b)=>a.mtimeMs-b.mtimeMs);
+  let count=files.length,bytes=files.reduce((sum,file)=>sum+file.size,0);
+  for(const file of files){
+    if(count<=100&&bytes<=500*1024*1024)break;
+    if(protectedSet.has(file.id))continue;
+    try{fs.unlinkSync(file.path);count--;bytes-=file.size;appendWinampDiagnostic('비활성 MP3 캐시 정리: id='+file.id+', bytes='+file.size)}
+    catch(error){appendWinampDiagnostic('MP3 캐시 정리 실패: id='+file.id+', '+String(error.message||error))}
   }
-  const content = '\uFEFF' + lines.join('\r\n') + '\r\n';
-  return { content, count: prepared.length, fallbackCount: 0, failed, prepared, requestedCount: valid.length, filePath: winampPlaylistPath(), filePath8: winampPlaylist8Path(), wacupFilePath: wacupPlaylistPath(), wacupFilePath8: wacupPlaylist8Path() };
+  appendWinampDiagnostic('MP3 캐시 현황: 곡='+count+', 용량='+bytes+', 보호된 현재 재생목록='+protectedSet.size);
+}
+async function buildWinampPlaylist(items) {
+  const unique=new Map();
+  for(const item of (Array.isArray(items)?items:[]).slice(0,500)){
+    const id=String(item?.id||'');if(/^[A-Za-z0-9_-]{11}$/.test(id)&&!unique.has(id))unique.set(id,item);
+  }
+  const valid=[...unique.values()],failed=[],prepared=[];
+  const results=await mapWithConcurrency(valid,4,async item=>{
+    const id=String(item.id),title=String(item.title||'YouTube 음악').replace(/[\r\n\0]/g,' ').slice(0,240);
+    const duration=Number(item.durationSeconds)>0?Math.max(1,Math.min(86400,Math.round(Number(item.durationSeconds)))):-1;
+    try{return{ok:true,id,title,duration,filePath:await prepareWinampMp3(item)}}
+    catch(error){return{ok:false,id,title,error:String(error.message||error)}}
+  });
+  const lines=['#EXTM3U','#EXTENC:UTF-8'];
+  for(const result of results){
+    if(!result?.ok){failed.push({id:result.id,title:result.title,error:result.error});continue}
+    lines.push('#EXTINF:'+result.duration+','+result.title,result.filePath);
+    prepared.push({id:result.id,path:result.filePath,title:result.title,length:result.duration});
+  }
+  const content='\uFEFF'+lines.join('\r\n')+'\r\n';
+  return{content,count:prepared.length,fallbackCount:0,failed,prepared,requestedCount:valid.length,filePath:winampPlaylistPath(),filePath8:winampPlaylist8Path(),wacupFilePath:wacupPlaylistPath(),wacupFilePath8:wacupPlaylist8Path()};
 }
 function writeWinampPlaylistFiles(playlist, allowEmpty = false) {
   const targets = [
@@ -220,11 +282,8 @@ ipcMain.on('winamp:drag-playlist-sync', (event, payload = {}) => {
     for (const item of items) {
       const id = String(item?.id || '');
       if (!/^[A-Za-z0-9_-]{11}$/.test(id)) continue;
-      const cached = ytDlpAudioUrlCache.get(id);
-      if (!cached || cached.expiresAt <= Date.now()) {
-        throw new Error('실제 YouTube CDN 주소가 아직 준비되지 않았습니다. 먼저 Winamp 연결로 주소를 준비한 뒤 드래그해 주세요.');
-      }
-      const dragSource = requireDirectCdnAudioUrl(cached.url);
+      const dragSource = path.join(winampAudioCacheDirectory(), id + '.mp3');
+      if (!fs.existsSync(dragSource)) throw new Error('저장된 MP3가 아직 없습니다. 먼저 Winamp 연결 또는 PL 추가를 실행해 주세요.');
       const title = String(item.title || 'YouTube 음악').replace(/[\r\n\0]/g, ' ').slice(0, 240);
       const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
       entries.push('#EXTINF:' + duration + ',' + title, dragSource);
@@ -403,7 +462,8 @@ async function appendWinampQueueInBackground(sourceItems, startAt) {
 ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
   const sourceItems = Array.isArray(payload.items) ? payload.items.slice(0, 500) : [];
   const currentIndex = Number.isInteger(payload.currentIndex) ? Math.max(0, payload.currentIndex) : 0;
-  const targetCount = Math.min(sourceItems.length, Math.max(2, currentIndex + 2));
+  // Prepare the complete current queue as saved MP3 files before loading it.
+  const targetCount = sourceItems.length;
   const items = sourceItems.slice(0, targetCount).filter(item => /^[A-Za-z0-9_-]{11}$/.test(String(item?.id || '')));
   const ids = items.map(item => String(item.id));
   const liveStatus = await runWinampBridge({ action: 'status' });
@@ -452,6 +512,7 @@ ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
   if (!result?.ok) return result;
   winampQueueIds = replace ? ids : [...winampQueueIds, ...additions.map(item => String(item.id))];
   winampQueueInitialized = true;
+  if (replace) pruneWinampAudioCache(ids);
   appendWinampDiagnostic('Winamp 점진 전달 완료: 현재 인덱스=' + currentIndex + ', 전체 대기=' +
     sourceItems.length + '곡, 전달 완료=' + winampQueueIds.length + '곡, 이번 전달=' + playlist.count + '곡');
   if (sourceItems.length > winampQueueIds.length) {

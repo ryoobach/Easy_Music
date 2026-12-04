@@ -1742,3 +1742,14 @@
 - 앱 정보창 버전 2.08 / 개발일 2026.12.04, package.json 2.8.0, Windows ZIP 및 artifact 이름 2.08로 통일한다.
 - 검증: Node 구문 검사, Windows PowerShell 5.1 Winamp 브리지 검사, Windows x64 ZIP 패키징, yt-dlp 리소스 포함 검사, SHA-256 생성 및 GitHub Actions artifact 업로드.
 - 한계: 정적 빌드 검증만으로 실제 창 가림 상황에서의 재생 지속까지 확정하지 않는다. 사용자가 v2.08에서 Easy Music 창을 브라우저 창 안에 완전히 가린 상태로 재생을 재시험해야 한다.
+
+
+## 2026-12-04 — v2.09 Winamp 전체 목록 및 로컬 MP3 저장 방식 복원
+- 사용자 실기기 피드백: Easy Music 내부 클립에는 12곡이 준비되지만 Winamp/WACUP 재생목록에는 계속 두 곡만 표시됨.
+- 원인 확인: v2.08 소스의 `app.js` M3U 생성 함수가 목록을 현재 곡+다음 곡으로 최대 두 곡까지 잘랐고, `electron/main.cjs`의 Winamp 동기화도 `Math.max(2, currentIndex + 2)`로 초기 전달을 두 곡으로 제한했다. 나머지 곡은 백그라운드 URL 추가 성공에 의존했다.
+- Winamp/WACUP에는 YouTube CDN 주소를 전달하지 않는다. yt-dlp로 음원을 내려받고 ffmpeg로 MP3 변환한 뒤 Easy Music 관리 저장소(`userData/music-cache`)에 보관한다. M3U/M3U8에는 저장 완료된 MP3의 로컬 파일 경로만 기록한다.
+- 초기 연결 시 현재 큐 전체를 MP3로 준비한 다음 하나의 재생목록으로 Winamp/WACUP에 전달한다. M3U/M3U8 기록 항목 수와 플레이어 실제 목록 수를 비교 검증한다. 이후 새 곡은 로컬 MP3 저장 완료 후 실행 중 플레이어 목록 끝에 추가하고 전후 곡 수를 확인한다.
+- MP3 준비는 최대 4개 동시 작업으로 처리하며, 정상 캐시 파일은 재사용한다. 현재 재생목록은 보호하고 교체 목록이 플레이어에 반영된 뒤에만 비활성 캐시를 정리한다. 캐시 목표는 최대 100곡/500MB이며 현재 재생목록 파일은 삭제하지 않는다.
+- ffmpeg-static 5.2.0을 빌드 의존성으로 추가하고 Windows 패키지의 외부 리소스 `ffmpeg.exe` 포함 여부를 빌드에서 검증한다.
+- 앱 표시 버전 2.09, package.json 2.9.0, Windows ZIP/artifact 이름 2.09로 통일한다.
+- 검증: Node 구문 검사, Windows PowerShell 5.1 브리지 검사, yt-dlp/ffmpeg 실행 파일 패키징 확인, Windows x64 ZIP, SHA-256 및 artifact 업로드를 수행한다. 실제 다운로드/MP3 변환 및 Winamp/WACUP 실기기 동작은 사용자 PC에서 확인해야 한다.
