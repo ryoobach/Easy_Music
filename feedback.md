@@ -1905,3 +1905,23 @@
 - 다음 수정/검증에서는 Easy Music 목록 갱신 이벤트가 자동 공급 큐에 반영되는지, 새 곡의 MP3 준비 완료 후 실행 중인 WinAmp/WACUP의 현재 PL 끝에 실시간 append되는지, 플레이어의 현재 곡이 마지막 항목에 도달하기 전에 보충이 완료되는지 각각 확인한다.
 - WinAmp/WACUP을 종료하거나 재실행하지 않고도 새 항목이 PL에 나타나야 한다. 기존 목록·순서·현재 재생 곡·재생 위치는 유지해야 한다.
 - 진단 로그에는 목록 갱신 감지 시각, 갱신 전후 Easy Music 큐 길이, 자동 보충 작업 시작/완료/실패, MP3 준비 결과, 플레이어 연결 상태, append 요청 및 전후 PL 항목 수, 마지막 곡 도달 시점과 보충 상태를 기록한다. 동일한 실패가 발생했을 때 원인을 로그로 구분할 수 있어야 한다.
+
+## 2026-12-05 — v2.17 실시간 WinAmp 자동 공급 및 진단 로그 전송 개선
+### 코드 조사로 확인한 문제
+- 자동 보충은 Easy Music의 `syncWinampQueueAfterChange`에서 별도 append 경로를 호출하고 있었고, Windows 브리지는 WinAmp Playlist Editor 창에 `WM_DROPFILES`를 보내는 방식이었다.
+- WinAmp SDK에는 `IPC_ENQUEUEFILE`(100)을 `WM_COPYDATA`로 메인 플레이어 창에 전달해 파일 또는 M3U를 기존 재생목록에 append하는 공식 인터페이스가 있다. 이 방식은 기존 목록을 비우거나 현재 재생 상태를 바꾸지 않는 append 전용 동작이다.
+- 추가로 Easy Music 내부 큐에는 새 곡이 들어왔지만 플레이어 전달에 실패한 곡을 별도로 기억하거나 다시 보내는 추적이 부족했다. 이 때문에 Easy Music 큐의 남은 곡 수만 보고 있으면 WinAmp PL의 실제 누락을 놓칠 수 있었다.
+### v2.17 변경
+- 기존 Playlist Editor 대상 `WM_DROPFILES` append를 WinAmp SDK `IPC_ENQUEUEFILE` + `WM_COPYDATA`로 교체한다. 검증 대상은 M3U 내 실제 MP3 파일 경로와 추가 전후 PL 항목 수다.
+- append 전후 현재 곡 인덱스와 재생 상태를 기록한다. 자동 보충이 끝곡 도달 후 정지된 시점에 도착한 경우에만 새로 추가된 첫 곡부터 자동 재개한다. 일시정지 상태는 자동으로 해제하지 않는다.
+- 렌더러에서 WinAmp 전달 완료 영상 ID를 추적하고, Easy Music 큐에 있으나 WinAmp에 전달되지 않은 곡이 감지되면 5초 간격으로 append 재시도한다. 중복 전달을 방지한다.
+- 최초 연결 및 일반 동기화 성공 시 전달 이력을 갱신하고, 자동 append 성공 시 해당 곡 ID를 완료 이력에 반영한다.
+- '로그 자동 전송' 버튼을 추가했다. 화면 로그와 WinAmp/WACUP·MP3 공급 로그를 합쳐 `logs/YYYY/MM/DD/` 아래에 시간별 파일로 저장한다.
+- GitHub 토큰은 최초 1회 입력 후 Electron `safeStorage`로 암호화해 PC에 보관한다. 업로드 전 토큰/Bearer 인증정보, 이메일 및 알려진 Windows 프로필·앱 데이터 경로를 마스킹한다.
+- 공개 저장소의 로그는 누구나 볼 수 있으므로 업로드 보고서에 비밀번호, 인증 토큰, 이메일, 개인 경로를 남기지 않도록 한다. 토큰은 저장소 파일이나 로그에 기록하지 않는다.
+- 앱 표시 버전, package.json, Windows x64 ZIP 및 SHA-256 artifact 이름을 2.17로 맞춘다.
+### 검증 및 미완료 사항
+- GitHub Actions에서 Node 구문 검사, Windows PowerShell 5.1 브리지 구문 검사, Windows x64 패키징, ZIP 리소스 확인, SHA-256 및 artifact 업로드를 검증한다.
+- 빌드 성공만으로 WinAmp/WACUP 실시간 append 성공을 단정하지 않는다. 사용자 PC에서 재시작 없이 PL 항목 수 증가, 기존 목록/현재 재생 위치 보존, 새 곡 연속 재생, 끝곡 도달 후 자동 보충을 확인해야 한다.
+- GitHub 로그 업로드는 실제 Windows 앱에서 토큰 권한과 네트워크를 이용한 전송 확인이 필요하다. 최초 토큰 입력은 저장소 `ryoobach/Easy_Music`에 Contents: Read and write 권한만 부여한 Fine-grained token을 사용한다.
+- 이번 2.17은 검증 대기 버전이다. 빌드 실패 시 성공 빌드 버전 규칙에 따라 버전을 올린 것으로 계산하지 않는다.
