@@ -1831,3 +1831,18 @@
 - Easy Save의 텍스트 링크 드롭 대신 YouTube URL이 담긴 Windows .url Internet Shortcut 파일을 네이티브 파일 드래그로 전달. Easy Save v2.4.0에서 해당 파일을 읽어 추출 대기열에 등록.
 - 기존 WACUP용 MP3 드래그와 PL 동작은 유지.
 - 검증: Node/PowerShell 구문 검사, Windows ZIP 패키징, yt-dlp/ffmpeg 리소스, SHA-256 및 artifact 업로드. 실기기 드롭/변환 및 중복 방지는 설치 후 확인 필요.
+
+
+## 2026-12-04 — v2.15 자동 보충곡을 WACUP 기존 PL에 직접 추가
+### 사용자 실기기 피드백 및 원인
+- 자동 보충 시 Easy Music 목록에는 새 곡 10곡이 생성되지만 실행 중인 WACUP 재생목록에 전달되지 않는 것으로 관찰됨.
+- 소스 경로 확인: 수동 '현재 곡들을 PL에 추가' 버튼은 `winampAppendToLivePlaylist`로 MP3 준비 후 실행 중 플레이어에 직접 append하는 반면, 자동 보충은 `winampSync`의 별도 동기화/백그라운드 경로를 사용하고 있었음.
+### v2.15 수정
+- 자동 보충 및 검색 결과 추가도 수동 PL 버튼과 동일한 `winampAppendToLivePlaylist` 경로를 사용하도록 변경.
+- 자동 추가 직전 `persistActiveQueue`가 별도 전체 동기화를 중복 실행하지 않도록 동기화 생략 옵션을 추가.
+- 자동 추가 성공 시 WACUP의 추가 전/후 곡 수와 추가 곡 수를 진단 로그에 기록하고, 전달된 곡 ID 추적 목록을 갱신.
+- 전달 실패 시 Winamp 송출을 임의로 해제하거나 YouTube로 전환하지 않고, 현재 재생과 기존 PL을 유지하면서 실패를 알림.
+- 앱 정보 창, package.json, Windows ZIP/artifact 및 SHA-256 파일명을 2.15로 통일.
+### 검증 범위
+- GitHub Actions에서 Node.js 및 Windows PowerShell 브리지 구문 검사, Windows x64 패키징, 리소스 검사, SHA-256 및 artifact 업로드를 확인한다.
+- 자동 생성 10곡이 실제 WACUP 기존 재생목록 끝에 추가되고 순차 재생되는지는 사용자 PC에서 실기기 확인이 필요하다.
