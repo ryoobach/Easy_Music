@@ -1,4 +1,4 @@
-name: Easy Music Windows x64 only # v2.14 build
+name: Easy Music Windows x64 only # v2.15 build
 on:
   push:
     branches: [main]
@@ -79,12 +79,12 @@ jobs:
         run: |
           $source = Get-ChildItem release -Filter '*win*.zip' | Select-Object -First 1
           if (-not $source) { throw 'Windows x64 ZIP was not generated.' }
-          Copy-Item $source.FullName Easy_Music_Windows_x64_v2.14.zip
+          Copy-Item $source.FullName Easy_Music_Windows_x64_v2.15.zip
       - name: Verify external Winamp bridge resource
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path Easy_Music_Windows_x64_v2.14.zip).Path)
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path Easy_Music_Windows_x64_v2.15.zip).Path)
           try {
             $bridge = $archive.Entries | Where-Object { $_.FullName.Replace('\\','/').EndsWith('resources/winamp-ipc.ps1') } | Select-Object -First 1
             if (-not $bridge) { throw 'Packaged Winamp bridge resource is missing outside app.asar.' }
@@ -96,12 +96,12 @@ jobs:
       - name: Create SHA-256 checksum
         shell: pwsh
         run: |
-          $hash = (Get-FileHash Easy_Music_Windows_x64_v2.14.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'Easy_Music_Windows_x64_v2.14.zip.sha256'), "$hash  Easy_Music_Windows_x64_v2.14.zip`n", [System.Text.Encoding]::ASCII)
+          $hash = (Get-FileHash Easy_Music_Windows_x64_v2.15.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'Easy_Music_Windows_x64_v2.15.zip.sha256'), "$hash  Easy_Music_Windows_x64_v2.15.zip`n", [System.Text.Encoding]::ASCII)
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_Windows_x64_v2.14
+          name: Easy_Music_Windows_x64_v2.15
           path: |
-            Easy_Music_Windows_x64_v2.14.zip
-            Easy_Music_Windows_x64_v2.14.zip.sha256
+            Easy_Music_Windows_x64_v2.15.zip
+            Easy_Music_Windows_x64_v2.15.zip.sha256
           if-no-files-found: error
