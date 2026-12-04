@@ -119,7 +119,9 @@ function Send-WinampEnqueuePath([IntPtr]$Window, [string]$PlaylistPath) {
   $result = [EasyMusicWinampNative]::EnqueuePath($Window, $PlaylistPath)
   Add-BridgeLog "IPC_ENQUEUEFILE/WM_COPYDATA 전송: result=$result, path=$PlaylistPath"
   if ($result -eq [IntPtr]::Zero) {
-    throw "Winamp IPC_ENQUEUEFILE가 요청을 수락하지 않았습니다. 경로=$PlaylistPath"
+    # Some compatible players do not expose a useful WM_COPYDATA return value;
+    # the caller verifies the actual playlist count before reporting success.
+    Add-BridgeLog "WM_COPYDATA 반환값 0: 응답값만으로 실패 판정하지 않고 PL 개수로 최종 검증합니다."
   }
   return $result
 }
