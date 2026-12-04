@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('easyMusicNative', Object.freeze({
   winampSync: payload => ipcRenderer.invoke('winamp:sync', payload),
   winampWritePlaylist: payload => ipcRenderer.invoke('winamp:write-playlist', payload),
   winampStartNativeDrag: payload => ipcRenderer.invoke('winamp:start-native-drag', payload),
+  easySaveStartUrlDrag: payload => ipcRenderer.invoke('easysave:start-url-drag', payload),
   winampOpenPlaylist: () => ipcRenderer.invoke('winamp:open-playlist'),
   winampShowPlaylist: () => ipcRenderer.invoke('winamp:show-playlist'),
   winampShowPlaylistWindow: () => ipcRenderer.invoke('winamp:show-playlist-window'),

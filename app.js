@@ -18,7 +18,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 2.11",
+    "앱 버전: 2.14",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "M3U/M3U8 자동 갱신: true",
@@ -861,7 +861,7 @@ function createYoutubePlayer(){
           return;
         }
         if(e.data===YT.PlayerState.ENDED){playerIsPlaying=false;syncPlayToggle();advanceQueue()}
-        else if(e.data===YT.PlayerState.PLAYING){consecutivePlaybackErrors=0;playerIsPlaying=true;syncPlayToggle();renderYoutubeQueue();playerMessage("재생 중")}
+        else if(e.data===YT.PlayerState.PLAYING){consecutivePlaybackErrors=0;rememberActivePlayback(youtubeQueue[currentQueueIndex]);playerIsPlaying=true;syncPlayToggle();renderYoutubeQueue();playerMessage("재생 중")}
         else if(e.data===YT.PlayerState.PAUSED){playerIsPlaying=false;syncPlayToggle();renderYoutubeQueue();playerMessage("일시정지")}
       },
       onError:e=>{
@@ -923,6 +923,7 @@ function getNativeAudioPlayer(){
   nativeAudioPlayer.preload="none";
   nativeAudioPlayer.addEventListener("playing",()=>{
     nativeAudioRetryCount=0;
+    if(youtubeQueue[currentQueueIndex]?.id===nativeAudioTrackId)rememberActivePlayback(youtubeQueue[currentQueueIndex]);
     playerIsPlaying=true;syncPlayToggle();renderYoutubeQueue();playerMessage("오디오 스트림 재생 중");
   });
   nativeAudioPlayer.addEventListener("pause",()=>{
@@ -1054,8 +1055,12 @@ function normalizeSongDedupeKey(title){
     .replace(/\b(?:official|music|video|audio|mv|lyrics?|hd|uhd|4k|live|concert|remaster(?:ed)?|remix|acoustic|unplugged|cover|karaoke|instrumental|performance|version|ver\.?|音源|라이브|리마스터|리믹스|어쿠스틱|언플러그드|커버|가사|공식|영상|오디오|뮤직비디오)\b/giu," ")
     .replace(/공식\s*(?:뮤직)?비디오|공식\s*오디오|가사\s*영상|뮤직비디오|라이브\s*버전|리마스터\s*버전/giu," ")
     .replace(/(?:^|\s)(?:라이브|리마스터|리믹스|어쿠스틱|언플러그드|커버|가사|공식|음원|오디오|뮤직비디오)(?=\s|$)/giu," ")
-    .replace(/[^\p{L}\p{N}]+/gu,"")
-    .trim();
+    .replace(/[^\p{L}\p{N}]+/gu," ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .sort()
+    .join(" ");
 }
 const RECENT_PLAYED_KEY="easyMusic.recentPlayedSongs.v1";
 const RECENT_PLAYED_LIMIT=20;
@@ -1075,7 +1080,14 @@ function rememberPlayedSong(item){
 function isRecentlyPlayed(item){
   if(!item)return false;
   const key=normalizeSongDedupeKey(item.title);
-  return recentPlayedSongs.some(old=>old.id===item.id||(key&&old.key===key));
+  return recentPlayedSongs.some(old=>old.id===item.id||(key&&(old.key||normalizeSongDedupeKey(old.title))===key));
+}
+let lastRememberedPlaybackId=null;
+function rememberActivePlayback(item){
+  if(!item||!item.id||lastRememberedPlaybackId===item.id)return;
+  lastRememberedPlaybackId=item.id;
+  rememberPlayedSong(item);
+  recordDiagnosticLog("INFO","최근 재생 이력 저장","title="+(item.title||"YouTube 음악")+", videoId="+item.id+", 최근 "+RECENT_PLAYED_LIMIT+"곡 유지");
 }
 const DPRK_PROPAGANDA_TITLE_FILTER=/(?:북한|북조선|조선민주주의인민공화국|조선인민군|조선중앙tv|조선중앙텔레비죤|우리민족끼리|내나라|주체사상|우리식\s*사회주의|공화국찬가|김일성|김정일|김정은|수령님|장군님|위대한\s*영도자|인민의\s*어버이|혁명의\s*수도|모란봉악단|보천보전자악단|은하수관현악단|조선의\s*별|조선의\s*힘|사회주의\s*조국|인민의\s*낙원|조국찬가|조선\s*노래|북한\s*노래|북한\s*음악|혁명\s*가요|충성\s*맹세|수령\s*찬양|장군\s*찬양|김정은\s*찬양|김일성\s*찬양|김정일\s*찬양)/i;
 const DPRK_PROPAGANDA_CONTEXT_FILTER=/(?:북한|북조선|조선민주주의인민공화국|조선중앙tv|우리민족끼리|주체사상|김일성|김정일|김정은|수령님|장군님|모란봉악단|보천보전자악단|은하수관현악단)[\s\S]{0,100}(?:찬양|칭송|충성|영도|위대|영광|승리|혁명|선전|찬가|송가|맹세|장군|수령)|(?:찬양|칭송|충성|영도|위대|영광|승리|혁명|선전|찬가|송가|맹세)[\s\S]{0,100}(?:북한|북조선|조선민주주의인민공화국|조선중앙tv|우리민족끼리|주체사상|김일성|김정일|김정은|수령님|장군님)/i;
@@ -1286,20 +1298,29 @@ function startWacupDragFromItems(items,event){
   });
 }
 function startEasySaveUrlDragFromItems(items,event){
+  event.preventDefault();
   event.stopPropagation();
   const selected=(Array.isArray(items)?items:[]).filter(track=>track&&/^[A-Za-z0-9_-]{11}$/.test(String(track.id||"")));
-  if(!selected.length){event.preventDefault();playerMessage("전달할 YouTube 주소가 없습니다.");return}
+  if(!selected.length){playerMessage("전달할 YouTube 주소가 없습니다.");return}
+  const native=window.easyMusicNative;
+  if(native?.easySaveStartUrlDrag){
+    playerMessage(selected.length+"곡의 YouTube 주소 바로가기를 이지세이브로 전달합니다.");
+    native.easySaveStartUrlDrag({items:selected.map(track=>({id:track.id,title:track.title||"YouTube 음악"}))}).then(result=>{
+      if(!result?.ok)throw new Error(result?.error||"주소 바로가기 드래그를 시작하지 못했습니다.");
+      playerMessage(result.count+"곡의 주소를 드래그 중입니다. 이지세이브 창에 놓으세요.");
+      recordDiagnosticLog("INFO","Easy Save 주소 바로가기 네이티브 드래그 시작","곡 수="+result.count);
+    }).catch(error=>{
+      playerMessage("이지세이브 전달 실패: "+(error?.message||String(error)));
+      recordDiagnosticLog("ERROR","Easy Save 주소 드래그 실패",error?.stack||error?.message||String(error));
+    });
+    return;
+  }
   const urls=[...new Set(selected.map(track=>"https://www.youtube.com/watch?v="+track.id))];
   event.dataTransfer.effectAllowed="copy";
-  // A single item is a real draggable anchor: Chromium supplies the native
-  // URL, plain-text and HTML link formats. Only multi-select needs custom data.
-  if(urls.length>1){
-    const payload=urls.join("\r\n");
-    event.dataTransfer.setData("text/uri-list",payload);
-    event.dataTransfer.setData("text/plain",payload);
-    event.dataTransfer.setData("text/html",urls.map(url=>'<a href="'+url+'">'+url+'</a>').join("<br>"));
-  }
-  playerMessage(urls.length+"개의 YouTube 주소를 이지세이브로 전달할 준비가 됐습니다.");
+  event.dataTransfer.setData("text/uri-list",urls.join("\r\n"));
+  event.dataTransfer.setData("text/plain",urls.join("\r\n"));
+  event.dataTransfer.setData("text/html",urls.map(url=>'<a href="'+url+'">'+url+'</a>').join("<br>"));
+  playerMessage(urls.length+"개의 YouTube 주소를 전달할 준비가 됐습니다.");
 }
 function renderYoutubeQueue(){
   const list=$("youtubeQueue"),count=$("queueCount");
@@ -1428,7 +1449,7 @@ async function refillPresetQueue(force=false){
       const knownTitles=new Set(youtubeQueue.map(item=>normalizeSongDedupeKey(item.title)).filter(Boolean));
       const fresh=found.items.filter(item=>{
         const titleKey=normalizeSongDedupeKey(item.title);
-        if(known.has(item.id)||(titleKey&&knownTitles.has(titleKey))||isKnownUnplayable(item.id))return false;
+        if(known.has(item.id)||(titleKey&&knownTitles.has(titleKey))||isKnownUnplayable(item.id)||isRecentlyPlayed(item))return false;
         known.add(item.id);if(titleKey)knownTitles.add(titleKey);return true;
       });
       if(fresh.length){
@@ -1832,7 +1853,7 @@ async function addSearchResults(mode="selected"){
   const titles=new Set(youtubeQueue.map(item=>normalizeSongDedupeKey(item.title)).filter(Boolean));
   const fresh=selected.filter(item=>{
     const key=normalizeSongDedupeKey(item.title);
-    if(ids.has(item.id)||(key&&titles.has(key)))return false;
+    if(ids.has(item.id)||(key&&titles.has(key))||isRecentlyPlayed(item))return false;
     ids.add(item.id);if(key)titles.add(key);return true;
   });
   recordDiagnosticLog("INFO","검색 결과 클립 추가 처리","선택="+selected.length+"곡, 신규="+fresh.length+"곡, 중복="+(selected.length-fresh.length)+"곡");

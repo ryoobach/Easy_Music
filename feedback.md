@@ -1821,3 +1821,13 @@
 ### 검증 범위
 - 정적 소스 검토 및 GitHub Actions Windows x64 빌드 검증.
 - Easy Save가 실제로 네이티브 앵커 드래그 URL을 인식하는지는 v2.13 설치 후 단일 곡과 다중 선택으로 실기기 재확인 필요.
+
+
+## 2026-12-04 — v2.14 Easy Save 네이티브 주소 전달 및 실제 재생 이력 중복 방지
+- 사용자 피드백: v2.13에서도 Easy Save 드롭이 "드롭한 항목에서 웹 주소를 찾지 못했습니다"로 실패. WACUP 자동 보충 곡 대부분이 중복.
+- 원인 확인: 최근 재생 20곡 저장 함수가 정의돼 있었지만 실제 재생 시작 이벤트에서 호출되지 않아 이력이 기록되지 않았음. 제목 정규화도 가수/곡명 순서에 민감했음.
+- 수정: YouTube PLAYING 및 Electron HTML Audio playing 이벤트에서 최근 재생 이력을 저장하고, 최근 20곡을 localStorage에 유지. 제목 단어를 정렬해 표기 순서가 달라도 중복 키가 같도록 개선.
+- 자동 보충과 수동 검색 추가에서 현재 큐 및 최근 재생 20곡을 함께 제외.
+- Easy Save의 텍스트 링크 드롭 대신 YouTube URL이 담긴 Windows .url Internet Shortcut 파일을 네이티브 파일 드래그로 전달. Easy Save v2.4.0에서 해당 파일을 읽어 추출 대기열에 등록.
+- 기존 WACUP용 MP3 드래그와 PL 동작은 유지.
+- 검증: Node/PowerShell 구문 검사, Windows ZIP 패키징, yt-dlp/ffmpeg 리소스, SHA-256 및 artifact 업로드. 실기기 드롭/변환 및 중복 방지는 설치 후 확인 필요.

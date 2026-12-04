@@ -341,6 +341,34 @@ ipcMain.handle('winamp:start-native-drag', async (event, payload = {}) => {
     return { ok: false, error: String(error.message || error) };
   }
 });
+ipcMain.handle('easysave:start-url-drag', async (event, payload = {}) => {
+  try {
+    if (process.platform !== 'win32') throw new Error('Easy Save 주소 전달은 Windows 데스크톱 앱에서 사용할 수 있습니다.');
+    const items = (Array.isArray(payload.items) ? payload.items : []).slice(0, 100);
+    const valid = items.filter(item => /^[A-Za-z0-9_-]{11}$/.test(String(item?.id || '')));
+    if (!valid.length) throw new Error('전달할 YouTube 주소가 없습니다.');
+    const directory = path.join(app.getPath('temp'), 'EasyMusic-EasySave-URLs');
+    fs.mkdirSync(directory, { recursive: true });
+    const files = [];
+    for (let i = 0; i < valid.length; i++) {
+      const id = String(valid[i].id);
+      const filePath = path.join(directory, 'Easy_Music_' + String(i + 1).padStart(3, '0') + '_' + id + '.url');
+      const url = 'https://www.youtube.com/watch?v=' + id;
+      fs.writeFileSync(filePath, '[InternetShortcut]\r\nURL=' + url + '\r\n', 'ascii');
+      files.push(filePath);
+    }
+    const iconCandidates = [path.join(appRoot, 'assets', 'our-icon.png'), path.join(appRoot, 'assets', 'app-icon.png'), path.join(appRoot, 'assets', 'icon.ico')];
+    const validIconPath = iconCandidates.find(p => fs.existsSync(p));
+    const dragIcon = validIconPath ? nativeImage.createFromPath(validIconPath) : nativeImage.createEmpty();
+    if (event.sender.isDestroyed()) throw new Error('드래그를 시작할 앱 창이 이미 닫혔습니다.');
+    event.sender.startDrag({ files, icon: dragIcon });
+    appendWinampDiagnostic('Easy Save 주소 전달용 Windows URL 바로가기 드래그 시작: 곡=' + files.length);
+    return { ok: true, count: files.length };
+  } catch (error) {
+    appendWinampDiagnostic('Easy Save 주소 전달 드래그 실패: ' + String(error.message || error));
+    return { ok: false, error: String(error.message || error) };
+  }
+});
 ipcMain.handle('winamp:open-playlist', async () => {
   const filePath = winampPlaylistPath();
   if (!fs.existsSync(filePath)) return { ok: false, error: 'Winamp 재생목록 파일이 아직 생성되지 않았습니다.' };
