@@ -1,6 +1,6 @@
 {
   "name": "easy-music",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "private": true,
   "description": "Easy Music desktop and Android application",
   "main": "electron/main.cjs",
@@ -17,8 +17,7 @@
     "electron": "33.2.1",
     "electron-builder": "25.1.8",
     "png-to-ico": "2.1.8",
-    "sharp": "0.33.5",
-    "ffmpeg-static": "5.2.0"
+    "sharp": "0.33.5"
   },
   "build": {
     "appId": "com.ryoo.easymusic",
@@ -40,10 +39,6 @@
       {
         "from": "electron/winamp-ipc.ps1",
         "to": "winamp-ipc.ps1"
-      },
-      {
-        "from": "node_modules/ffmpeg-static/ffmpeg.exe",
-        "to": "ffmpeg.exe"
       },
       {
         "from": "electron/yt-dlp.exe",
