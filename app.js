@@ -99,6 +99,7 @@ async function uploadLogReport({ buttonId, statusId, reportTitle, extraLog = "" 
       result = await native.uploadDiagnostics({ rendererLog });
     }
     if (!result?.ok) throw new Error(result?.error || "GitHub 로그 전송에 실패했습니다.");
+    lastAutoUploadedSequence = Math.max(lastAutoUploadedSequence, sequenceAtStart);
     if (status) status.textContent = "저장 완료: " + result.path;
     recordDiagnosticLog("INFO", reportTitle + " GitHub 전송 완료", result.path);
   } catch (error) {
