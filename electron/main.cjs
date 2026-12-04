@@ -151,9 +151,9 @@ function ffmpegExecutablePath() {
   return executable;
 }
 async function writeMp3Id3Tags(sourcePath, outputPath, item) {
-  const title = String(item?.title || 'YouTube 음악').replace(/[\\r\\n\\0]/g, ' ').trim().slice(0, 240);
-  const artistFromItem = String(item?.artist || item?.author || item?.uploader || '').replace(/[\\r\\n\\0]/g, ' ').trim().slice(0, 160);
-  const artistFromTitle = title.match(/^(.+?)\\s+[-–—]\\s+(.+)$/);
+  const title = String(item?.title || 'YouTube 음악').replace(/[\r\n\0]/g, ' ').trim().slice(0, 240);
+  const artistFromItem = String(item?.artist || item?.author || item?.uploader || '').replace(/[\r\n\0]/g, ' ').trim().slice(0, 160);
+  const artistFromTitle = title.match(/^(.+?)\s+[-–—]\s+(.+)$/);
   const artist = artistFromItem || (artistFromTitle ? artistFromTitle[1].trim() : '');
   const args = ['-y','-i',sourcePath,'-map','0:a:0','-c:a','copy','-id3v2_version','3','-write_id3v1','1',
     '-metadata','title='+title];
