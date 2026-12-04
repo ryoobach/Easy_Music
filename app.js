@@ -1358,7 +1358,7 @@ function renderYoutubeQueue(){
       const items=indices.map(index=>youtubeQueue[index]).filter(Boolean);
       startEasySaveUrlDragFromItems(items,event);
     });
-    row.append(select,grip,title,duration,dragOut,urlDragOut);
+    row.append(select,dragOut,urlDragOut,grip,title,duration);
     row.addEventListener("click",event=>{
       if(event.target.closest(".queue-title"))playQueueItem(i);
     });
@@ -1794,7 +1794,7 @@ function renderSongSearchResults(){
        const items=indices.map(selectedIndex=>songSearchResults[selectedIndex]).filter(Boolean).map(track=>({id:track.id,title:track.title||"YouTube 음악",durationSeconds:Number(track.durationSeconds)||0}));
        startWacupDragFromItems(items,event);
      });
-     row.append(check,title,duration,dragOut,urlDragOut);
+     row.append(check,dragOut,urlDragOut,title,duration);
     // 검색 결과 전체 선택은 검색창 상단의 전용 버튼으로만 제공한다.
     list.append(row);
   });
