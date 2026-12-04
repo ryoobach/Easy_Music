@@ -31,22 +31,22 @@ function buildDiagnosticLog() {
     : ["현재 세션에 기록된 오류가 없습니다."]));
   return lines.join("\n");
 }
-async function uploadDiagnosticLog() {
-  const button = $("uploadDiagnosticLog");
-  const status = $("diagnosticUploadStatus");
+async function uploadLogReport({ buttonId, statusId, reportTitle, extraLog = "" }) {
+  const button = $(buttonId);
+  const status = $(statusId);
   const native = window.easyMusicNative;
   if (!native?.uploadDiagnostics || !native?.setGitHubToken) {
     if (status) status.textContent = "GitHub 로그 전송은 Windows 데스크톱 앱에서 사용할 수 있습니다.";
     return;
   }
   if (button) button.disabled = true;
-  if (status) status.textContent = "진단 로그를 정리해 GitHub에 전송하고 있습니다…";
+  if (status) status.textContent = reportTitle + "을(를) GitHub에 전송하고 있습니다…";
   try {
-    const rendererLog = buildDiagnosticLog();
+    const rendererLog = buildDiagnosticLog() + (extraLog ? "\\n\\n" + reportTitle + "\\n" + extraLog : "");
     let result = await native.uploadDiagnostics({ rendererLog });
     if (result?.needsToken) {
       const token = window.prompt(
-        "최초 1회 GitHub 로그 저장 권한이 필요합니다.\nFine-grained token(저장소 ryoobach/Easy_Music, Contents: Read and write)을 입력하세요.\n토큰은 이 PC의 Windows 안전 저장소에 암호화해 보관합니다.",
+        "최초 1회 GitHub 로그 저장 권한이 필요합니다.\\nFine-grained token(저장소 ryoobach/Easy_Music, Contents: Read and write)을 입력하세요.\\n토큰은 이 PC의 Windows 안전 저장소에 암호화해 보관합니다.",
         ""
       );
       if (!token) {
@@ -59,10 +59,34 @@ async function uploadDiagnosticLog() {
     }
     if (!result?.ok) throw new Error(result?.error || "GitHub 로그 전송에 실패했습니다.");
     if (status) status.textContent = "저장 완료: " + result.path;
-    recordDiagnosticLog("INFO", "진단 로그 GitHub 전송 완료", result.path);
+    recordDiagnosticLog("INFO", reportTitle + " GitHub 전송 완료", result.path);
   } catch (error) {
     if (status) status.textContent = "로그 전송 실패: " + (error?.message || String(error));
-    recordDiagnosticLog("ERROR", "진단 로그 GitHub 전송 실패", error?.stack || error?.message || String(error));
+    recordDiagnosticLog("ERROR", reportTitle + " GitHub 전송 실패", error?.stack || error?.message || String(error));
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+async function uploadDiagnosticLog() {
+  return uploadLogReport({ buttonId: "uploadDiagnosticLog", statusId: "diagnosticUploadStatus", reportTitle: "Easy Music 진단 로그" });
+}
+async function uploadWinampLog() {
+  const native = window.easyMusicNative;
+  const status = $("winampUploadStatus");
+  const button = $("uploadWinampLog");
+  if (!native?.winampReadLog) {
+    if (status) status.textContent = "WinAmp 로그 전송은 Windows 데스크톱 앱에서 사용할 수 있습니다.";
+    return;
+  }
+  if (button) button.disabled = true;
+  if (status) status.textContent = "WinAmp 로그를 읽고 있습니다…";
+  try {
+    const result = await native.winampReadLog();
+    if (!result?.ok) throw new Error(result?.error || "WinAmp 로그를 읽지 못했습니다.");
+    await uploadLogReport({ buttonId: "uploadWinampLog", statusId: "winampUploadStatus", reportTitle: "WinAmp/WACUP 로그", extraLog: result.content || "WinAmp 로그 파일이 아직 없습니다." });
+  } catch (error) {
+    if (status) status.textContent = "WinAmp 로그 전송 준비 실패: " + (error?.message || String(error));
+    recordDiagnosticLog("ERROR", "WinAmp 로그 전송 준비 실패", error?.stack || error?.message || String(error));
   } finally {
     if (button) button.disabled = false;
   }
@@ -1938,33 +1962,9 @@ async function addSearchResults(mode="selected"){
   if(fresh.length)closeSongSearch();
 }
 function addSelectedSearchResults(){addSearchResults("selected")}
-$("copyDiagnosticLog")?.addEventListener("click", () => copyDiagnosticLog());
 $("uploadDiagnosticLog")?.addEventListener("click", uploadDiagnosticLog);
+$("uploadWinampLog")?.addEventListener("click", uploadWinampLog);
 $("copySongSearchDiagnosticLog")?.addEventListener("click", () => copyDiagnosticLog("songSearchDiagnosticCopyStatus"));
-$("copyWinampLog")?.addEventListener("click", async () => {
-  const status = $("winampCopyStatus");
-  const button = $("copyWinampLog");
-  if (button) button.disabled = true;
-  try {
-    const result = await window.easyMusicNative?.winampReadLog?.();
-    if (!result?.ok) throw new Error(result?.error || "Winamp 로그를 읽지 못했습니다.");
-    const logText = result.content || "Winamp 로그가 아직 없습니다.";
-    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(logText);
-    else {
-      const area = document.createElement("textarea");
-      area.value = logText; area.style.position = "fixed"; area.style.opacity = "0";
-      document.body.append(area); area.select();
-      const copied = document.execCommand("copy"); area.remove();
-      if (!copied) throw new Error("클립보드 복사를 허용하지 않았습니다.");
-    }
-    if (status) status.textContent = "Winamp 로그를 복사했습니다.";
-  } catch (error) {
-    if (status) status.textContent = "Winamp 로그 복사 실패: " + (error?.message || String(error));
-    recordDiagnosticLog("ERROR", "Winamp 로그 복사 실패", error?.stack || error?.message || String(error));
-  } finally {
-    if (button) button.disabled = false;
-  }
-});
 async function prepareWinampPlaylistFile() {
   const native = window.easyMusicNative;
   if (!native?.winampWritePlaylist) throw new Error("Winamp 파일 기능은 Windows 데스크톱 앱에서만 사용할 수 있습니다.");
