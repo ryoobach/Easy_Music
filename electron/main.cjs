@@ -379,23 +379,35 @@ ipcMain.handle('winamp:open-playlist', async () => {
 ipcMain.handle('winamp:show-playlist-window', async () => runWinampBridge({ action: 'show-playlist-window' }));
 ipcMain.handle('winamp:append-to-live-playlist', async (_event, payload = {}) => {
   try {
-    const source = Array.isArray(payload.items) ? payload.items : [];
+    const source = Array.isArray(payload.items) ? payload.items.slice(0, 500) : [];
     if (!source.length) return { ok: false, error: '추가할 곡이 없습니다.' };
-    appendWinampDiagnostic('현재 Winamp PL 추가 준비 시작: 요청=' + source.length + '곡');
+    appendWinampDiagnostic('현재 WinAmp/WACUP PL 추가 IPC 수신: 요청=' + source.length + '곡');
     const playlist = await buildWinampPlaylist(source);
-    if (!playlist.prepared.length) return { ok: false, error: 'Winamp에서 재생할 실제 오디오 주소를 추출하지 못했습니다.', failed: playlist.failed };
+    if (!playlist.count || playlist.count !== playlist.requestedCount) {
+      const detail = playlist.failed.slice(0, 8).map(item => (item.title || item.id) + ': ' + item.error).join(' / ');
+      const error = '곡 파일 준비 실패: 요청 ' + playlist.requestedCount + '곡 중 준비 ' + playlist.count + '곡. PL에는 일부 곡도 추가하지 않았습니다.' + (detail ? ' ' + detail : '');
+      appendWinampDiagnostic(error);
+      return { ok: false, error, count: playlist.count, requestedCount: playlist.requestedCount, failed: playlist.failed };
+    }
     const tempAppendPath = path.join(app.getPath('temp'), 'Easy_Music_Live_Append_' + Date.now() + '.m3u');
     writePlaylistFileAtomic(tempAppendPath, playlist.content);
+    appendWinampDiagnostic('실행 중 플레이어에 append 명령 전송: M3U=' + tempAppendPath + ', 곡=' + playlist.count);
     const result = await runWinampBridge({
       action: 'append-playlist',
       path: tempAppendPath,
       expectedCount: playlist.count,
       resumeIfAtEnd: payload.resumeIfAtEnd === true
     });
-    appendWinampDiagnostic('현재 Winamp PL 목록 끝에 추가: 요청=' + playlist.requestedCount + ', 준비=' + playlist.count +
+    const before = Number(result?.beforeCount), after = Number(result?.afterCount);
+    const countVerified = Number.isFinite(before) && Number.isFinite(after) && after - before === playlist.count;
+    const success = Boolean(result?.ok) && countVerified;
+    appendWinampDiagnostic('현재 WinAmp/WACUP PL append 검증: 요청=' + playlist.requestedCount + ', 준비=' + playlist.count +
       ', 기존 목록=' + (result?.beforeCount ?? '미확인') + ', 추가 후=' + (result?.afterCount ?? '미확인') +
-      ', 성공=' + Boolean(result?.ok));
-    if (result?.ok && payload.trackQueue === true) {
+      ', 실제 증가=' + (countVerified ? after - before : '불일치') + ', 성공=' + success);
+    if (!success) {
+      return { ...result, ok: false, error: result?.error || '플레이어의 실제 재생목록 곡 수가 요청한 만큼 증가하지 않았습니다.', count: playlist.count, failed: playlist.failed, path: tempAppendPath };
+    }
+    if (payload.trackQueue === true) {
       const addedIds = source.map(item => String(item?.id || '')).filter(id => /^[A-Za-z0-9_-]{11}$/.test(id));
       if (winampQueueInitialized && addedIds.length === source.length) {
         winampQueueIds = [...winampQueueIds, ...addedIds];
@@ -404,9 +416,9 @@ ipcMain.handle('winamp:append-to-live-playlist', async (_event, payload = {}) =>
         appendWinampDiagnostic('자동 보충 전달은 성공했으나 기존 추적 목록과 일치 여부를 확인할 수 없어 추적 ID는 변경하지 않았습니다.');
       }
     }
-    return { ...result, count: playlist.count, failed: playlist.failed, path: tempAppendPath };
+    return { ...result, ok: true, count: playlist.count, failed: playlist.failed, path: tempAppendPath };
   } catch (error) {
-    appendWinampDiagnostic('현재 Winamp PL 목록 추가 실패: ' + String(error.message || error));
+    appendWinampDiagnostic('현재 WinAmp/WACUP PL 추가 실패: ' + String(error.message || error));
     return { ok: false, error: String(error.message || error) };
   }
 });

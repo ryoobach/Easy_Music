@@ -1738,21 +1738,38 @@ $("showWinampPlaylistWindow")?.addEventListener("click",async()=>{
 });
 $("appendWinampLivePlaylist")?.addEventListener("click",async()=>{
   const button=$("appendWinampLivePlaylist");
-  if(button?.disabled)return;
+  if(!button||button.disabled)return;
+  const resetButton=()=>{button.disabled=false;button.removeAttribute("aria-busy");button.textContent="현재 곡들을 PL에 추가";};
+  button.disabled=true;
+  button.setAttribute("aria-busy","true");
+  button.textContent="PL 추가 요청 중…";
+  playerMessage("PL 추가 요청을 시작했습니다.");
+  recordDiagnosticLog("INFO","수동 PL 추가 버튼 클릭","앱 버전="+(window.easyMusicNative?.appVersion||"알 수 없음")+", Easy Music 큐="+youtubeQueue.length+"곡");
   try{
+    await new Promise(resolve=>window.requestAnimationFrame(resolve));
     const items=winampQueueItems();
     if(!items.length)throw new Error("현재 클립에 추가할 곡이 없습니다.");
-    if(!window.easyMusicNative?.winampAppendToLivePlaylist)throw new Error("Windows 앱의 Winamp 연결 기능을 찾을 수 없습니다. 앱을 최신 Windows 빌드로 실행해 주세요.");
-    if(button){button.disabled=true;button.textContent="PL에 추가 중…";}
-    playerMessage("현재 Winamp PL 목록을 유지하면서 " + items.length + "곡을 준비하고 있습니다.");
+    if(!window.easyMusicNative?.winampAppendToLivePlaylist)throw new Error("Windows 앱의 PL 추가 IPC 연결을 찾을 수 없습니다. 설치된 앱 버전을 확인해 주세요.");
+    button.textContent="곡 파일 준비 중 ("+items.length+"곡)…";
+    playerMessage("기존 WinAmp/WACUP 목록은 유지합니다. "+items.length+"곡의 MP3 파일을 준비하고 있습니다.");
+    recordDiagnosticLog("INFO","수동 PL 추가 IPC 호출","요청 곡="+items.length);
     const result=await window.easyMusicNative.winampAppendToLivePlaylist({items});
-    if(!result?.ok)throw new Error(result?.error||"Winamp PL 목록 추가를 확인하지 못했습니다.");
-    playerMessage("완료: 기존 Winamp PL 목록 끝에 " + result.count + "곡을 추가했습니다. 현재 재생은 유지됩니다.");
+    if(!result?.ok)throw new Error(result?.error||"WinAmp/WACUP에서 추가 결과를 확인하지 못했습니다.");
+    const before=Number(result.beforeCount),after=Number(result.afterCount),count=Number(result.count);
+    if(!Number.isFinite(before)||!Number.isFinite(after)||!Number.isFinite(count)||after-before!==count){
+      throw new Error("실제 PL 곡 수 검증 실패: 추가 전 "+(Number.isFinite(before)?before:"확인 불가")+"곡, 추가 후 "+(Number.isFinite(after)?after:"확인 불가")+"곡, 요청 "+(Number.isFinite(count)?count:"확인 불가")+"곡");
+    }
+    button.textContent="PL 반영 확인 완료 ("+count+"곡)";
+    playerMessage("완료: 실행 중인 WinAmp/WACUP PL이 "+before+"곡에서 "+after+"곡으로 증가했습니다. 기존 목록과 현재 재생은 유지됩니다.");
+    recordDiagnosticLog("INFO","수동 PL 추가 성공","추가 전="+before+", 추가="+count+", 추가 후="+after+", 현재 재생 유지="+Boolean(result.playbackPreserved));
+    await new Promise(resolve=>window.setTimeout(resolve,1400));
   }catch(error){
+    button.textContent="PL 추가 실패";
     playerMessage("PL 추가 실패: "+(error?.message||String(error)));
-    recordDiagnosticLog("ERROR","현재 Winamp PL 추가 실패",error?.stack||error?.message||String(error));
+    recordDiagnosticLog("ERROR","현재 WinAmp/WACUP PL 추가 실패",error?.stack||error?.message||String(error));
+    await new Promise(resolve=>window.setTimeout(resolve,1800));
   }finally{
-    if(button){button.disabled=false;button.textContent="현재 곡들을 PL에 추가";}
+    resetButton();
   }
 });
 $("playlistClose").addEventListener("click",closePlaylistPopup);
