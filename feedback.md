@@ -1713,3 +1713,13 @@
 - 검색 주제 예시에서 `-라이브` 제외조건을 제거하고 나머지 예시 조건은 유지한다.
 - 앱 표시 버전, 진단 로그, package.json, Windows ZIP/artifact 이름을 2.06으로 통일한다.
 - 검증: Node 구문 검사, Windows PowerShell 5.1 브리지 검사, Windows x64 ZIP 패키징, yt-dlp/ffmpeg 리소스 확인, SHA-256 생성 및 artifact 업로드. 실제 재생 시작 지연과 WACUP 자동 공급 안정성은 사용자 PC에서 확인한다.
+
+
+## 2026-12-04 — v2.07 WACUP 실시간 목록 추가 및 패키지 경량화
+- 사용자 v2.06 실기기 피드백: WACUP 재생목록에 처음 두 곡만 표시되고, 실행 중인 플레이어에 후속 곡이나 새 클립이 즉시 추가되지 않는 문제가 계속 관찰됨. 이지 뮤직 자체 재생은 정상이며 WACUP은 직접 YouTube 주소를 넣을 때보다 yt-dlp 추출 주소의 재생 시작이 늦을 수 있음.
+- 원인 후보 및 수정: 기존 `append-playlist` 브리지는 별도 프로세스에 `/ADD` 명령을 실행했다. 실행 중인 WACUP 인스턴스의 실제 창으로 직접 연결되도록 변경하고, 완성된 M3U에서 실제 CDN URL만 읽어 WM_DROPFILES로 현재 창에 전달한 뒤 전달 전후 곡 수를 검증한다.
+- 자동 공급 감시: WACUP 상태를 확인하는 폴링에서도 남은 곡이 5곡 이하이면 자동 검색·보충을 시작하도록 보강한다. YouTube IFrame이 Winamp 출력 전환 후 일시정지된 상태여도 자동 보충이 동작하도록 한다.
+- 초기 2곡 우선 재생 구조는 유지하고, 이후 최대 10곡 검색 결과를 백그라운드에서 실제 CDN URL로 준비해 실행 중인 재생목록에 순차 추가한다. 첫 재생을 위해 10곡의 URL 추출을 모두 기다리지는 않는다.
+- 패키지 경량화: 현재 직접 CDN URL 전달 경로에서 호출되지 않는 AAC 파일 다운로드/MP3 변환 레거시 함수와 `ffmpeg-static` 의존성, 별도 ffmpeg.exe 리소스를 제거한다. yt-dlp 실제 URL 추출 기능과 yt-dlp 실행 파일은 유지한다.
+- 앱 표시 버전, package.json, Windows ZIP/artifact 이름을 2.07로 통일한다.
+- 검증: Node 구문 검사, Windows PowerShell 5.1 브리지 검사, Windows x64 패키징, yt-dlp 리소스 검사, SHA-256 생성 및 artifact 업로드를 수행한다. 실제 WACUP 실시간 추가와 자동 공급은 사용자 PC에서 재검증한다.
