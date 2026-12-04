@@ -419,6 +419,19 @@ ipcMain.handle('winamp:show-playlist', () => {
 
 function winampDiagnosticPath() { return path.join(app.getPath('userData'), 'winamp-diagnostics.log'); }
 function githubTokenPath() { return path.join(app.getPath('userData'), 'github-token.enc'); }
+function diagnosticUploadStatePath() { return path.join(app.getPath('userData'), 'diagnostic-upload-state.json'); }
+function readDiagnosticUploadOffset() {
+  try {
+    const state = JSON.parse(fs.readFileSync(diagnosticUploadStatePath(), 'utf8'));
+    return Math.max(0, Number(state.winampLogOffset) || 0);
+  } catch { return 0; }
+}
+function writeDiagnosticUploadOffset(offset) {
+  const filePath = diagnosticUploadStatePath();
+  const tempPath = filePath + '.tmp';
+  fs.writeFileSync(tempPath, JSON.stringify({ winampLogOffset: Math.max(0, Number(offset) || 0), updatedAt: new Date().toISOString() }), 'utf8');
+  fs.renameSync(tempPath, filePath);
+}
 function readGithubToken() {
   if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows 안전 저장소를 사용할 수 없습니다.');
   const filePath = githubTokenPath();
@@ -465,15 +478,23 @@ ipcMain.handle('diagnostics:upload', async (_event, payload = {}) => {
     if (!token) return { ok: false, needsToken: true };
     const rendererLog = String(payload.rendererLog || '').slice(-400000);
     let winampLog = '';
+    let nextWinampLogOffset = readDiagnosticUploadOffset();
     try {
       const filePath = winampDiagnosticPath();
       if (fs.existsSync(filePath)) {
         const buffer = fs.readFileSync(filePath);
-        winampLog = buffer.subarray(Math.max(0, buffer.length - 400000)).toString('utf8');
+        const startOffset = buffer.length < nextWinampLogOffset ? 0 : nextWinampLogOffset;
+        const available = buffer.length - startOffset;
+        const cappedStart = available > 400000 ? buffer.length - 400000 : startOffset;
+        winampLog = (cappedStart > startOffset ? '[이전 미전송 로그 일부 생략: ' + (cappedStart - startOffset) + ' bytes]\\r\\n' : '') +
+          buffer.subarray(cappedStart).toString('utf8');
+        nextWinampLogOffset = buffer.length;
       }
     } catch (error) {
       winampLog = 'Winamp 로그 읽기 실패: ' + String(error.message || error);
     }
+    const extraLog = String(payload.extraLog || '').slice(-200000);
+    if (!rendererLog && !winampLog && !extraLog) return { ok: true, skipped: true };
     const report = [
       'Easy Music 자동 진단 보고서',
       '앱 버전: ' + app.getVersion(),
@@ -481,10 +502,13 @@ ipcMain.handle('diagnostics:upload', async (_event, payload = {}) => {
       '보고 시각(UTC): ' + new Date().toISOString(),
       '',
       '===== Easy Music 화면 로그 =====',
-      rendererLog || '(화면 로그 없음)',
+      rendererLog || '(이번 전송분 화면 로그 없음)',
       '',
       '===== WinAmp/WACUP 및 MP3 공급 로그 =====',
-      winampLog || '(WinAmp 로그 없음)'
+      winampLog || '(이번 전송분 WinAmp 로그 없음)',
+      '',
+      '===== 추가 로그 =====',
+      extraLog || '(추가 로그 없음)'
     ].join('\r\n');
     const safeReport = sanitizeDiagnosticText(report).slice(-800000);
     const now = new Date();
@@ -513,6 +537,7 @@ ipcMain.handle('diagnostics:upload', async (_event, payload = {}) => {
         : String(result.message || ('GitHub 업로드 실패: HTTP ' + response.status));
       throw new Error(message);
     }
+    writeDiagnosticUploadOffset(nextWinampLogOffset);
     appendWinampDiagnostic('진단 로그 GitHub 업로드 완료: ' + repoPath);
     return { ok: true, path: repoPath, url: result.content?.html_url || ('https://github.com/ryoobach/Easy_Music/blob/main/' + repoPath) };
   } catch (error) {

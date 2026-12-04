@@ -4,8 +4,14 @@ let nativeAudioPausedByVideo=false;
 let nativeAudioPlayer=null,nativeAudioRetryCount=0,nativeAudioTrackId=null;
 
 const diagnosticLogEntries = [];
+let diagnosticLogSequence = 0;
+let lastAutoUploadedSequence = 0;
+let autoDiagnosticUploadTimer = null;
+let autoDiagnosticUploadInProgress = false;
+let lastAutoDiagnosticUploadAt = 0;
 function recordDiagnosticLog(level, message, detail = "") {
   const entry = {
+    sequence: ++diagnosticLogSequence,
     time: new Date().toLocaleString("ko-KR", { hour12: false }),
     level: String(level || "INFO").toUpperCase(),
     message: String(message || ""),
@@ -13,8 +19,11 @@ function recordDiagnosticLog(level, message, detail = "") {
   };
   diagnosticLogEntries.push(entry);
   if (diagnosticLogEntries.length > 80) diagnosticLogEntries.shift();
+  if (entry.level === "ERROR") scheduleAutoDiagnosticUpload(30000);
 }
-function buildDiagnosticLog() {
+function buildDiagnosticLog(sinceSequence = null) {
+  const entries = diagnosticLogEntries.filter(item => sinceSequence === null || item.sequence > sinceSequence);
+  if (sinceSequence !== null && entries.length === 0) return "";
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
@@ -26,10 +35,41 @@ function buildDiagnosticLog() {
     "",
     "최근 오류 및 작업 기록:"
   ];
-  lines.push(...(diagnosticLogEntries.length
-    ? diagnosticLogEntries.map(item => "[" + item.time + "] " + item.level + " " + item.message + (item.detail ? "\n" + item.detail : ""))
-    : ["현재 세션에 기록된 오류가 없습니다."]));
+  lines.push(...entries.map(item => "[" + item.time + "] " + item.level + " " + item.message + (item.detail ? "\n" + item.detail : "")));
   return lines.join("\n");
+}
+function scheduleAutoDiagnosticUpload(delay = 30000) {
+  if (!window.easyMusicNative?.uploadDiagnostics || autoDiagnosticUploadTimer) return;
+  autoDiagnosticUploadTimer = window.setTimeout(() => {
+    autoDiagnosticUploadTimer = null;
+    autoUploadDiagnosticLogs();
+  }, delay);
+}
+async function autoUploadDiagnosticLogs() {
+  const native = window.easyMusicNative;
+  if (!native?.uploadDiagnostics || autoDiagnosticUploadInProgress) return;
+  const now = Date.now();
+  if (now - lastAutoDiagnosticUploadAt < 120000) {
+    scheduleAutoDiagnosticUpload(120000 - (now - lastAutoDiagnosticUploadAt));
+    return;
+  }
+  autoDiagnosticUploadInProgress = true;
+  lastAutoDiagnosticUploadAt = now;
+  const sequenceAtStart = diagnosticLogSequence;
+  try {
+    const result = await native.uploadDiagnostics({ rendererLog: buildDiagnosticLog(lastAutoUploadedSequence) });
+    if (result?.needsToken) return;
+    if (!result?.ok) throw new Error(result?.error || "자동 로그 전송 실패");
+    lastAutoUploadedSequence = Math.max(lastAutoUploadedSequence, sequenceAtStart);
+    if (!result.skipped) {
+      const status = $("diagnosticUploadStatus");
+      if (status) status.textContent = "로그 자동 저장: " + result.path;
+    }
+  } catch (error) {
+    recordDiagnosticLog("ERROR", "로그 자동 전송 실패", error?.stack || error?.message || String(error));
+  } finally {
+    autoDiagnosticUploadInProgress = false;
+  }
 }
 async function uploadLogReport({ buttonId, statusId, reportTitle, extraLog = "" }) {
   const button = $(buttonId);
@@ -42,6 +82,7 @@ async function uploadLogReport({ buttonId, statusId, reportTitle, extraLog = "" 
   if (button) button.disabled = true;
   if (status) status.textContent = reportTitle + "을(를) GitHub에 전송하고 있습니다…";
   try {
+    const sequenceAtStart = diagnosticLogSequence;
     const rendererLog = buildDiagnosticLog() + (extraLog ? "\\n\\n" + reportTitle + "\\n" + extraLog : "");
     let result = await native.uploadDiagnostics({ rendererLog });
     if (result?.needsToken) {
@@ -71,25 +112,11 @@ async function uploadDiagnosticLog() {
   return uploadLogReport({ buttonId: "uploadDiagnosticLog", statusId: "diagnosticUploadStatus", reportTitle: "Easy Music 진단 로그" });
 }
 async function uploadWinampLog() {
-  const native = window.easyMusicNative;
-  const status = $("winampUploadStatus");
-  const button = $("uploadWinampLog");
-  if (!native?.winampReadLog) {
-    if (status) status.textContent = "WinAmp 로그 전송은 Windows 데스크톱 앱에서 사용할 수 있습니다.";
-    return;
-  }
-  if (button) button.disabled = true;
-  if (status) status.textContent = "WinAmp 로그를 읽고 있습니다…";
-  try {
-    const result = await native.winampReadLog();
-    if (!result?.ok) throw new Error(result?.error || "WinAmp 로그를 읽지 못했습니다.");
-    await uploadLogReport({ buttonId: "uploadWinampLog", statusId: "winampUploadStatus", reportTitle: "WinAmp/WACUP 로그", extraLog: result.content || "WinAmp 로그 파일이 아직 없습니다." });
-  } catch (error) {
-    if (status) status.textContent = "WinAmp 로그 전송 준비 실패: " + (error?.message || String(error));
-    recordDiagnosticLog("ERROR", "WinAmp 로그 전송 준비 실패", error?.stack || error?.message || String(error));
-  } finally {
-    if (button) button.disabled = false;
-  }
+  return uploadLogReport({
+    buttonId: "uploadWinampLog",
+    statusId: "winampUploadStatus",
+    reportTitle: "WinAmp/WACUP 및 MP3 공급 로그"
+  });
 }
 async function copyDiagnosticLog(statusId = "diagnosticCopyStatus") {
   const text = buildDiagnosticLog();
@@ -2088,3 +2115,12 @@ setInterval(()=>{
 requestAnimationFrame(()=>setTimeout(()=>enrichQueueDurations(),700));
 $("bulkContextMenu").addEventListener("click",event=>event.stopPropagation());
 window.addEventListener("click",event=>{if(!event.target.closest("#bulkContextMenu"))$("bulkContextMenu").classList.add("hidden")});
+
+
+// GitHub diagnostics are uploaded automatically in small batches. The first
+// upload is attempted after startup; subsequent batches run every 15 minutes.
+if (window.easyMusicNative?.uploadDiagnostics) {
+  window.setTimeout(() => autoUploadDiagnosticLogs(), 60000);
+  window.setInterval(() => autoUploadDiagnosticLogs(), 15 * 60 * 1000);
+  window.addEventListener("pagehide", () => { autoUploadDiagnosticLogs(); });
+}
