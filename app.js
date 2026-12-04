@@ -1054,7 +1054,7 @@ function normalizeSongDedupeKey(title){
     .replace(/[\[（(【「『][^\]）)】」』]*[\]）)】」』]/gu," ")
     .replace(/\b(?:official|music|video|audio|mv|lyrics?|hd|uhd|4k|live|concert|remaster(?:ed)?|remix|acoustic|unplugged|cover|karaoke|instrumental|performance|version|ver\.?|音源|라이브|리마스터|리믹스|어쿠스틱|언플러그드|커버|가사|공식|영상|오디오|뮤직비디오)\b/giu," ")
     .replace(/공식\s*(?:뮤직)?비디오|공식\s*오디오|가사\s*영상|뮤직비디오|라이브\s*버전|리마스터\s*버전/giu," ")
-    .replace(/[^\p{L}\p{N}]+/gu,"")
+    .replace(/(?:^|\s)(?:라이브|리마스터|리믹스|어쿠스틱|언플러그드|커버|가사|공식|음원|오디오|뮤직비디오)(?=\s|$)/giu," ")\n    .replace(/[^\p{L}\p{N}]+/gu,"")
     .trim();
 }
 const RECENT_PLAYED_KEY="easyMusic.recentPlayedSongs.v1";
