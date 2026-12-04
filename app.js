@@ -1961,6 +1961,7 @@ async function pollWinampStatus(){
         if(youtubeQueue.length-currentQueueIndex-1<=5)refillPresetQueue();
       }
       const playing=Boolean(status.playing);
+      if(playing&&index>=0&&index<youtubeQueue.length)rememberActivePlayback(youtubeQueue[index]);
       lastWinampPositionSeconds=Math.max(0,Number(status.positionSeconds)||0);
       lastWinampPlaying=playing;
       if(playerIsPlaying!==playing){playerIsPlaying=playing;syncPlayToggle()}
