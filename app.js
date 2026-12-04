@@ -18,7 +18,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 2.09",
+    "앱 버전: 2.10",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "M3U/M3U8 자동 갱신: true",
@@ -27,9 +27,9 @@ function buildDiagnosticLog() {
     "최근 오류 및 작업 기록:"
   ];
   lines.push(...(diagnosticLogEntries.length
-    ? diagnosticLogEntries.map(item => "[" + item.time + "] " + item.level + " " + item.message + (item.detail ? "\\n" + item.detail : ""))
+    ? diagnosticLogEntries.map(item => "[" + item.time + "] " + item.level + " " + item.message + (item.detail ? "\n" + item.detail : ""))
     : ["현재 세션에 기록된 오류가 없습니다."]));
-  return lines.join("\\n");
+  return lines.join("\n");
 }
 async function copyDiagnosticLog(statusId = "diagnosticCopyStatus") {
   const text = buildDiagnosticLog();
@@ -1816,17 +1816,30 @@ async function addSearchResults(mode="selected"){
 function addSelectedSearchResults(){addSearchResults("selected")}
 $("copyDiagnosticLog")?.addEventListener("click", () => copyDiagnosticLog());
 $("copySongSearchDiagnosticLog")?.addEventListener("click", () => copyDiagnosticLog("songSearchDiagnosticCopyStatus"));
-async function openWinampDiagnosticLog() {
-  const modal = $("winampDiagnosticModal"), output = $("winampDiagnosticText");
-  if (!modal || !output) return;
-  output.textContent = "Winamp 로그를 불러오는 중입니다…"; modal.classList.remove("hidden");
+$("copyWinampLog")?.addEventListener("click", async () => {
+  const status = $("winampCopyStatus");
+  const button = $("copyWinampLog");
+  if (button) button.disabled = true;
   try {
     const result = await window.easyMusicNative?.winampReadLog?.();
-    output.textContent = result?.content || "아직 Winamp 로그 파일이 없습니다. To Winamp 연결을 시도한 뒤 다시 확인해 주세요.";
-    if (result?.error) output.textContent += "\n\n로그 읽기 오류: " + result.error;
-  } catch (error) { output.textContent = "로그 파일 읽기 실패: " + (error?.message || String(error)); }
-}
-
+    if (!result?.ok) throw new Error(result?.error || "Winamp 로그를 읽지 못했습니다.");
+    const logText = result.content || "Winamp 로그가 아직 없습니다.";
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(logText);
+    else {
+      const area = document.createElement("textarea");
+      area.value = logText; area.style.position = "fixed"; area.style.opacity = "0";
+      document.body.append(area); area.select();
+      const copied = document.execCommand("copy"); area.remove();
+      if (!copied) throw new Error("클립보드 복사를 허용하지 않았습니다.");
+    }
+    if (status) status.textContent = "Winamp 로그를 복사했습니다.";
+  } catch (error) {
+    if (status) status.textContent = "Winamp 로그 복사 실패: " + (error?.message || String(error));
+    recordDiagnosticLog("ERROR", "Winamp 로그 복사 실패", error?.stack || error?.message || String(error));
+  } finally {
+    if (button) button.disabled = false;
+  }
+});
 async function prepareWinampPlaylistFile() {
   const native = window.easyMusicNative;
   if (!native?.winampWritePlaylist) throw new Error("Winamp 파일 기능은 Windows 데스크톱 앱에서만 사용할 수 있습니다.");

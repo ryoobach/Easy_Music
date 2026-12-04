@@ -1753,3 +1753,16 @@
 - ffmpeg-static 5.2.0을 빌드 의존성으로 추가하고 Windows 패키지의 외부 리소스 `ffmpeg.exe` 포함 여부를 빌드에서 검증한다.
 - 앱 표시 버전 2.09, package.json 2.9.0, Windows ZIP/artifact 이름 2.09로 통일한다.
 - 검증: Node 구문 검사, Windows PowerShell 5.1 브리지 검사, yt-dlp/ffmpeg 실행 파일 패키징 확인, Windows x64 ZIP, SHA-256 및 artifact 업로드를 수행한다. 실제 다운로드/MP3 변환 및 Winamp/WACUP 실기기 동작은 사용자 PC에서 확인해야 한다.
+
+
+## 2026-12-04 — v2.10 PL 버튼 단순화 및 MP3 곡 정보 태그
+### 사용자 피드백 및 변경
+- 노래 목록의 유틸리티 버튼을 세 개로 단순화: 현재 곡들을 PL에 추가 / 오류로그 복사 / Winamp 로그 복사.
+- 기존의 'Winamp 파일 열기', 'Winamp PL 창 열기', '파일 위치 보기' 및 별도 Winamp 로그 보기 UI를 제거해 기존 PL을 실수로 교체하는 경로를 화면에서 제거한다.
+- '현재 곡들을 PL에 추가'는 기존 Winamp/WACUP 재생목록을 비우거나 다시 열지 않고, 현재 클립의 MP3 파일들을 기존 PL 끝에 추가한다. 추가 전후 플레이어 곡 수가 정확히 증가했는지 확인한다.
+- 오류로그 복사 버튼은 Easy Music 화면의 오류 및 작업 진단을 클립보드로 복사한다. Winamp 로그 복사 버튼은 PC에 저장된 Winamp 브리지/MP3 공급 로그 전체를 직접 읽어 클립보드로 복사한다.
+- Winamp에 전달하는 MP3에 ID3v2.3 제목 및 가능한 경우 아티스트 태그를 ffmpeg로 기록한다. 기존 v2.09 캐시 MP3도 태그 버전 마커가 없으면 다시 태그해 영문·숫자 파일 ID 대신 곡 제목/아티스트가 표시되도록 한다.
+- 앱 표시 버전 2.10, package.json 2.10.0, Windows ZIP/artifact 및 SHA-256 파일명을 2.10으로 통일한다.
+### 검증 범위
+- Node.js 구문 검사, Windows PowerShell 5.1 브리지 구문 검사, Windows x64 패키징, yt-dlp/ffmpeg 리소스 포함 확인, ZIP 내부 파일 검사, SHA-256 생성 및 artifact 업로드를 수행한다.
+- Winamp/WACUP이 ID3 태그를 실제로 제목/아티스트로 표시하는지, 기존 PL 유지 및 자동 곡 공급이 실제 PC에서 동작하는지는 사용자 실기기 확인이 필요하다.

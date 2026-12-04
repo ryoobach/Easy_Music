@@ -150,12 +150,33 @@ function ffmpegExecutablePath() {
   if (!executable || !fs.existsSync(executable)) throw new Error('MP3 변환용 ffmpeg.exe를 찾을 수 없습니다.');
   return executable;
 }
+async function writeMp3Id3Tags(sourcePath, outputPath, item) {
+  const title = String(item?.title || 'YouTube 음악').replace(/[\\r\\n\\0]/g, ' ').trim().slice(0, 240);
+  const artistFromItem = String(item?.artist || item?.author || item?.uploader || '').replace(/[\\r\\n\\0]/g, ' ').trim().slice(0, 160);
+  const artistFromTitle = title.match(/^(.+?)\\s+[-–—]\\s+(.+)$/);
+  const artist = artistFromItem || (artistFromTitle ? artistFromTitle[1].trim() : '');
+  const args = ['-y','-i',sourcePath,'-map','0:a:0','-c:a','copy','-id3v2_version','3','-write_id3v1','1',
+    '-metadata','title='+title];
+  if (artist) args.push('-metadata','artist='+artist);
+  args.push(outputPath);
+  await execFileAsync(ffmpegExecutablePath(), args, { windowsHide:true, timeout:120000, maxBuffer:2*1024*1024, encoding:'utf8' });
+  const stat = fs.statSync(outputPath);
+  if (!stat.isFile() || stat.size < 48*1024) throw new Error('ID3 태그 기록 후 MP3 파일이 비정상입니다.');
+  return { title, artist, size: stat.size };
+}
 async function prepareWinampMp3(item) {
   const id = String(item?.id || '');
   if (!/^[A-Za-z0-9_-]{11}$/.test(id)) throw new Error('잘못된 YouTube 영상 ID입니다.');
   const directory = winampAudioCacheDirectory(), finalPath = path.join(directory, id + '.mp3');
+  const tagMarker = finalPath + '.id3-v1';
   fs.mkdirSync(directory, { recursive: true });
-  try { const stat = fs.statSync(finalPath); if (stat.isFile() && stat.size >= 48 * 1024) { appendWinampDiagnostic('저장된 MP3 캐시 재사용: id=' + id + ', bytes=' + stat.size); return finalPath; } } catch {}
+  try {
+    const stat = fs.statSync(finalPath);
+    if (stat.isFile() && stat.size >= 48 * 1024 && fs.existsSync(tagMarker)) {
+      appendWinampDiagnostic('ID3 태그가 적용된 MP3 캐시 재사용: id=' + id + ', bytes=' + stat.size);
+      return finalPath;
+    }
+  } catch {}
   if (mp3PreparationPromises.has(id)) return mp3PreparationPromises.get(id);
   const task = (async () => {
     const ytdlp = ytDlpExecutablePath();
@@ -164,22 +185,31 @@ async function prepareWinampMp3(item) {
     const work = path.join(directory, '.work-' + id + '-' + process.pid + '-' + Date.now());
     fs.mkdirSync(work, { recursive: true });
     try {
-      appendWinampDiagnostic('MP3 다운로드/변환 시작: id=' + id);
-      await execFileAsync(ytdlp, [
-        '--no-warnings','--no-playlist','--no-progress','--no-part','--force-overwrites',
-        '--format','bestaudio[ext=m4a]/bestaudio','--extract-audio','--audio-format','mp3','--audio-quality','0',
-        '--ffmpeg-location',ffmpeg,'--output',path.join(work,id+'.%(ext)s'),
-        'https://www.youtube.com/watch?v='+encodeURIComponent(id)
-      ], { windowsHide:true, timeout:12*60*1000, maxBuffer:2*1024*1024, encoding:'utf8' });
-      const generated=fs.readdirSync(work).map(name=>path.join(work,name)).find(file=>file.toLowerCase().endsWith('.mp3')&&fs.statSync(file).isFile());
-      if(!generated)throw new Error('yt-dlp/ffmpeg가 MP3 파일을 만들지 못했습니다.');
-      const stat=fs.statSync(generated);
-      if(stat.size<48*1024)throw new Error('변환된 MP3 파일 크기가 비정상적으로 작습니다: '+stat.size);
+      appendWinampDiagnostic('MP3 다운로드/변환 및 ID3 태그 준비 시작: id=' + id);
+      let sourcePath = finalPath;
+      let cached = false;
+      try { const stat = fs.statSync(finalPath); cached = stat.isFile() && stat.size >= 48 * 1024; } catch {}
+      if (!cached) {
+        await execFileAsync(ytdlp, [
+          '--no-warnings','--no-playlist','--no-progress','--no-part','--force-overwrites','--embed-metadata',
+          '--format','bestaudio[ext=m4a]/bestaudio','--extract-audio','--audio-format','mp3','--audio-quality','0',
+          '--ffmpeg-location',ffmpeg,'--output',path.join(work,id+'.%(ext)s'),
+          'https://www.youtube.com/watch?v='+encodeURIComponent(id)
+        ], { windowsHide:true, timeout:12*60*1000, maxBuffer:2*1024*1024, encoding:'utf8' });
+        sourcePath=fs.readdirSync(work).map(name=>path.join(work,name)).find(file=>file.toLowerCase().endsWith('.mp3')&&fs.statSync(file).isFile());
+        if(!sourcePath)throw new Error('yt-dlp/ffmpeg가 MP3 파일을 만들지 못했습니다.');
+        const sourceStat=fs.statSync(sourcePath);
+        if(sourceStat.size<48*1024)throw new Error('변환된 MP3 파일 크기가 비정상적으로 작습니다: '+sourceStat.size);
+      }
+      const taggedPath=path.join(work,id+'.tagged.mp3');
+      const tagged=await writeMp3Id3Tags(sourcePath,taggedPath,item);
       if(fs.existsSync(finalPath))fs.unlinkSync(finalPath);
-      fs.renameSync(generated,finalPath);
-      appendWinampDiagnostic('MP3 저장 완료: id='+id+', bytes='+stat.size+', path='+finalPath);
+      fs.renameSync(taggedPath,finalPath);
+      fs.writeFileSync(tagMarker,'ID3v2.3 title/artist '+new Date().toISOString(),'utf8');
+      appendWinampDiagnostic('MP3 제목 태그 기록 완료: id='+id+', title='+tagged.title+', artist='+(tagged.artist||'(미확인)')+', bytes='+tagged.size);
+      appendWinampDiagnostic((cached?'기존 MP3 캐시':'신규 MP3')+' 저장 및 태그 적용 완료: id='+id+', path='+finalPath);
       return finalPath;
-    } catch(error) { appendWinampDiagnostic('MP3 다운로드/변환 실패: id='+id+', '+String(error.message||error)); throw error; }
+    } catch(error) { appendWinampDiagnostic('MP3 다운로드/변환/태그 실패: id='+id+', '+String(error.message||error)); throw error; }
     finally { try{fs.rmSync(work,{recursive:true,force:true})}catch{} }
   })();
   mp3PreparationPromises.set(id,task);
@@ -203,7 +233,7 @@ function pruneWinampAudioCache(protectedIds=[]) {
   for(const file of files){
     if(count<=100&&bytes<=500*1024*1024)break;
     if(protectedSet.has(file.id))continue;
-    try{fs.unlinkSync(file.path);count--;bytes-=file.size;appendWinampDiagnostic('비활성 MP3 캐시 정리: id='+file.id+', bytes='+file.size)}
+    try{fs.unlinkSync(file.path);try{fs.unlinkSync(file.path+'.id3-v1')}catch{}count--;bytes-=file.size;appendWinampDiagnostic('비활성 MP3 캐시 정리: id='+file.id+', bytes='+file.size)}
     catch(error){appendWinampDiagnostic('MP3 캐시 정리 실패: id='+file.id+', '+String(error.message||error))}
   }
   appendWinampDiagnostic('MP3 캐시 현황: 곡='+count+', 용량='+bytes+', 보호된 현재 재생목록='+protectedSet.size);
