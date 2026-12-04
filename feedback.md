@@ -1930,3 +1930,11 @@
 - GitHub Actions run [47432704804](https://github.com/ryoobach/Easy_Music/actions/runs/47432704804)에서 Windows PowerShell 5.1 브리지 구문 검사는 통과했다.
 - `node --check app.js`에서 로그 전송 버튼 이벤트 바인딩 앞에 실제 줄바꿈 대신 문자 `\\n`이 들어가 SyntaxError가 발생했다.
 - 해당 바인딩의 잘못된 이스케이프 문자를 실제 줄바꿈으로 수정했다. 버전은 2.17을 유지하고 재빌드한다.
+
+### v2.17 빌드 시도 #2 — 성공
+- 수정한 소스 커밋: `3d911d5b5964f92b5f305a68a62f9b6a4163a3e8`
+- GitHub Actions run [47432891002](https://github.com/ryoobach/Easy_Music/actions/runs/47432891002): **success**
+- Node.js 구문 검사, Windows PowerShell 5.1 브리지 구문 검사, yt-dlp 실행 확인, Windows x64 패키징, 브리지/yt-dlp/ffmpeg 리소스 확인, SHA-256 생성 및 artifact 업로드 완료.
+- 산출물: `Easy_Music_Windows_x64_v2.17` (ZIP 및 SHA-256 파일)
+- Actions artifact ID: `15895250329`
+- 이 결과는 빌드 및 패키징 성공이다. 실제 WinAmp/WACUP에서 재시작 없이 append되고 끝곡 뒤 자동으로 이어지는지는 사용자 PC에서 최종 실기기 확인이 필요하다.
