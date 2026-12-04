@@ -29,6 +29,32 @@ public static class EasyMusicWinampNative {
     [DllImport("kernel32.dll")]
     public static extern IntPtr GlobalFree(IntPtr hMem);
 
+    public static IntPtr EnqueuePath(IntPtr hwnd, string playlistPath) {
+        byte[] bytes = Encoding.Default.GetBytes(playlistPath + "\0");
+        IntPtr data = Marshal.AllocHGlobal(bytes.Length);
+        IntPtr cdsPtr = IntPtr.Zero;
+        try {
+            Marshal.Copy(bytes, 0, data, bytes.Length);
+            COPYDATASTRUCT cds = new COPYDATASTRUCT();
+            cds.dwData = new IntPtr(100); // IPC_ENQUEUEFILE
+            cds.cbData = bytes.Length;
+            cds.lpData = data;
+            cdsPtr = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(COPYDATASTRUCT)));
+            Marshal.StructureToPtr(cds, cdsPtr, false);
+            return SendMessage(hwnd, 0x004A, IntPtr.Zero, cdsPtr); // WM_COPYDATA
+        } finally {
+            if (cdsPtr != IntPtr.Zero) Marshal.FreeHGlobal(cdsPtr);
+            Marshal.FreeHGlobal(data);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct COPYDATASTRUCT {
+        public IntPtr dwData;
+        public int cbData;
+        public IntPtr lpData;
+    }
+
     public static int Ipc(IntPtr hwnd, int wParam, int command) {
         return unchecked((int)SendMessage(hwnd, 0x0400, new IntPtr(wParam), new IntPtr(command)).ToInt64());
     }
@@ -83,6 +109,19 @@ function Find-WinampWindow([int]$TargetProcessId = 0) {
     if ($p) { $w = [IntPtr]$p.MainWindowHandle }
   }
   return $w
+}
+
+function Send-WinampEnqueuePath([IntPtr]$Window, [string]$PlaylistPath) {
+  if ($Window -eq [IntPtr]::Zero) { throw 'Winamp main window not found.' }
+  if (-not (Test-Path -LiteralPath $PlaylistPath -PathType Leaf)) { throw "M3U not found: $PlaylistPath" }
+  # Winamp SDK IPC_ENQUEUEFILE (100) via WM_COPYDATA is append-only:
+  # it enqueues a file/playlist without clearing the current PL or changing playback.
+  $result = [EasyMusicWinampNative]::EnqueuePath($Window, $PlaylistPath)
+  Add-BridgeLog "IPC_ENQUEUEFILE/WM_COPYDATA 전송: result=$result, path=$PlaylistPath"
+  if ($result -eq [IntPtr]::Zero) {
+    throw "Winamp IPC_ENQUEUEFILE가 요청을 수락하지 않았습니다. 경로=$PlaylistPath"
+  }
+  return $result
 }
 
 function Send-WinampDropFiles([IntPtr]$Window, [string[]]$Paths) {
@@ -178,17 +217,13 @@ if ($action -eq 'sync') {
    foreach ($audioPath in $audioPaths) {
      if ($audioPath -match '^https?://' -or -not (Test-Path -LiteralPath $audioPath -PathType Leaf)) { throw "M3U entry is not a saved local audio file: $audioPath" }
    }
-   $playlistEditor = Find-WinampPlaylistEditor
-   if ($playlistEditor -eq [IntPtr]::Zero) {
-     Add-BridgeLog "안전 중단: Playlist Editor 창을 찾지 못해 메인 창 드롭을 생략했습니다."
-     [ordered]@{ ok = $false; count = 0; beforeCount = $beforeCount; afterCount = $beforeCount; error = 'WACUP Playlist Editor 창을 열고 다시 시도해 주세요. 기존 재생목록 보호를 위해 추가를 중단했습니다.'; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
-     exit 0
-   }
    $beforeIndex = [EasyMusicWinampNative]::Ipc($window, 0, 125)
    $beforeState = [EasyMusicWinampNative]::Ipc($window, 0, 104)
-   Add-BridgeLog "Playlist Editor 하단에 MP3 추가: before=$beforeCount, expected=$expectedCount, index=$beforeIndex, state=$beforeState"
-   Send-WinampDropFiles $playlistEditor $audioPaths
-   $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $expectedCount) 8000
+   Add-BridgeLog "Winamp SDK IPC_ENQUEUEFILE로 append 시작: before=$beforeCount, expected=$expectedCount, index=$beforeIndex, state=$beforeState"
+   # Send the M3U to the main player window. Unlike WM_DROPFILES, the official
+   # IPC_ENQUEUEFILE contract explicitly appends the playlist and preserves playback.
+   [void](Send-WinampEnqueuePath $window $playlistPath)
+   $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $expectedCount) 12000
    $afterIndex = [EasyMusicWinampNative]::Ipc($window, 0, 125)
    $afterState = [EasyMusicWinampNative]::Ipc($window, 0, 104)
    if ($afterCount -ne ($beforeCount + $expectedCount)) {
