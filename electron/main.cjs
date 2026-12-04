@@ -440,8 +440,8 @@ function sanitizeDiagnosticText(value) {
     text = text.split(source.replace(/\\/g, '/')).join(replacement);
   }
   text = text.replace(/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9_]{20,}/g, '[REDACTED_GITHUB_TOKEN]');
-  text = text.replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]');
-  text = text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]');
+  text = text.replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]');
+  text = text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]');
   return text;
 }
 ipcMain.handle('diagnostics:set-github-token', async (_event, payload = {}) => {
@@ -484,7 +484,7 @@ ipcMain.handle('diagnostics:upload', async (_event, payload = {}) => {
       '',
       '===== WinAmp/WACUP 및 MP3 공급 로그 =====',
       winampLog || '(WinAmp 로그 없음)'
-    ].join('\\r\\n');
+    ].join('\r\n');
     const safeReport = sanitizeDiagnosticText(report).slice(-800000);
     const now = new Date();
     const datePath = now.toISOString().slice(0, 10).replace(/-/g, '/');
