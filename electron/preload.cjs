@@ -4,7 +4,7 @@ contextBridge.exposeInMainWorld('easyMusicNative', Object.freeze({
   youtubeAudioUrl: (id, refresh = false) => ipcRenderer.invoke('youtube:audio-url', { id, refresh }),
   winampSync: payload => ipcRenderer.invoke('winamp:sync', payload),
   winampWritePlaylist: payload => ipcRenderer.invoke('winamp:write-playlist', payload),
-  winampDragPlaylist: items => ipcRenderer.sendSync('winamp:drag-playlist-sync', { items }),
+  winampStartNativeDrag: payload => ipcRenderer.invoke('winamp:start-native-drag', payload),
   winampOpenPlaylist: () => ipcRenderer.invoke('winamp:open-playlist'),
   winampShowPlaylist: () => ipcRenderer.invoke('winamp:show-playlist'),
   winampShowPlaylistWindow: () => ipcRenderer.invoke('winamp:show-playlist-window'),

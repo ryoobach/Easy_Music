@@ -303,42 +303,42 @@ ipcMain.handle('winamp:write-playlist', async (_event, payload = {}) => {
     return { ok: false, error: String(error.message || error) };
   }
 });
-ipcMain.on('winamp:drag-playlist-sync', (event, payload = {}) => {
+ipcMain.handle('winamp:start-native-drag', async (event, payload = {}) => {
   try {
-    if (process.platform !== 'win32') throw new Error('Winamp/WACUP 드래그 전달은 Windows 앱에서만 사용할 수 있습니다.');
-    const items = (Array.isArray(payload.items) ? payload.items : []).slice(0, 500);
+    if (process.platform !== 'win32') throw new Error('Winamp/WACUP 위치 삽입 드래그는 Windows 데스크톱 앱에서만 사용할 수 있습니다.');
+    const items = (Array.isArray(payload.items) ? payload.items : []).slice(0, 100);
     if (!items.length) throw new Error('끌어다 놓을 곡이 없습니다.');
+    appendWinampDiagnostic('Winamp PL 위치 삽입용 네이티브 드래그 준비 시작: 요청=' + items.length + '곡');
     const entries = [];
     for (const item of items) {
       const id = String(item?.id || '');
       if (!/^[A-Za-z0-9_-]{11}$/.test(id)) continue;
-      const dragSource = path.join(winampAudioCacheDirectory(), id + '.mp3');
-      if (!fs.existsSync(dragSource)) throw new Error('저장된 MP3가 아직 없습니다. 먼저 Winamp 연결 또는 PL 추가를 실행해 주세요.');
+      const mp3Path = await prepareWinampMp3(item);
       const title = String(item.title || 'YouTube 음악').replace(/[\r\n\0]/g, ' ').slice(0, 240);
       const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
-      entries.push('#EXTINF:' + duration + ',' + title, dragSource);
+      entries.push('#EXTINF:' + duration + ',' + title, mp3Path);
     }
-    if (!entries.length) throw new Error('유효한 곡을 찾지 못했습니다.');
+    if (!entries.length) throw new Error('유효한 MP3 파일을 준비하지 못했습니다.');
     const dragDirectory = path.join(app.getPath('temp'), 'EasyMusic-Drag');
     fs.mkdirSync(dragDirectory, { recursive: true });
     const dragPath = path.join(dragDirectory, 'Easy_Music_Drag_' + Date.now() + '.m3u');
     fs.writeFileSync(dragPath, '\uFEFF' + ['#EXTM3U', ...entries].join('\r\n') + '\r\n', 'utf8');
-
     const iconCandidates = [
-      path.join(appRoot, 'assets', 'app-icon.png'),
       path.join(appRoot, 'assets', 'our-icon.png'),
+      path.join(appRoot, 'assets', 'app-icon.png'),
       path.join(appRoot, 'assets', 'icon.ico')
     ];
     const validIconPath = iconCandidates.find(p => fs.existsSync(p));
     const dragIcon = validIconPath ? nativeImage.createFromPath(validIconPath) : nativeImage.createEmpty();
-
-    event.sender.startDrag({ file: dragPath, icon: dragIcon });
+    if (event.sender.isDestroyed()) throw new Error('드래그를 시작할 앱 창이 이미 닫혔습니다.');
+    event.sender.startDrag({ files: [dragPath], icon: dragIcon });
     const count = entries.length / 2;
-    appendWinampDiagnostic('Winamp/WACUP 드래그 재생목록 준비 완료: 실제 CDN 주소=' + count + '곡, 경로=' + dragPath);
-    event.returnValue = { ok: true, count };
+    appendWinampDiagnostic('Winamp PL 위치 삽입용 M3U 네이티브 드래그 시작: 곡=' + count + ', 경로=' + dragPath +
+      '. 자동 추가 명령을 사용하지 않아 기존 PL을 교체하지 않습니다.');
+    return { ok: true, count, path: dragPath };
   } catch (error) {
-    appendWinampDiagnostic('Winamp/WACUP 드래그 전달 실패: ' + String(error.message || error));
-    event.returnValue = { ok: false, error: String(error.message || error) };
+    appendWinampDiagnostic('Winamp PL 위치 삽입 네이티브 드래그 실패: ' + String(error.message || error));
+    return { ok: false, error: String(error.message || error) };
   }
 });
 ipcMain.handle('winamp:open-playlist', async () => {

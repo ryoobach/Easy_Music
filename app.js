@@ -18,7 +18,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 2.10",
+    "앱 버전: 2.11",
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "M3U/M3U8 자동 갱신: true",
@@ -1264,25 +1264,25 @@ function selectQueueIndex(index,event,checked){
 }
 function startWacupDragFromItems(items,event){
   const native=window.easyMusicNative;
-  if(!native?.winampAppendToLivePlaylist){event.preventDefault();playerMessage("WACUP 재생목록 전달은 Windows 데스크톱 앱에서 사용할 수 있습니다.");return}
+  if(!native?.winampStartNativeDrag){event.preventDefault();playerMessage("PL 위치 삽입 드래그는 Windows 데스크톱 앱에서 사용할 수 있습니다.");return}
   event.preventDefault();
   event.stopPropagation();
   const selected=(Array.isArray(items)?items:[]).filter(track=>track&&track.id);
   if(!selected.length){playerMessage("전달할 곡이 없습니다.");return}
-  playerMessage(selected.length+"곡의 실제 오디오 주소를 추출해 WACUP에 전달하고 있습니다.");
-  native.winampAppendToLivePlaylist({items:selected}).then(result=>{
+  playerMessage(selected.length+"곡의 MP3를 준비하고 있습니다. 준비가 끝나면 마우스를 놓을 PL 위치로 끌어다 놓으세요.");
+  native.winampStartNativeDrag({items:selected}).then(result=>{
     if(!result?.ok){
-      const detail=result?.error||"재생목록 추가를 확인하지 못했습니다.";
-      playerMessage("WACUP 전달 실패: "+detail);
-      recordDiagnosticLog("ERROR","WACUP 직접 전달 실패",detail);
+      const detail=result?.error||"네이티브 드래그를 시작하지 못했습니다.";
+      playerMessage("PL 드래그 실패: "+detail);
+      recordDiagnosticLog("ERROR","Winamp PL 위치 삽입 드래그 실패",detail);
       return;
     }
-    playerMessage(result.count+"곡을 WACUP 재생목록에 추가했습니다. (기존 "+(result.beforeCount??"?")+"곡 → "+(result.afterCount??"?")+"곡)");
-    recordDiagnosticLog("INFO","WACUP 직접 전달 완료","추가="+result.count+", 기존="+(result.beforeCount??"?")+", 이후="+(result.afterCount??"?"));
+    playerMessage(result.count+"곡을 드래그 중입니다. 기존 PL에서 원하는 위치에 놓으세요.");
+    recordDiagnosticLog("INFO","Winamp PL 위치 삽입 드래그 시작","곡 수="+result.count+", M3U="+(result.path||""));
   }).catch(error=>{
     const detail=String(error?.message||error);
-    playerMessage("WACUP 전달 실패: "+detail);
-    recordDiagnosticLog("ERROR","WACUP 직접 전달 예외",detail);
+    playerMessage("PL 드래그 실패: "+detail);
+    recordDiagnosticLog("ERROR","Winamp PL 네이티브 드래그 예외",detail);
   });
 }
 function renderYoutubeQueue(){
@@ -1661,15 +1661,20 @@ function updateSearchAddButton(){
   button.textContent=count+"곡 추가";
   button.disabled=count===0;
   const selectAllButton=$("selectAllSearchResults");
-  if(selectAllButton)selectAllButton.disabled=songSearchResults.length===0;
+  if(selectAllButton){
+    selectAllButton.disabled=songSearchResults.length===0;
+    selectAllButton.textContent=songSearchResults.length>0&&count===songSearchResults.length?"전체 해제":"전체 선택";
+    selectAllButton.setAttribute("aria-pressed",String(songSearchResults.length>0&&count===songSearchResults.length));
+  }
 }
 function selectAllSearchResults(){
   const allIndices=songSearchResults.map((_,index)=>index);
-  searchSelectionAnchor=allIndices.length?0:-1;
-  setSearchSelection(allIndices);
-  $("songSearchStatus").textContent=allIndices.length
-    ?allIndices.length+"곡 전체가 선택되었습니다. ("+searchSelectedIndices.size+"/"+songSearchResults.length+")"
-    :"선택할 검색 결과가 없습니다.";
+  const alreadyAll=allIndices.length>0&&searchSelectedIndices.size===allIndices.length;
+  searchSelectionAnchor=alreadyAll||!allIndices.length?-1:0;
+  setSearchSelection(alreadyAll?[]:allIndices);
+  $("songSearchStatus").textContent=!allIndices.length
+    ?"선택할 검색 결과가 없습니다."
+    :alreadyAll?"전체 선택을 해제했습니다.":"전체 "+allIndices.length+"곡을 선택했습니다.";
 }
 function setSearchSelection(indices){
   const values=Array.from(indices??[],value=>Number(value));
