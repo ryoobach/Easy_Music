@@ -157,7 +157,7 @@ if ($action -eq 'sync') {
    # Send actual CDN URLs directly to the already-running player window.
    # This avoids launching a second process with the /ADD command-line switch.
    $playlistLines = [System.IO.File]::ReadAllLines($playlistPath, [System.Text.Encoding]::UTF8)
-   $urls = @($playlistLines | ForEach-Object { [string]$_ } | Where-Object { $_ -and $_ -notmatch '^\\s*#' })
+   $urls = @($playlistLines | ForEach-Object { [string]$_ } | Where-Object { $_ -and $_ -notmatch '^\s*#' })
    if ($urls.Count -ne $expectedCount) { throw "M3U entry count mismatch: expected=$expectedCount, actual=$($urls.Count)" }
    Add-BridgeLog "실행 중인 플레이어 창에 CDN 주소 직접 추가: before=$beforeCount, expected=$expectedCount"
    Send-WinampDropFiles $window $urls
