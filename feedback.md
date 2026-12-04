@@ -1925,3 +1925,8 @@
 - 빌드 성공만으로 WinAmp/WACUP 실시간 append 성공을 단정하지 않는다. 사용자 PC에서 재시작 없이 PL 항목 수 증가, 기존 목록/현재 재생 위치 보존, 새 곡 연속 재생, 끝곡 도달 후 자동 보충을 확인해야 한다.
 - GitHub 로그 업로드는 실제 Windows 앱에서 토큰 권한과 네트워크를 이용한 전송 확인이 필요하다. 최초 토큰 입력은 저장소 `ryoobach/Easy_Music`에 Contents: Read and write 권한만 부여한 Fine-grained token을 사용한다.
 - 이번 2.17은 검증 대기 버전이다. 빌드 실패 시 성공 빌드 버전 규칙에 따라 버전을 올린 것으로 계산하지 않는다.
+
+### v2.17 빌드 시도 #1 — 실패 및 수정
+- GitHub Actions run [47432704804](https://github.com/ryoobach/Easy_Music/actions/runs/47432704804)에서 Windows PowerShell 5.1 브리지 구문 검사는 통과했다.
+- `node --check app.js`에서 로그 전송 버튼 이벤트 바인딩 앞에 실제 줄바꿈 대신 문자 `\\n`이 들어가 SyntaxError가 발생했다.
+- 해당 바인딩의 잘못된 이스케이프 문자를 실제 줄바꿈으로 수정했다. 버전은 2.17을 유지하고 재빌드한다.
