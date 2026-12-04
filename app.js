@@ -18,7 +18,7 @@ function buildDiagnosticLog() {
   const lines = [
     "Easy Music 진단 로그",
     "기록 시각: " + new Date().toLocaleString("ko-KR", { hour12: false }),
-    "앱 버전: 2.14",
+    "앱 버전: " + (window.easyMusicNative?.appVersion || "알 수 없음"),
     "플랫폼: " + (window.easyMusicNative ? "Windows Electron" : /Android/i.test(navigator.userAgent) ? "Android/WebView" : "Web"),
     "브라우저: " + navigator.userAgent,
     "M3U/M3U8 자동 갱신: true",
@@ -30,6 +30,42 @@ function buildDiagnosticLog() {
     ? diagnosticLogEntries.map(item => "[" + item.time + "] " + item.level + " " + item.message + (item.detail ? "\n" + item.detail : ""))
     : ["현재 세션에 기록된 오류가 없습니다."]));
   return lines.join("\n");
+}
+async function uploadDiagnosticLog() {
+  const button = $("uploadDiagnosticLog");
+  const status = $("diagnosticUploadStatus");
+  const native = window.easyMusicNative;
+  if (!native?.uploadDiagnostics || !native?.setGitHubToken) {
+    if (status) status.textContent = "GitHub 로그 전송은 Windows 데스크톱 앱에서 사용할 수 있습니다.";
+    return;
+  }
+  if (button) button.disabled = true;
+  if (status) status.textContent = "진단 로그를 정리해 GitHub에 전송하고 있습니다…";
+  try {
+    const rendererLog = buildDiagnosticLog();
+    let result = await native.uploadDiagnostics({ rendererLog });
+    if (result?.needsToken) {
+      const token = window.prompt(
+        "최초 1회 GitHub 로그 저장 권한이 필요합니다.\nFine-grained token(저장소 ryoobach/Easy_Music, Contents: Read and write)을 입력하세요.\n토큰은 이 PC의 Windows 안전 저장소에 암호화해 보관합니다.",
+        ""
+      );
+      if (!token) {
+        if (status) status.textContent = "로그 전송을 취소했습니다.";
+        return;
+      }
+      const saved = await native.setGitHubToken(token);
+      if (!saved?.ok) throw new Error(saved?.error || "GitHub 토큰을 안전하게 저장하지 못했습니다.");
+      result = await native.uploadDiagnostics({ rendererLog });
+    }
+    if (!result?.ok) throw new Error(result?.error || "GitHub 로그 전송에 실패했습니다.");
+    if (status) status.textContent = "저장 완료: " + result.path;
+    recordDiagnosticLog("INFO", "진단 로그 GitHub 전송 완료", result.path);
+  } catch (error) {
+    if (status) status.textContent = "로그 전송 실패: " + (error?.message || String(error));
+    recordDiagnosticLog("ERROR", "진단 로그 GitHub 전송 실패", error?.stack || error?.message || String(error));
+  } finally {
+    if (button) button.disabled = false;
+  }
 }
 async function copyDiagnosticLog(statusId = "diagnosticCopyStatus") {
   const text = buildDiagnosticLog();
@@ -1877,7 +1913,7 @@ async function addSearchResults(mode="selected"){
   if(fresh.length)closeSongSearch();
 }
 function addSelectedSearchResults(){addSearchResults("selected")}
-$("copyDiagnosticLog")?.addEventListener("click", () => copyDiagnosticLog());
+$("copyDiagnosticLog")?.addEventListener("click", () => copyDiagnosticLog());\n$("uploadDiagnosticLog")?.addEventListener("click", uploadDiagnosticLog);
 $("copySongSearchDiagnosticLog")?.addEventListener("click", () => copyDiagnosticLog("songSearchDiagnosticCopyStatus"));
 $("copyWinampLog")?.addEventListener("click", async () => {
   const status = $("winampCopyStatus");
