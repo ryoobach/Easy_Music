@@ -2016,6 +2016,8 @@ if(youtubeQueue.length)void writeWinampPlaylistFile(false,"앱 시작 시 저장
 else recordDiagnosticLog("INFO","앱 시작 M3U 생성 보류","활성 클립이 선택되기 전에는 빈 재생목록을 만들지 않습니다.");
 syncPlayToggle();recordDiagnosticLog("INFO","M3U 자동 갱신 활성","Winamp 실행 여부와 관계없이 클립 재생목록 파일을 갱신합니다.");
 let winampStatusChecking=false;
+let lastWinampObservedIndex=null;
+let lastWinampObservedTotal=null;
 async function pollWinampStatus(){
   if(!winampOutputActive||winampStatusChecking||!window.easyMusicNative?.winampStatus)return;
   winampStatusChecking=true;
@@ -2023,31 +2025,56 @@ async function pollWinampStatus(){
     const status=await window.easyMusicNative.winampStatus();
     if(status?.ok){
       const index=Number(status.index);
-      if(index>=0&&index<youtubeQueue.length&&index!==currentQueueIndex){
-        currentQueueIndex=index;renderYoutubeQueue();
+      const total=Math.max(0,Number(status.total)||0);
+      const validIndex=Number.isInteger(index)&&index>=0&&index<Math.max(total,1);
+      const playerRemaining=validIndex?Math.max(0,total-index-1):Number.POSITIVE_INFINITY;
+      if(index!==lastWinampObservedIndex||total!==lastWinampObservedTotal){
+        recordDiagnosticLog("INFO","WinAmp/WACUP 실제 PL 위치 감지",
+          "현재 곡="+(validIndex?(index+1):"미선택")+"/"+total+
+          ", 남은 곡="+(Number.isFinite(playerRemaining)?playerRemaining:"미확인")+
+          ", 재생="+Boolean(status.playing)+", 일시정지="+Boolean(status.paused));
+        lastWinampObservedIndex=index;
+        lastWinampObservedTotal=total;
+      }
+      if(validIndex&&index<youtubeQueue.length&&index!==currentQueueIndex){
+        currentQueueIndex=index;
+        renderYoutubeQueue();
         playerMessage("Winamp 재생 중: "+(youtubeQueue[index].title||"YouTube 음악"));
-        void syncWinampQueue().catch(error=>recordDiagnosticLog("ERROR","Winamp 다음 곡 선전달 실패",error?.stack||error?.message||String(error)));
-        if(youtubeQueue.length-currentQueueIndex-1<=5)refillPresetQueue();
+        // Track changes are status updates only. Never run the full sync here:
+        // winampSync clears/rebuilds the player playlist and interrupts live append.
+        recordDiagnosticLog("INFO","WinAmp 곡 전환 감지",
+          "현재 곡="+(index+1)+"/"+total+", 남은 곡="+playerRemaining+
+          "; 기존 PL을 유지하고 전체 목록 교체는 실행하지 않음");
       }
       const playing=Boolean(status.playing);
-      if(playing&&index>=0&&index<youtubeQueue.length)rememberActivePlayback(youtubeQueue[index]);
+      if(playing&&validIndex&&index<youtubeQueue.length)rememberActivePlayback(youtubeQueue[index]);
       lastWinampPositionSeconds=Math.max(0,Number(status.positionSeconds)||0);
       lastWinampPlaying=playing;
       if(playerIsPlaying!==playing){playerIsPlaying=playing;syncPlayToggle()}
       const missingWinampItems = youtubeQueue.filter(item => item?.id && !winampDeliveredQueueIds.has(String(item.id)));
-      if (missingWinampItems.length && !winampAppendInProgress && Date.now() - lastWinampAppendRetryAt > 5000) {
-        lastWinampAppendRetryAt = Date.now();
-        recordDiagnosticLog("WARN", "Winamp PL 누락 항목 감지", "Easy Music 큐=" + youtubeQueue.length +
-          "곡, Winamp 미전달=" + missingWinampItems.length + "곡, 플레이어 PL=" + Number(status.total || 0) + "곡");
-        void syncWinampQueueAfterChange("자동 PL 누락 항목 재전달", missingWinampItems);
+      if(missingWinampItems.length&&!winampAppendInProgress&&Date.now()-lastWinampAppendRetryAt>5000){
+        lastWinampAppendRetryAt=Date.now();
+        recordDiagnosticLog("WARN","WinAmp PL 미전달 곡 감지",
+          "Easy Music 큐="+youtubeQueue.length+"곡, 미전달="+missingWinampItems.length+
+          "곡, 실제 PL="+total+"곡, 현재="+(validIndex?(index+1):"미선택")+
+          ", 남은 PL="+(Number.isFinite(playerRemaining)?playerRemaining:"미확인"));
+        void syncWinampQueueAfterChange("자동 PL 누락 항목 재전달",missingWinampItems);
       }
-      const remaining=youtubeQueue.length-currentQueueIndex-1;
-      if(activePlaylistPresetId&&remaining<=5&&!queueRefillPromise&&Date.now()-lastQueueRefillAttemptAt>20000){
-        recordDiagnosticLog("INFO","Winamp 재생목록 자동 보충 감시","현재 인덱스="+currentQueueIndex+", 남은 곡="+remaining);
+      const queueRemaining=youtubeQueue.length-currentQueueIndex-1;
+      const playerNeedsRefill=Number.isFinite(playerRemaining)&&playerRemaining<=5;
+      const queueNeedsRefill=queueRemaining<=5;
+      if(activePlaylistPresetId&&(playerNeedsRefill||queueNeedsRefill)&&!queueRefillPromise&&Date.now()-lastQueueRefillAttemptAt>20000){
+        recordDiagnosticLog("INFO","실제 WinAmp PL 기준 자동 곡 보충 시작",
+          "WinAmp PL="+(validIndex?(index+1):"미선택")+"/"+total+
+          ", 플레이어 남은 곡="+(Number.isFinite(playerRemaining)?playerRemaining:"미확인")+
+          ", Easy Music 큐 남은 곡="+queueRemaining+
+          ", 기준="+(playerNeedsRefill?"실제 PL 잔여 5곡 이하":"Easy Music 큐 잔여 5곡 이하"));
         void refillPresetQueue(true);
       }
     }
-  }catch(error){}finally{winampStatusChecking=false}
+  }catch(error){
+    recordDiagnosticLog("WARN","WinAmp 상태 조회 실패",error?.message||String(error));
+  }finally{winampStatusChecking=false}
 }
 setInterval(()=>{void pollWinampStatus()},1200);
 setInterval(()=>{
