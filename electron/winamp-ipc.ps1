@@ -231,8 +231,18 @@ if ($action -eq 'sync') {
      [ordered]@{ ok = $false; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; error = 'Playlist Editor append count mismatch'; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
      exit 0
    }
-   Add-BridgeLog "Playlist Editor 하단 추가 검증 성공: before=$beforeCount, added=$expectedCount, after=$afterCount, index=$afterIndex, state=$afterState"
-   [ordered]@{ ok = $true; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; beforeIndex = $beforeIndex; afterIndex = $afterIndex; beforeState = $beforeState; afterState = $afterState; playbackPreserved = ($afterIndex -eq $beforeIndex -and $afterState -eq $beforeState); logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+   $autoResumed = $false
+   if ($data.resumeIfAtEnd -and $beforeState -eq 0 -and $beforeCount -gt 0 -and $beforeIndex -ge ($beforeCount - 1) -and $expectedCount -gt 0) {
+     Add-BridgeLog "끝곡 도달 후 정지 상태 감지: 새로 추가된 첫 곡 index=$beforeCount 에서 자동 재개"
+     [void][EasyMusicWinampNative]::Ipc($window, $beforeCount, 121)
+     [void][EasyMusicWinampNative]::Ipc($window, 0, 102)
+     Start-Sleep -Milliseconds 250
+     $autoResumed = $true
+   }
+   $afterIndex = [EasyMusicWinampNative]::Ipc($window, 0, 125)
+   $afterState = [EasyMusicWinampNative]::Ipc($window, 0, 104)
+   Add-BridgeLog "IPC_ENQUEUEFILE append 검증 성공: before=$beforeCount, added=$expectedCount, after=$afterCount, index=$afterIndex, state=$afterState, autoResumed=$autoResumed"
+   [ordered]@{ ok = $true; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; beforeIndex = $beforeIndex; afterIndex = $afterIndex; beforeState = $beforeState; afterState = $afterState; autoResumed = $autoResumed; playbackPreserved = (-not $autoResumed -and $afterIndex -eq $beforeIndex -and $afterState -eq $beforeState); logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
  } elseif ($action -eq 'open-playlist') {
   $playlistPath = [string]$data.path
   if (-not $playlistPath -or -not (Test-Path -LiteralPath $playlistPath)) { throw 'M3U not found' }
