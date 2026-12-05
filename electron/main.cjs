@@ -427,8 +427,9 @@ ipcMain.handle('winamp:show-playlist', () => {
   return { ok: true, path: filePath };
 });
 
-function winampDiagnosticPath() { return path.join(app.getPath('userData'), 'winamp-diagnostics.log'); }
-function rendererDiagnosticPath() { return path.join(app.getPath('userData'), 'easy-music-diagnostics.log'); }
+function diagnosticLogsDirectory() { return path.join(app.getPath('userData'), 'logs'); }
+function winampDiagnosticPath() { return path.join(diagnosticLogsDirectory(), 'winamp-wacup-diagnostics.log'); }
+function rendererDiagnosticPath() { return path.join(diagnosticLogsDirectory(), 'easy-music-diagnostics.log'); }
 ipcMain.handle('diagnostics:append-renderer-log', async (_event, entry = {}) => {
   try {
     fs.mkdirSync(path.dirname(rendererDiagnosticPath()), { recursive: true });
@@ -603,7 +604,8 @@ ipcMain.handle('diagnostics:upload', async (_event, payload = {}) => {
 function appendWinampDiagnostic(lines) {
   const list = Array.isArray(lines) ? lines : [String(lines || '')];
   const text = list.filter(Boolean).map(line => '[' + new Date().toISOString() + '] ' + String(line)).join('\r\n') + '\r\n';
-  try { fs.appendFileSync(winampDiagnosticPath(), text, 'utf8'); } catch (error) { console.error('Winamp log write failed:', error); }
+  try { fs.mkdirSync(diagnosticLogsDirectory(), { recursive: true }); fs.appendFileSync(winampDiagnosticPath(), text, 'utf8'); }
+  catch (error) { console.error('Winamp log write failed:', error); }
 }
 async function runWinampBridge(data) {
   appendWinampDiagnostic('요청 시작: action=' + data.action + (Array.isArray(data.items) ? ', 곡 수=' + data.items.length : ''));
