@@ -371,3 +371,10 @@
 .queue-url-drag-out,.search-url-drag-out{flex:none!important;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid #4f9c83;border-radius:7px;color:#8de0bd!important;font-size:18px!important;font-weight:700;cursor:grab;user-select:none;touch-action:none;text-decoration:none!important}
 .queue-url-drag-out:hover,.search-url-drag-out:hover{background:#245b4a;color:#fff!important;border-color:#8de0bd}
 .queue-url-drag-out:active,.search-url-drag-out:active{cursor:grabbing}
+
+/* GitHub token setup dialog */
+.github-token-card{height:auto;max-height:min(84vh,520px);gap:12px}
+.github-token-card h2{margin:4px 40px 0 0;color:var(--text);font-size:20px}
+.github-token-description{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
+.github-token-card input{width:100%;box-sizing:border-box;background:#111229;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:12px;font:inherit}
+.github-token-card .song-search-footer{margin-top:4px;padding-top:10px}
