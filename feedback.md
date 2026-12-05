@@ -2141,3 +2141,6 @@
 - 현재 정식 버전은 2.23.0 유지. 다음 정식 버전 2.24.0은 이번 수정 소스의 Windows x64 빌드 성공 후에만 반영한다.
 - 대기 테스트: Node 구문 검사, Electron x64 ZIP 패키징, PowerShell 브리지 검사, 실제 WACUP에서 최초 PL 적재/부분 실패 시 유효 곡 전달/기존 PL append/드래그/로그 업로드.
 - 자동 빌드 성공은 패키지 검증이며, WACUP 실기기 및 GitHub 업로드 성공 전까지 기능 완료로 표시하지 않는다.
+
+- 추가 보완 커밋: WACUP 부분 실패 시 곡 재생 위치를 원본 곡 ID로 매핑하고, 선택 재생도 곡 ID 기준으로 전달한다. 드래그 MP3 준비는 공통 병렬 준비기(`buildWinampPlaylist`)를 재사용해 준비 시간을 줄인다.
+- 추가 커밋: main.cjs `a3a2f97`, preload.cjs `775e66f`, app.js `5fa3c0d`, main.cjs `f1b0b17`.
