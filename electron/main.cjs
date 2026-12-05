@@ -309,28 +309,18 @@ ipcMain.handle('winamp:prepare-native-drag', async (_event, payload = {}) => {
     const items = (Array.isArray(payload.items) ? payload.items : []).slice(0, 100);
     if (!items.length) throw new Error('끌어다 놓을 곡이 없습니다.');
     appendWinampDiagnostic('Winamp PL 위치 삽입용 MP3 사전 준비 시작: 요청=' + items.length + '곡');
-    const entries = [];
-    const failed = [];
-    for (const item of items) {
-      const id = String(item?.id || '');
-      if (!/^[A-Za-z0-9_-]{11}$/.test(id)) { failed.push({ id, title: String(item?.title || ''), error: '잘못된 YouTube 영상 ID' }); continue; }
-      try {
-        const mp3Path = await prepareWinampMp3(item);
-        const title = String(item.title || 'YouTube 음악').replace(/[\r\n\0]/g, ' ').slice(0, 240);
-        const duration = Number(item.durationSeconds) > 0 ? Math.max(1, Math.min(86400, Math.round(Number(item.durationSeconds)))) : -1;
-        entries.push('#EXTINF:' + duration + ',' + title, mp3Path);
-      } catch (error) {
-        failed.push({ id, title: String(item?.title || ''), error: String(error.message || error) });
-        appendWinampDiagnostic('드래그용 MP3 준비 실패: id=' + id + ', ' + String(error.message || error));
-      }
+    const playlist = await buildWinampPlaylist(items);
+    if (!playlist.count) {
+      const detail = playlist.failed.slice(0, 5).map(item => item.error).join(' / ');
+      throw new Error('드래그할 MP3를 준비하지 못했습니다. ' + detail);
     }
-    if (!entries.length) throw new Error('드래그할 MP3를 준비하지 못했습니다. 실패 ' + failed.length + '곡. ' + failed.slice(0, 4).map(item => item.error).join(' / '));
+    if (playlist.failed.length) appendWinampDiagnostic('드래그 준비 일부 실패: 준비=' + playlist.count + '곡, 실패=' + playlist.failed.length + '곡');
     const dragDirectory = path.join(app.getPath('temp'), 'EasyMusic-Drag');
     fs.mkdirSync(dragDirectory, { recursive: true });
     const dragPath = path.join(dragDirectory, 'Easy_Music_Drag_' + Date.now() + '.m3u');
-    fs.writeFileSync(dragPath, '\uFEFF' + ['#EXTM3U', ...entries].join('\r\n') + '\r\n', 'utf8');
-    appendWinampDiagnostic('Winamp PL 드래그 파일 준비 완료: 곡=' + (entries.length / 2) + ', 실패=' + failed.length + ', 경로=' + dragPath);
-    return { ok: true, count: entries.length / 2, path: dragPath, failed };
+    fs.writeFileSync(dragPath, playlist.content, 'utf8');
+    appendWinampDiagnostic('Winamp PL 드래그 파일 준비 완료: 곡=' + playlist.count + ', 실패=' + playlist.failed.length + ', 경로=' + dragPath);
+    return { ok: true, count: playlist.count, path: dragPath, failed: playlist.failed };
   } catch (error) {
     appendWinampDiagnostic('Winamp PL 드래그 파일 준비 실패: ' + String(error.message || error));
     return { ok: false, error: String(error.message || error) };
