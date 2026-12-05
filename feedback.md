@@ -2097,3 +2097,12 @@
 - 대상: Windows x64 전용
 - 검증 대기: Node 구문 검사, PowerShell 5.1 브리지 구문 검사, Electron ZIP 패키징, yt-dlp/ffmpeg/브리지 리소스 포함, SHA-256 및 artifact 업로드.
 - GitHub Actions 빌드 성공은 패키지 생성 확인일 뿐이며, 실제 WACUP PL append/드래그 및 GitHub 로그 전송은 사용자 PC 실기기 검증 전까지 완료로 판정하지 않는다.
+
+
+## 2026-12-05 — v2.23 Windows x64 빌드 성공
+- 실행: GitHub Actions run 47473300405 (#488), 소스 커밋 6631c7272314e4af7f83cb2e05b7c17cc25a9a18.
+- 결과: Node.js 구문 검사, Windows PowerShell 5.1 브리지 구문 검사, Electron x64 패키징, 외부 브리지/yt-dlp/ffmpeg 리소스 확인, SHA-256 생성 및 artifact 업로드 성공.
+- 버전: 2.23.0.
+- 산출물: `Easy_Music_Windows_x64_v2.23`, artifact ID 15913011862.
+- SHA-256: `041283e37084c8ec9a90beae2dcd55237ad4b7f92c53c48c47381dfd29ca1a91`.
+- 확인된 범위는 자동 빌드/정적 검사/패키지 리소스 검증이다. 실제 사용자 PC의 WACUP/WinAmp에서 PL 증가, 드래그 위치 삽입, GitHub 토큰 등록 및 로그 업로드는 아직 실기기 확인이 필요하다.
