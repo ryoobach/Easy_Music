@@ -2148,3 +2148,11 @@
 
 - v2.23 코드 검증 빌드 run `47477708106` 성공: Node 구문 검사, Windows PowerShell 브리지 구문 검사, x64 ZIP 생성 및 artifact 업로드 확인. Artifact `Easy_Music_Windows_x64_v2.23`, ID `15914591504`.
 - 성공 빌드 확인 후 다음 정식 버전을 2.24.0으로 올렸다. 2.24에는 드래그 핸들에서만 사전 준비를 시작하는 최종 UX 보완도 포함한다. 최종 2.24 빌드와 artifact 검증 대기.
+
+## 2026-12-05 — v2.24.0 Windows x64 빌드 성공
+- 실행: GitHub Actions run `47477965972`, 소스 커밋 `d19162f5284e970695ebfe88220e0bde1235e9f0`.
+- 결과: 성공. Node.js `app.js/main.cjs/preload.cjs` 구문 검사, Windows PowerShell 5.1 브리지 구문 검사, yt-dlp/ffmpeg 포함 확인, Electron Windows x64 ZIP 패키징, 외부 브리지 리소스 검사, SHA-256 파일 생성 및 artifact 업로드 완료.
+- 버전: 2.24.0. 앱 정보 화면/패키지 버전/ZIP 이름/artifact 이름 일치.
+- 산출물: `Easy_Music_Windows_x64_v2.24`, artifact ID `15915580518`.
+- Artifact 업로드 digest: `c98bd2092912936123f18697dd31c3ec668b1d0fd28a2d77d2f1c75f229c6812`.
+- 확인 범위: 자동 빌드 및 패키지 내부 리소스 검증 성공. 실제 사용자 PC의 WACUP PL 추가/드래그 및 GitHub 로그 업로드는 설치 후 실기기 확인이 필요하며 완료로 단정하지 않는다.
