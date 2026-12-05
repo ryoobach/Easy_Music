@@ -231,7 +231,7 @@ if ($action -eq 'sync') {
      # verified local MP3 paths through WM_DROPFILES without clearing the PL.
      Add-BridgeLog "IPC_ENQUEUEFILE 반영 없음: WM_DROPFILES append 대체 경로 시도"
      $missingPaths = @($audioPaths)
-     [void][EasyMusicWinampNative]::DropFiles($window, [string[]]$missingPaths)
+     Send-WinampDropFiles $window ([string[]]$missingPaths)
      $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $expectedCount) 9000
    } elseif ($afterCount -gt $beforeCount -and $afterCount -lt ($beforeCount + $expectedCount)) {
      # If the first method appended only part of the M3U, send only the missing tail.
