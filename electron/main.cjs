@@ -622,9 +622,9 @@ async function runWinampBridge(data) {
   let targetPids = [];
   try {
     const output = await execFileAsync('powershell.exe', ['-NoLogo','-NoProfile','-Command',
-      "(Get-Process -Name winamp,wacup -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -ExpandProperty Id -Unique) -join ','"
+      "$p=Get-Process -Name wacup -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -First 1; if(-not $p){$p=Get-Process -Name winamp -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } | Select-Object -First 1}; if($p){$p.Id}"
     ], { windowsHide:true, timeout:7000, maxBuffer:128*1024, encoding:'utf8' });
-    targetPids = String(output.stdout || '').split(/[,\r\n]+/).map(value => Number(value.trim())).filter(value => Number.isInteger(value) && value > 0);
+    targetPids = String(output.stdout || '').split(/[,\r\n]+/).map(value => Number(value.trim())).filter(value => Number.isInteger(value) && value > 0).slice(0,1);
   } catch {}
   const invokeTarget = async targetPid => {
     const winampPath = findWinampPath();
