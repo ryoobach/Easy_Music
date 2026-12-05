@@ -93,7 +93,7 @@ async function autoUploadDiagnosticLogs() {
     autoDiagnosticUploadInProgress = false;
   }
 }
-async function uploadLogReport({ buttonId, statusId, reportTitle, extraLog = "" }) {
+async function uploadLogReport({ buttonId, statusId, reportTitle, mode = "easy-music", extraLog = "" }) {
   const button = $(buttonId);
   const status = $(statusId);
   const native = window.easyMusicNative;
@@ -105,9 +105,14 @@ async function uploadLogReport({ buttonId, statusId, reportTitle, extraLog = "" 
   if (status) status.textContent = reportTitle + "을(를) GitHub에 전송하고 있습니다…";
   try {
     const sequenceAtStart = diagnosticLogSequence;
-    const localLog = await native.readDiagnosticLog?.();
-    const rendererLog = (localLog?.ok && localLog.content ? localLog.content : buildDiagnosticLog()) + (extraLog ? "\\n\\n" + reportTitle + "\\n" + extraLog : "");
-    let result = await native.uploadDiagnostics({ rendererLog });
+    let rendererLog = "";
+    if (mode !== "winamp") {
+      const localLog = await native.readDiagnosticLog?.();
+      rendererLog = (localLog?.ok && localLog.content ? localLog.content : buildDiagnosticLog());
+      if (!rendererLog.trim()) throw new Error("Easy Music 로그가 비어 있습니다.");
+    }
+    const request = { mode, rendererLog, extraLog };
+    let result = await native.uploadDiagnostics(request);
     if (result?.needsToken) {
       const token = window.prompt(
         "최초 1회 GitHub 로그 저장 권한이 필요합니다.\\nFine-grained token(저장소 ryoobach/Easy_Music, Contents: Read and write)을 입력하세요.\\n토큰은 이 PC의 Windows 안전 저장소에 암호화해 보관합니다.",
@@ -119,13 +124,14 @@ async function uploadLogReport({ buttonId, statusId, reportTitle, extraLog = "" 
       }
       const saved = await native.setGitHubToken(token);
       if (!saved?.ok) throw new Error(saved?.error || "GitHub 토큰을 안전하게 저장하지 못했습니다.");
-      result = await native.uploadDiagnostics({ rendererLog });
+      result = await native.uploadDiagnostics(request);
     }
     if (!result?.ok) throw new Error(result?.error || "GitHub 로그 전송에 실패했습니다.");
-    lastAutoUploadedSequence = Math.max(lastAutoUploadedSequence, sequenceAtStart);
-    if (status) status.textContent = "저장 완료: " + result.path;
+    if (!Array.isArray(result.paths) || !result.paths.length) throw new Error("GitHub가 저장 경로를 반환하지 않았습니다. 빈 로그를 성공으로 처리하지 않았습니다.");
+    if (mode !== "winamp") lastAutoUploadedSequence = Math.max(lastAutoUploadedSequence, sequenceAtStart);
+    if (status) status.textContent = "저장 완료: " + result.paths.join(" · ");
     void refreshDiagnosticStatus();
-    recordDiagnosticLog("INFO", reportTitle + " GitHub 전송 완료", result.path);
+    recordDiagnosticLog("INFO", reportTitle + " GitHub 전송 완료", result.paths.join(" | "));
   } catch (error) {
     if (status) status.textContent = "로그 전송 실패: " + (error?.message || String(error));
     recordDiagnosticLog("ERROR", reportTitle + " GitHub 전송 실패", error?.stack || error?.message || String(error));
@@ -149,13 +155,14 @@ async function refreshDiagnosticStatus() {
   }
 }
 async function uploadDiagnosticLog() {
-  return uploadLogReport({ buttonId: "uploadDiagnosticLog", statusId: "diagnosticUploadStatus", reportTitle: "Easy Music 진단 로그" });
+  return uploadLogReport({ buttonId: "uploadDiagnosticLog", statusId: "diagnosticUploadStatus", reportTitle: "Easy Music 진단 로그", mode: "easy-music" });
 }
 async function uploadWinampLog() {
   return uploadLogReport({
     buttonId: "uploadWinampLog",
     statusId: "winampUploadStatus",
-    reportTitle: "WinAmp/WACUP 및 MP3 공급 로그"
+    reportTitle: "WinAmp/WACUP 및 MP3 공급 로그",
+    mode: "winamp"
   });
 }
 async function copyDiagnosticLog(statusId = "diagnosticCopyStatus") {
@@ -333,9 +340,12 @@ async function syncWinampQueueAfterChange(reason, addedItems = []) {
       ", 끝곡 자동 재개=" + Boolean(result?.autoResumed) +
       (result?.error ? ", 오류=" + result.error : ""));
     if (!result?.ok) throw new Error(result?.error || "WACUP 재생목록 추가 확인 실패");
-    for (const item of items) winampDeliveredQueueIds.add(String(item.id));
+    const addedIds = Array.isArray(result.addedIds) ? result.addedIds.map(String) : items.map(item => String(item.id));
+    for (const id of addedIds) winampDeliveredQueueIds.add(id);
+    const failedCount = Array.isArray(result.failed) ? result.failed.length : 0;
     recordDiagnosticLog("INFO", "자동 곡 WACUP 전달 완료",
-      (reason || "자동 보충") + ", " + result.count + "곡, 누적 추적=" + winampDeliveredQueueIds.size + "곡");
+      (reason || "자동 보충") + ", 실제 추가=" + result.count + "곡, 준비 실패=" + failedCount + "곡, 누적 추적=" + winampDeliveredQueueIds.size + "곡");
+    if (failedCount) playerMessage("준비된 " + result.count + "곡은 PL에 추가했고, 실패한 " + failedCount + "곡은 다시 시도합니다.");
     return true;
   } catch (error) {
     recordDiagnosticLog("ERROR", "자동 곡 WACUP 전달 실패",
@@ -776,7 +786,7 @@ $("contextMenu").addEventListener("click", event => {
         queueSelectedIndices.clear();
         queueSelectionAnchor = -1;
         saveYoutubeQueue();
-        void writeWinampPlaylistFile(true);
+        recordDiagnosticLog("INFO","활성 클립 삭제","Easy Music 큐만 비우고 WinAmp/WACUP의 기존 PL 파일과 재생 상태는 변경하지 않습니다.");
         renderYoutubeQueue();
       }
       if (editingId === deletedId) resetForm();
@@ -1792,24 +1802,25 @@ $("appendWinampLivePlaylist")?.addEventListener("click",async()=>{
     button.textContent="곡 파일 준비 중 ("+items.length+"곡)…";
     playerMessage("기존 WinAmp/WACUP 목록은 유지합니다. "+items.length+"곡의 MP3 파일을 준비하고 있습니다.");
     recordDiagnosticLog("INFO","수동 PL 추가 IPC 호출","요청 곡="+items.length);
-    const result=await window.easyMusicNative.winampAppendToLivePlaylist({items});
+    const result=await window.easyMusicNative.winampAppendToLivePlaylist({items,trackQueue:true});
     if(!result?.ok)throw new Error(result?.error||"WinAmp/WACUP에서 추가 결과를 확인하지 못했습니다.");
     const before=Number(result.beforeCount),after=Number(result.afterCount),count=Number(result.count);
     if(!Number.isFinite(before)||!Number.isFinite(after)||!Number.isFinite(count)||after-before!==count){
       throw new Error("실제 PL 곡 수 검증 실패: 추가 전 "+(Number.isFinite(before)?before:"확인 불가")+"곡, 추가 후 "+(Number.isFinite(after)?after:"확인 불가")+"곡, 요청 "+(Number.isFinite(count)?count:"확인 불가")+"곡");
     }
+    const addedIds=Array.isArray(result.addedIds)?result.addedIds.map(String):[];
+    for(const id of addedIds)winampDeliveredQueueIds.add(id);
+    const failed=Array.isArray(result.failed)?result.failed:[];
     button.textContent="PL 반영 확인 완료 ("+count+"곡)";
-    playerMessage("완료: 실행 중인 WinAmp/WACUP PL이 "+before+"곡에서 "+after+"곡으로 증가했습니다. 기존 목록과 현재 재생은 유지됩니다.");
-    recordDiagnosticLog("INFO","수동 PL 추가 성공","추가 전="+before+", 추가="+count+", 추가 후="+after+", 현재 재생 유지="+Boolean(result.playbackPreserved));
-    await new Promise(resolve=>window.setTimeout(resolve,1400));
+    playerMessage("완료: 실행 중인 WinAmp/WACUP PL이 "+before+"곡에서 "+after+"곡으로 증가했습니다. 준비 실패 "+failed.length+"곡.");
+    recordDiagnosticLog("INFO","수동 PL 추가 성공","추가 전="+before+", 추가="+count+", 추가 후="+after+", 준비 실패="+failed.length+", 현재 재생 유지="+Boolean(result.playbackPreserved));
+    await new Promise(resolve=>window.setTimeout(resolve,failed.length?2200:1400));
   }catch(error){
     button.textContent="PL 추가 실패";
     playerMessage("PL 추가 실패: "+(error?.message||String(error)));
     recordDiagnosticLog("ERROR","현재 WinAmp/WACUP PL 추가 실패",error?.stack||error?.message||String(error));
     await new Promise(resolve=>window.setTimeout(resolve,1800));
-  }finally{
-    resetButton();
-  }
+  }finally{resetButton();}
 });
 $("playlistClose").addEventListener("click",closePlaylistPopup);
 $("playlistModal").addEventListener("click",event=>{if(event.target===$("playlistModal"))closePlaylistPopup()});
@@ -1981,14 +1992,20 @@ async function runSongSearch(){
   const seenTitles=new Set([...youtubeQueue.map(item=>item.title),...recentPlayedSongs.map(item=>item.title)].map(normalizeSongDedupeKey).filter(Boolean));
   const errors=[];
   let successfulPages=0;
+  const searchDeadline=Date.now()+25000;
   recordDiagnosticLog("INFO","노래 검색 시작","검색어="+query+", 검색 서버 수="+SEARCH_INSTANCES.length);
   try{
-    for(let page=1;page<=4&&songSearchResults.length<40;page++){
+    for(let page=1;page<=4&&songSearchResults.length<40&&Date.now()<searchDeadline;page++){
       let pageLoaded=false;
       for(const base of SEARCH_INSTANCES){
+        if(Date.now()>=searchDeadline)break;
         try{
           const url=base+"/api/v1/search?q="+encodeURIComponent(query)+"&type=video&region=KR&hl=ko&page="+page;
-          const response=await fetch(url,{headers:{"Accept":"application/json"}});
+          const controller=new AbortController();
+          const timeoutId=window.setTimeout(()=>controller.abort(),5500);
+          let response;
+          try{response=await fetch(url,{headers:{"Accept":"application/json"},signal:controller.signal});}
+          finally{window.clearTimeout(timeoutId)}
           if(!response.ok)throw new Error("HTTP "+response.status);
           const data=await response.json();if(!Array.isArray(data))throw new Error("검색 응답 형식 오류");
           for(const item of data.filter(item=>isSingleSongResult(item, []))){
@@ -2007,7 +2024,7 @@ async function runSongSearch(){
           recordDiagnosticLog("WARN","노래 검색 서버 요청 실패","페이지="+page+", 서버="+base+", 오류="+(error?.stack||error?.message||String(error)));
         }
       }
-      if(!pageLoaded&&page===1)throw new Error(errors.join(" / ")||"검색 서버에 연결할 수 없습니다.");
+      if(!pageLoaded&&page===1)throw new Error(errors.join(" / ")||(Date.now()>=searchDeadline?"검색 시간 제한을 초과했습니다.":"검색 서버에 연결할 수 없습니다."));
       if(!pageLoaded)break;
     }
     renderSongSearchResults();
