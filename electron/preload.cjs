@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld('easyMusicNative', Object.freeze({
   winampWritePlaylist: payload => ipcRenderer.invoke('winamp:write-playlist', payload),
   winampPrepareNativeDrag: payload => ipcRenderer.invoke('winamp:prepare-native-drag', payload),
   winampBeginNativeDrag: payload => ipcRenderer.send('winamp:begin-native-drag', payload),
-  onWinampNativeDragError: callback => ipcRenderer.on('winamp:native-drag-error', (_event, message) => callback(String(message || '드래그 시작 실패'))),
+  onWinampNativeDragError: callback => { ipcRenderer.on('winamp:native-drag-error', (_event, message) => callback(String(message || '드래그 시작 실패'))); },
   easySaveStartUrlDrag: payload => ipcRenderer.invoke('easysave:start-url-drag', payload),
   winampOpenPlaylist: () => ipcRenderer.invoke('winamp:open-playlist'),
   winampShowPlaylist: () => ipcRenderer.invoke('winamp:show-playlist'),
