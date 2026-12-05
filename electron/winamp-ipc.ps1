@@ -225,12 +225,29 @@ if ($action -eq 'sync') {
    # Send the M3U to the main player window. Unlike WM_DROPFILES, the official
    # IPC_ENQUEUEFILE contract explicitly appends the playlist and preserves playback.
    [void](Send-WinampEnqueuePath $window $playlistPath)
-   $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $expectedCount) 12000
+   $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $expectedCount) 7000
+   if ($afterCount -eq $beforeCount) {
+     # WACUP-compatible fallback: if IPC_ENQUEUEFILE is ignored, deliver the
+     # verified local MP3 paths through WM_DROPFILES without clearing the PL.
+     Add-BridgeLog "IPC_ENQUEUEFILE 반영 없음: WM_DROPFILES append 대체 경로 시도"
+     $missingPaths = @($audioPaths)
+     [void][EasyMusicWinampNative]::DropFiles($window, [string[]]$missingPaths)
+     $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $expectedCount) 9000
+   } elseif ($afterCount -gt $beforeCount -and $afterCount -lt ($beforeCount + $expectedCount)) {
+     # If the first method appended only part of the M3U, send only the missing tail.
+     $alreadyAdded = $afterCount - $beforeCount
+     $missingPaths = @($audioPaths | Select-Object -Skip $alreadyAdded)
+     Add-BridgeLog "부분 append 감지: 기존=$alreadyAdded, 누락=$($missingPaths.Count), 누락 곡만 WM_DROPFILES 전달"
+     if ($missingPaths.Count -gt 0) {
+       [void][EasyMusicWinampNative]::DropFiles($window, [string[]]$missingPaths)
+       $afterCount = Wait-WinampPlaylistCount $window ($beforeCount + $expectedCount) 9000
+     }
+   }
    $afterIndex = [EasyMusicWinampNative]::Ipc($window, 0, 125)
    $afterState = [EasyMusicWinampNative]::Ipc($window, 0, 104)
    if ($afterCount -ne ($beforeCount + $expectedCount)) {
-     Add-BridgeLog "Playlist Editor 추가 검증 실패: before=$beforeCount, expected=$expectedCount, after=$afterCount"
-     [ordered]@{ ok = $false; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; error = 'Playlist Editor append count mismatch'; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
+     Add-BridgeLog "append 최종 검증 실패: before=$beforeCount, expected=$expectedCount, after=$afterCount"
+     [ordered]@{ ok = $false; count = $expectedCount; beforeCount = $beforeCount; afterCount = $afterCount; error = 'Append verification mismatch after IPC_ENQUEUEFILE and WM_DROPFILES fallback'; logs = @($script:bridgeLogs) } | ConvertTo-Json -Compress
      exit 0
    }
    $autoResumed = $false
