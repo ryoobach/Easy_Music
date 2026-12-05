@@ -1582,12 +1582,6 @@ function renderYoutubeQueue(){
       startEasySaveUrlDragFromItems(items,event);
     });
     row.append(select,dragOut,urlDragOut,grip,title,duration);
-    row.addEventListener("pointerdown",event=>{
-      if(event.button!==0||event.target.closest(".queue-grip,.queue-select-check,.queue-url-drag-out"))return;
-      const indices=queueSelectedIndices.has(i)?[...queueSelectedIndices].sort((a,b)=>a-b):[i];
-      const items=indices.map(index=>youtubeQueue[index]).filter(Boolean).map(track=>({id:track.id,title:track.title||"YouTube 음악",durationSeconds:Number(track.durationSeconds)||0}));
-      void prepareWacupDragFromItems(items);
-    });
     row.addEventListener("click",event=>{
       if(event.target.closest(".queue-title"))playQueueItem(i);
     });
