@@ -789,9 +789,10 @@ ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
   }
 });
 ipcMain.handle('winamp:play', async (_event, payload = {}) => {
-  const index = Number(payload.index);
+  const requestedId = String(payload.id || '');
+  const index = requestedId ? winampQueueIds.indexOf(requestedId) : Number(payload.index);
   if (!Number.isInteger(index) || index < 0 || index >= winampQueueIds.length) {
-    return { ok: false, error: '재생할 Winamp 목록 위치가 올바르지 않습니다.' };
+    return { ok: false, error: '선택한 곡은 현재 Winamp/WACUP PL에 준비되지 않았습니다. MP3 준비 실패 여부를 로그에서 확인해 주세요.' };
   }
   return runWinampBridge({ action: 'play', index });
 });
