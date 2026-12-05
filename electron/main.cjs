@@ -320,7 +320,15 @@ ipcMain.handle('winamp:prepare-native-drag', async (_event, payload = {}) => {
     const dragPath = path.join(dragDirectory, 'Easy_Music_Drag_' + Date.now() + '.m3u');
     fs.writeFileSync(dragPath, playlist.content, 'utf8');
     appendWinampDiagnostic('Winamp PL 드래그 파일 준비 완료: 곡=' + playlist.count + ', 실패=' + playlist.failed.length + ', 경로=' + dragPath);
-    return { ok: true, count: playlist.count, path: dragPath, failed: playlist.failed };
+    const urlFiles=[];
+    for(let i=0;i<items.length;i++){
+      const id=String(items[i]?.id||'');
+      if(!/^[A-Za-z0-9_-]{11}$/.test(id))continue;
+      const urlPath=path.join(dragDirectory,'Easy_Music_URL_'+String(i+1).padStart(3,'0')+'_'+id+'.url');
+      fs.writeFileSync(urlPath,'[InternetShortcut]\r\nURL=https://www.youtube.com/watch?v='+id+'\r\n','ascii');
+      urlFiles.push(urlPath);
+    }
+    return { ok: true, count: playlist.count, path: dragPath, files:[dragPath,...urlFiles], failed: playlist.failed };
   } catch (error) {
     appendWinampDiagnostic('Winamp PL 드래그 파일 준비 실패: ' + String(error.message || error));
     return { ok: false, error: String(error.message || error) };
@@ -330,8 +338,12 @@ ipcMain.on('winamp:begin-native-drag', (event, payload = {}) => {
   try {
     const dragDirectory = path.resolve(app.getPath('temp'), 'EasyMusic-Drag');
     const dragPath = path.resolve(String(payload.path || ''));
-    if (!dragPath.startsWith(dragDirectory + path.sep) || !fs.existsSync(dragPath)) {
-      throw new Error('준비된 드래그 M3U 파일을 찾을 수 없거나 허용된 폴더 밖의 경로입니다.');
+    const requestedFiles = Array.isArray(payload.files) ? payload.files : [dragPath];
+    const dragFiles = [...new Set(requestedFiles.map(file => path.resolve(String(file || ''))))];
+    if (!dragPath.startsWith(dragDirectory + path.sep) || !dragFiles.length ||
+        dragFiles.some(file => !file.startsWith(dragDirectory + path.sep) || !fs.existsSync(file)) ||
+        !fs.existsSync(dragPath) || !dragPath.toLowerCase().endsWith('.m3u')) {
+      throw new Error('준비된 M3U/URL 드래그 파일을 찾을 수 없거나 허용된 폴더 밖의 경로입니다.');
     }
     const iconCandidates = [
       path.join(appRoot, 'assets', 'our-icon.png'),
@@ -342,8 +354,8 @@ ipcMain.on('winamp:begin-native-drag', (event, payload = {}) => {
     const dragIcon = validIconPath ? nativeImage.createFromPath(validIconPath) : nativeImage.createEmpty();
     if (event.sender.isDestroyed()) throw new Error('드래그를 시작할 앱 창이 이미 닫혔습니다.');
     // Electron native drag must be initiated directly from the drag gesture.
-    event.sender.startDrag({ files: [dragPath], icon: dragIcon });
-    appendWinampDiagnostic('Winamp PL 네이티브 드래그 시작 요청 수신: M3U=' + dragPath);
+    event.sender.startDrag({ files: dragFiles, icon: dragIcon });
+    appendWinampDiagnostic('통합 곡 제목 드래그 시작 요청: M3U=' + dragPath + ', 파일=' + dragFiles.length);
   } catch (error) {
     appendWinampDiagnostic('Winamp PL 네이티브 드래그 시작 실패: ' + String(error.message || error));
     if (!event.sender.isDestroyed()) event.sender.send('winamp:native-drag-error', String(error.message || error));
