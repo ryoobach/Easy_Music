@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld('easyMusicNative', Object.freeze({
   winampShowPlaylist: () => ipcRenderer.invoke('winamp:show-playlist'),
   winampShowPlaylistWindow: () => ipcRenderer.invoke('winamp:show-playlist-window'),
   winampAppendToLivePlaylist: payload => ipcRenderer.invoke('winamp:append-to-live-playlist', payload),
-  winampPlay: index => ipcRenderer.invoke('winamp:play', { index }),
+  winampPlay: value => ipcRenderer.invoke('winamp:play', typeof value === 'string' ? { id: value } : { index: value }),
   winampToggle: () => ipcRenderer.invoke('winamp:toggle'),
   winampPause: () => ipcRenderer.invoke('winamp:pause'),
   winampVolume: volume => ipcRenderer.invoke('winamp:volume', { volume }),
