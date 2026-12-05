@@ -72,10 +72,7 @@ async function autoUploadDiagnosticLogs() {
       if (status) status.textContent = "GitHub 토큰 미등록: 최초 1회 등록이 필요합니다.";
       if (autoTokenPromptDismissed) return;
       autoTokenPromptDismissed = true;
-      const token = window.prompt(
-        "Easy Music 진단 로그를 GitHub 저장소에 자동 저장하려면 최초 1회 권한 등록이 필요합니다.\\n저장소 ryoobach/Easy_Music, Contents: Read and write 권한의 Fine-grained token을 입력해 주세요.\\n토큰은 이 PC의 Windows 안전 저장소에 암호화해 보관합니다.",
-        ""
-      );
+      const token = await promptForGitHubToken();
       if (!token) return;
       const saved = await native.setGitHubToken(token);
       if (!saved?.ok) throw new Error(saved?.error || "GitHub 토큰을 안전하게 저장하지 못했습니다.");
@@ -114,10 +111,7 @@ async function uploadLogReport({ buttonId, statusId, reportTitle, mode = "easy-m
     const request = { mode, rendererLog, extraLog };
     let result = await native.uploadDiagnostics(request);
     if (result?.needsToken) {
-      const token = window.prompt(
-        "최초 1회 GitHub 로그 저장 권한이 필요합니다.\\nFine-grained token(저장소 ryoobach/Easy_Music, Contents: Read and write)을 입력하세요.\\n토큰은 이 PC의 Windows 안전 저장소에 암호화해 보관합니다.",
-        ""
-      );
+      const token = await promptForGitHubToken();
       if (!token) {
         if (status) status.textContent = "로그 전송을 취소했습니다.";
         return;
@@ -154,6 +148,41 @@ async function refreshDiagnosticStatus() {
     if (statusElement) statusElement.textContent = "로그 상태 확인 실패: " + (error?.message || String(error));
   }
 }
+let githubTokenPromptPromise=null;
+let githubTokenPromptResolve=null;
+function finishGithubTokenPrompt(value){
+  if(!githubTokenPromptResolve)return;
+  const resolve=githubTokenPromptResolve;
+  githubTokenPromptResolve=null;
+  githubTokenPromptPromise=null;
+  $("githubTokenModal")?.classList.add("hidden");
+  resolve(value);
+}
+function promptForGitHubToken(){
+  if(githubTokenPromptPromise)return githubTokenPromptPromise;
+  const modal=$("githubTokenModal"),input=$("githubTokenInput"),status=$("githubTokenPromptStatus");
+  if(!modal||!input)return Promise.resolve(null);
+  githubTokenPromptPromise=new Promise(resolve=>{githubTokenPromptResolve=resolve});
+  input.value="";
+  if(status)status.textContent="토큰은 이 PC의 Windows 안전 저장소에 암호화해 저장됩니다.";
+  modal.classList.remove("hidden");
+  window.setTimeout(()=>input.focus(),50);
+  return githubTokenPromptPromise;
+}
+$("githubTokenSave")?.addEventListener("click",()=>{
+  const value=$("githubTokenInput")?.value?.trim()||"";
+  if(!value){$("githubTokenPromptStatus").textContent="GitHub 토큰을 입력해 주세요.";return}
+  finishGithubTokenPrompt(value);
+});
+$("githubTokenCancel")?.addEventListener("click",()=>finishGithubTokenPrompt(null));
+$("githubTokenClose")?.addEventListener("click",()=>finishGithubTokenPrompt(null));
+$("githubTokenModal")?.addEventListener("click",event=>{
+  if(event.target===$("githubTokenModal"))finishGithubTokenPrompt(null);
+});
+$("githubTokenInput")?.addEventListener("keydown",event=>{
+  if(event.key==="Enter"){event.preventDefault();$("githubTokenSave")?.click()}
+  if(event.key==="Escape"){event.preventDefault();finishGithubTokenPrompt(null)}
+});
 async function uploadDiagnosticLog() {
   return uploadLogReport({ buttonId: "uploadDiagnosticLog", statusId: "diagnosticUploadStatus", reportTitle: "Easy Music 진단 로그", mode: "easy-music" });
 }
@@ -387,7 +416,7 @@ async function setWinampOutput(enabled) {
     if (nativeAudioPlayer && !nativeAudioPlayer.paused) nativeAudioPlayer.pause();
     recordDiagnosticLog("INFO", "YouTube 재생 전환", "Winamp M3U 로드 확인 후 YouTube 플레이어를 일시정지하고 음소거했습니다.");
     winampOutputActive = true;
-    winampDeliveredQueueIds = new Set(outgoingItems.map(item => String(item.id)));
+    winampDeliveredQueueIds = new Set((Array.isArray(result.addedIds) ? result.addedIds : []).map(String));
     recordDiagnosticLog("INFO", "최초 Winamp 전달 이력 설정", "전달 완료 추적=" + winampDeliveredQueueIds.size + "곡");
     currentQueueIndex = startIndex;
     lastWinampPositionSeconds = youtubePosition;
@@ -1443,29 +1472,56 @@ function selectQueueIndex(index,event,checked){
   }
   updateQueueSelection();
 }
-function startWacupDragFromItems(items,event){
+const winampDragReady=new Map();
+const winampDragPending=new Map();
+function winampDragItemsKey(items){return (Array.isArray(items)?items:[]).map(item=>String(item?.id||"")).filter(Boolean).join("|")}
+function prepareWacupDragFromItems(items){
   const native=window.easyMusicNative;
-  if(!native?.winampStartNativeDrag){event.preventDefault();playerMessage("PL 위치 삽입 드래그는 Windows 데스크톱 앱에서 사용할 수 있습니다.");return}
-  event.preventDefault();
-  event.stopPropagation();
-  const selected=(Array.isArray(items)?items:[]).filter(track=>track&&track.id);
-  if(!selected.length){playerMessage("전달할 곡이 없습니다.");return}
-  playerMessage(selected.length+"곡의 MP3를 준비하고 있습니다. 준비가 끝나면 마우스를 놓을 PL 위치로 끌어다 놓으세요.");
-  native.winampStartNativeDrag({items:selected}).then(result=>{
-    if(!result?.ok){
-      const detail=result?.error||"네이티브 드래그를 시작하지 못했습니다.";
-      playerMessage("PL 드래그 실패: "+detail);
-      recordDiagnosticLog("ERROR","Winamp PL 위치 삽입 드래그 실패",detail);
-      return;
-    }
-    playerMessage(result.count+"곡을 드래그 중입니다. 기존 PL에서 원하는 위치에 놓으세요.");
-    recordDiagnosticLog("INFO","Winamp PL 위치 삽입 드래그 시작","곡 수="+result.count+", M3U="+(result.path||""));
+  const selected=(Array.isArray(items)?items:[]).filter(track=>track&&/^[A-Za-z0-9_-]{11}$/.test(String(track.id||"")));
+  if(!native?.winampPrepareNativeDrag){playerMessage("네이티브 드래그 준비 기능을 찾지 못했습니다.");return Promise.resolve(null)}
+  if(!selected.length){playerMessage("전달할 곡이 없습니다.");return Promise.resolve(null)}
+  const key=winampDragItemsKey(selected);
+  if(winampDragReady.has(key))return Promise.resolve(winampDragReady.get(key));
+  if(winampDragPending.has(key))return winampDragPending.get(key);
+  playerMessage(selected.length+"곡의 MP3를 미리 준비하고 있습니다. 완료 메시지가 나오면 음표 아이콘을 다시 끌어주세요.");
+  recordDiagnosticLog("INFO","WACUP 드래그 MP3 사전 준비 시작","요청="+selected.length+"곡");
+  const task=native.winampPrepareNativeDrag({items:selected}).then(result=>{
+    if(!result?.ok)throw new Error(result?.error||"드래그용 MP3 준비 실패");
+    winampDragReady.set(key,result);
+    playerMessage("드래그 준비 완료: "+result.count+"곡. 음표 아이콘을 다시 끌어 PL에 놓으세요.");
+    recordDiagnosticLog("INFO","WACUP 드래그 MP3 준비 완료","준비="+result.count+"곡, 실패="+(result.failed?.length||0)+"곡, M3U="+result.path);
+    return result;
   }).catch(error=>{
     const detail=String(error?.message||error);
-    playerMessage("PL 드래그 실패: "+detail);
-    recordDiagnosticLog("ERROR","Winamp PL 네이티브 드래그 예외",detail);
-  });
+    playerMessage("드래그 준비 실패: "+detail);
+    recordDiagnosticLog("ERROR","WACUP 드래그 MP3 준비 실패",detail);
+    return null;
+  }).finally(()=>winampDragPending.delete(key));
+  winampDragPending.set(key,task);
+  return task;
 }
+function startWacupDragFromItems(items,event){
+  const native=window.easyMusicNative;
+  const selected=(Array.isArray(items)?items:[]).filter(track=>track&&/^[A-Za-z0-9_-]{11}$/.test(String(track.id||"")));
+  event.preventDefault();event.stopPropagation();
+  if(!native?.winampBeginNativeDrag){playerMessage("네이티브 드래그 시작 기능을 찾지 못했습니다.");return}
+  if(!selected.length){playerMessage("전달할 곡이 없습니다.");return}
+  const key=winampDragItemsKey(selected);
+  const prepared=winampDragReady.get(key);
+  if(!prepared){
+    void prepareWacupDragFromItems(selected);
+    playerMessage("곡 파일을 준비 중입니다. 준비 완료 메시지가 나오면 다시 끌어주세요.");
+    return;
+  }
+  winampDragReady.delete(key);
+  native.winampBeginNativeDrag({path:prepared.path});
+  playerMessage(prepared.count+"곡의 드래그를 시작했습니다. WACUP PL의 원하는 위치에 놓으세요.");
+  recordDiagnosticLog("INFO","WACUP 네이티브 드래그 시작 요청","곡="+prepared.count+"곡, M3U="+prepared.path);
+}
+window.easyMusicNative?.onWinampNativeDragError?.(message=>{
+  playerMessage("WACUP 드래그 실패: "+message);
+  recordDiagnosticLog("ERROR","WACUP 네이티브 드래그 시작 실패",message);
+});
 function startEasySaveUrlDragFromItems(items,event){
   event.preventDefault();
   event.stopPropagation();
@@ -1507,6 +1563,11 @@ function renderYoutubeQueue(){
     const title=document.createElement("span");title.className="queue-title";title.textContent=item.title||("YouTube 곡 "+(i+1));
     const duration=document.createElement("span");duration.className="queue-duration";duration.textContent=formatTrackDuration(item.durationSeconds)||"—:—";duration.setAttribute("aria-label",duration.textContent==="—:—"?"재생시간 확인 중":"재생시간 "+duration.textContent);
     const dragOut=document.createElement("span");dragOut.className="queue-drag-out";dragOut.textContent="♫";dragOut.draggable=true;dragOut.title="WACUP 재생목록에 추가";dragOut.setAttribute("aria-label","WACUP 재생목록에 추가");
+    dragOut.addEventListener("pointerdown",()=>{
+      const indices=queueSelectedIndices.has(i)?[...queueSelectedIndices].sort((a,b)=>a-b):[i];
+      const items=indices.map(index=>youtubeQueue[index]).filter(Boolean).map(track=>({id:track.id,title:track.title||"YouTube 음악",durationSeconds:Number(track.durationSeconds)||0}));
+      void prepareWacupDragFromItems(items);
+    });
     dragOut.addEventListener("dragstart",event=>{
       event.stopPropagation();
       const indices=queueSelectedIndices.has(i)?[...queueSelectedIndices].sort((a,b)=>a-b):[i];
@@ -1521,6 +1582,12 @@ function renderYoutubeQueue(){
       startEasySaveUrlDragFromItems(items,event);
     });
     row.append(select,dragOut,urlDragOut,grip,title,duration);
+    row.addEventListener("pointerdown",event=>{
+      if(event.button!==0||event.target.closest(".queue-grip,.queue-select-check,.queue-url-drag-out"))return;
+      const indices=queueSelectedIndices.has(i)?[...queueSelectedIndices].sort((a,b)=>a-b):[i];
+      const items=indices.map(index=>youtubeQueue[index]).filter(Boolean).map(track=>({id:track.id,title:track.title||"YouTube 음악",durationSeconds:Number(track.durationSeconds)||0}));
+      void prepareWacupDragFromItems(items);
+    });
     row.addEventListener("click",event=>{
       if(event.target.closest(".queue-title"))playQueueItem(i);
     });
@@ -2137,18 +2204,18 @@ async function pollWinampStatus(){
         lastWinampObservedIndex=index;
         lastWinampObservedTotal=total;
       }
-      if(validIndex&&index<youtubeQueue.length&&index!==currentQueueIndex){
-        currentQueueIndex=index;
+      const playerTrackId=validIndex&&Array.isArray(status.queueIds)?String(status.queueIds[index]||""):"";
+      const sourceQueueIndex=playerTrackId?youtubeQueue.findIndex(item=>String(item?.id||"")===playerTrackId):index;
+      if(validIndex&&sourceQueueIndex>=0&&sourceQueueIndex<youtubeQueue.length&&sourceQueueIndex!==currentQueueIndex){
+        currentQueueIndex=sourceQueueIndex;
         renderYoutubeQueue();
-        playerMessage("Winamp 재생 중: "+(youtubeQueue[index].title||"YouTube 음악"));
-        // Track changes are status updates only. Never run the full sync here:
-        // winampSync clears/rebuilds the player playlist and interrupts live append.
+        playerMessage("Winamp 재생 중: "+(youtubeQueue[sourceQueueIndex].title||"YouTube 음악"));
         recordDiagnosticLog("INFO","WinAmp 곡 전환 감지",
-          "현재 곡="+(index+1)+"/"+total+", 남은 곡="+playerRemaining+
-          "; 기존 PL을 유지하고 전체 목록 교체는 실행하지 않음");
+          "PL 위치="+(index+1)+"/"+total+", Easy Music 원본 위치="+(sourceQueueIndex+1)+
+          ", 남은 PL 곡="+playerRemaining+"; 기존 PL을 유지하고 전체 목록 교체는 실행하지 않음");
       }
       const playing=Boolean(status.playing);
-      if(playing&&validIndex&&index<youtubeQueue.length)rememberActivePlayback(youtubeQueue[index]);
+      if(playing&&validIndex&&sourceQueueIndex>=0&&sourceQueueIndex<youtubeQueue.length)rememberActivePlayback(youtubeQueue[sourceQueueIndex]);
       lastWinampPositionSeconds=Math.max(0,Number(status.positionSeconds)||0);
       lastWinampPlaying=playing;
       if(playerIsPlaying!==playing){playerIsPlaying=playing;syncPlayToggle()}
