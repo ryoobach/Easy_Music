@@ -440,7 +440,7 @@ ipcMain.handle('diagnostics:append-renderer-log', async (_event, entry = {}) => 
       message: sanitizeDiagnosticText(entry.message || '').slice(0, 2000),
       detail: sanitizeDiagnosticText(entry.detail || '').slice(0, 12000)
     };
-    fs.appendFileSync(rendererDiagnosticPath(), JSON.stringify(record) + '\\r\\n', 'utf8');
+    fs.appendFileSync(rendererDiagnosticPath(), JSON.stringify(record) + '\r\n', 'utf8');
     return { ok: true };
   } catch (error) {
     return { ok: false, error: String(error.message || error) };
