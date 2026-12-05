@@ -1654,7 +1654,7 @@ async function playQueueItem(i){
     try{
       const synced=await syncWinampQueue();
       if(!synced?.ok)throw new Error(synced?.error||"Winamp 재생목록 갱신 실패");
-      const result=await window.easyMusicNative.winampPlay(currentQueueIndex);
+      const result=await window.easyMusicNative.winampPlay(String(item.id));
       if(!result?.ok)throw new Error(result?.error||"Winamp 재생 명령 실패");
       playerIsPlaying=true;syncPlayToggle();renderYoutubeQueue();
       playerMessage("Winamp 재생 중: "+(item.title||"YouTube 음악"));
