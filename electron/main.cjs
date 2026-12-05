@@ -430,6 +430,47 @@ ipcMain.handle('winamp:show-playlist', () => {
 });
 
 function winampDiagnosticPath() { return path.join(app.getPath('userData'), 'winamp-diagnostics.log'); }
+function rendererDiagnosticPath() { return path.join(app.getPath('userData'), 'easy-music-diagnostics.log'); }
+ipcMain.handle('diagnostics:append-renderer-log', async (_event, entry = {}) => {
+  try {
+    fs.mkdirSync(path.dirname(rendererDiagnosticPath()), { recursive: true });
+    const record = {
+      time: String(entry.time || new Date().toISOString()),
+      level: String(entry.level || 'INFO').slice(0, 16),
+      message: sanitizeDiagnosticText(entry.message || '').slice(0, 2000),
+      detail: sanitizeDiagnosticText(entry.detail || '').slice(0, 12000)
+    };
+    fs.appendFileSync(rendererDiagnosticPath(), JSON.stringify(record) + '\\r\\n', 'utf8');
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: String(error.message || error) };
+  }
+});
+ipcMain.handle('diagnostics:read-renderer-log', async () => {
+  try {
+    const filePath = rendererDiagnosticPath();
+    return { ok: true, path: filePath, content: fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : '' };
+  } catch (error) {
+    return { ok: false, error: String(error.message || error) };
+  }
+});
+ipcMain.handle('diagnostics:status', async () => {
+  try {
+    const rendererPath = rendererDiagnosticPath();
+    const winampPath = winampDiagnosticPath();
+    let tokenConfigured = false;
+    try { tokenConfigured = Boolean(readGithubToken()); } catch {}
+    return {
+      ok: true,
+      tokenConfigured,
+      encryptionAvailable: safeStorage.isEncryptionAvailable(),
+      rendererLogBytes: fs.existsSync(rendererPath) ? fs.statSync(rendererPath).size : 0,
+      winampLogBytes: fs.existsSync(winampPath) ? fs.statSync(winampPath).size : 0
+    };
+  } catch (error) {
+    return { ok: false, error: String(error.message || error) };
+  }
+});
 function githubTokenPath() { return path.join(app.getPath('userData'), 'github-token.enc'); }
 function diagnosticUploadStatePath() { return path.join(app.getPath('userData'), 'diagnostic-upload-state.json'); }
 function readDiagnosticUploadOffset() {
