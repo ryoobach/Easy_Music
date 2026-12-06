@@ -394,11 +394,12 @@ async function setWinampOutput(enabled) {
     const youtubePosition = currentQueueIndex >= 0
       ? Math.max(0, Number(nativeAudioPlayer?.currentTime ?? youtubePlayer?.getCurrentTime?.()) || 0) : 0;
     const wasYoutubePlaying = Boolean(playerIsPlaying || (nativeAudioPlayer && !nativeAudioPlayer.paused) || youtubePlayer?.getPlayerState?.() === 1);
-    // Winamp receives the complete queue only after every item is saved as MP3.
+    // Preserve the live Winamp/WACUP playlist. The bridge appends only
+    // undelivered tracks; never force-replace a user's existing PL on reconnect.
     const outgoingItems = winampQueueItems();
-    recordDiagnosticLog("INFO", "Winamp 연결 및 재생목록 전송 시작", "전체 대기곡=" + outgoingItems.length + ", 전체 MP3 저장 후 한 번에 전달, 시작 인덱스=" + startIndex + ", 재생 위치=" + youtubePosition.toFixed(1) + "초");
+    recordDiagnosticLog("INFO", "Winamp 연결 및 재생목록 append 시작", "대기곡=" + outgoingItems.length + ", 기존 PL 보존, 시작 인덱스=" + startIndex + ", 재생 위치=" + youtubePosition.toFixed(1) + "초");
     const result = await native.winampSync({
-      items: outgoingItems, currentIndex: startIndex, force: true,
+      items: outgoingItems, currentIndex: startIndex,
       playCurrent: startIndex >= 0, seekSeconds: youtubePosition
     });
     recordDiagnosticLog(result?.ok ? "INFO" : "ERROR", "Winamp 연결/목록 전송 결과",
