@@ -749,14 +749,12 @@ ipcMain.handle('winamp:sync', async (_event, payload = {}) => {
     const liveStatus = await runWinampBridge({ action: 'status' });
     const livePlaylistCount = liveStatus?.ok && Number.isFinite(Number(liveStatus.total))
       ? Math.max(0, Number(liveStatus.total)) : null;
-    const livePlaylistMismatch = livePlaylistCount !== null && winampQueueInitialized &&
-      livePlaylistCount !== winampQueueIds.length;
     const deliveredSet = new Set(winampQueueIds);
-    const currentDeliveredOrder = ids.filter(id => deliveredSet.has(id));
-    const knownPrefixChanged = currentDeliveredOrder.length !== winampQueueIds.length ||
-      currentDeliveredOrder.some((id, index) => id !== winampQueueIds[index]);
-    const replace = !winampQueueInitialized || Boolean(payload.force) || livePlaylistMismatch ||
-      ids.length < winampQueueIds.length || knownPrefixChanged;
+    // Never replace a non-empty live Winamp/WACUP playlist during reconnect or
+    // when its count/order differs from our in-memory delivery cache. The
+    // player may contain user-managed tracks; reconnect must be append-only.
+    // A fresh load is safe only when the target player's playlist is verified empty.
+    const replace = !winampQueueInitialized && livePlaylistCount === 0;
     const additions = replace ? items : items.filter(item => !deliveredSet.has(String(item.id)));
     appendWinampDiagnostic('최초/증분 PL 공급 판정: 요청=' + items.length + ', 이미 전달=' + winampQueueIds.length +
       ', 이번 준비 대상=' + additions.length + ', 전체 교체=' + replace + ', 플레이어 PL=' +
