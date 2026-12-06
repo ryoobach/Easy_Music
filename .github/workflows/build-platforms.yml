@@ -11,6 +11,7 @@ on:
       - 'assets/**'
       - 'package.json'
       - 'electron/**'
+      - 'scripts/**'
       - 'Start_Easy_Music.cmd'
       - 'start-easy-music.ps1'
       - '00_실행하기.cmd'
