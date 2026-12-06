@@ -63,7 +63,7 @@ internal static class Program
                     throw new InvalidOperationException("No valid MP3 files or supported URLs were supplied.");
 
                 var data = new OleDragDataObject(files, urls);
-                var hr = DoDragDrop(data, new OleDropSource(), DROPEFFECT_COPY | DROPEFFECT_MOVE, out var effect);
+                var hr = DoDragDrop(data, new IDropSourceImpl(), DROPEFFECT_COPY | DROPEFFECT_MOVE, out var effect);
                 var dropped = hr == DragDropSDrop;
                 var cancelled = hr == DragDropSCancel;
                 var result = new
@@ -150,6 +150,10 @@ internal interface IDropSource
 
 internal sealed class OleDragDataObject : System.Runtime.InteropServices.ComTypes.IDataObject
 {
+    private const int E_NOTIMPL = unchecked((int)0x80004001);
+    private const int DV_E_FORMATETC = unchecked((int)0x80040064);
+    private const int CF_HDROP = 15;
+    private const int CF_UNICODETEXT = 13;
     private readonly string[] _files;
     private readonly string[] _urls;
     private readonly List<FormatEntry> _formats;
