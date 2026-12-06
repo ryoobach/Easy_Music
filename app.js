@@ -5,11 +5,6 @@ let nativeAudioPlayer=null,nativeAudioRetryCount=0,nativeAudioTrackId=null;
 
 const diagnosticLogEntries = [];
 let diagnosticLogSequence = 0;
-let lastAutoUploadedSequence = 0;
-let autoDiagnosticUploadTimer = null;
-let autoDiagnosticUploadInProgress = false;
-let lastAutoDiagnosticUploadAt = 0;
-let autoTokenPromptDismissed = false;
 function recordDiagnosticLog(level, message, detail = "") {
   const entry = {
     sequence: ++diagnosticLogSequence,
@@ -26,7 +21,6 @@ function recordDiagnosticLog(level, message, detail = "") {
     }).catch(error => console.error("Easy Music 진단 로그 IPC 실패:", error));
   }
   if (diagnosticLogEntries.length > 80) diagnosticLogEntries.shift();
-  if (entry.level === "ERROR") scheduleAutoDiagnosticUpload(30000);
 }
 function buildDiagnosticLog(sinceSequence = null) {
   const entries = diagnosticLogEntries.filter(item => sinceSequence === null || item.sequence > sinceSequence);
@@ -44,155 +38,6 @@ function buildDiagnosticLog(sinceSequence = null) {
   ];
   lines.push(...entries.map(item => "[" + item.time + "] " + item.level + " " + item.message + (item.detail ? "\n" + item.detail : "")));
   return lines.join("\n");
-}
-function scheduleAutoDiagnosticUpload(delay = 30000) {
-  if (!window.easyMusicNative?.uploadDiagnostics || autoDiagnosticUploadTimer) return;
-  autoDiagnosticUploadTimer = window.setTimeout(() => {
-    autoDiagnosticUploadTimer = null;
-    autoUploadDiagnosticLogs();
-  }, delay);
-}
-async function autoUploadDiagnosticLogs() {
-  const native = window.easyMusicNative;
-  if (!native?.uploadDiagnostics || autoDiagnosticUploadInProgress) return;
-  const now = Date.now();
-  if (now - lastAutoDiagnosticUploadAt < 120000) {
-    scheduleAutoDiagnosticUpload(120000 - (now - lastAutoDiagnosticUploadAt));
-    return;
-  }
-  autoDiagnosticUploadInProgress = true;
-  lastAutoDiagnosticUploadAt = now;
-  const sequenceAtStart = diagnosticLogSequence;
-  try {
-    const localLog = await native.readDiagnosticLog?.();
-    const rendererLog = localLog?.ok && localLog.content ? localLog.content : buildDiagnosticLog(lastAutoUploadedSequence);
-    let result = await native.uploadDiagnostics({ rendererLog });
-    if (result?.needsToken) {
-      const status = $("diagnosticUploadStatus");
-      if (status) status.textContent = "GitHub 토큰 미등록: 최초 1회 등록이 필요합니다.";
-      if (autoTokenPromptDismissed) return;
-      autoTokenPromptDismissed = true;
-      const token = await promptForGitHubToken();
-      if (!token) return;
-      const saved = await native.setGitHubToken(token);
-      if (!saved?.ok) throw new Error(saved?.error || "GitHub 토큰을 안전하게 저장하지 못했습니다.");
-      result = await native.uploadDiagnostics({ rendererLog });
-    }
-    if (!result?.ok) throw new Error(result?.error || "자동 로그 전송 실패");
-    lastAutoUploadedSequence = Math.max(lastAutoUploadedSequence, sequenceAtStart);
-    if (!result.skipped) {
-      const status = $("diagnosticUploadStatus");
-      if (status) status.textContent = "로그 자동 저장: " + result.path;
-    }
-  } catch (error) {
-    recordDiagnosticLog("ERROR", "로그 자동 전송 실패", error?.stack || error?.message || String(error));
-  } finally {
-    autoDiagnosticUploadInProgress = false;
-  }
-}
-async function uploadLogReport({ buttonId, statusId, reportTitle, mode = "easy-music", extraLog = "" }) {
-  const button = $(buttonId);
-  const status = $(statusId);
-  const native = window.easyMusicNative;
-  if (!native?.uploadDiagnostics || !native?.setGitHubToken) {
-    if (status) status.textContent = "GitHub 로그 전송은 Windows 데스크톱 앱에서 사용할 수 있습니다.";
-    return;
-  }
-  if (button) button.disabled = true;
-  if (status) status.textContent = reportTitle + "을(를) GitHub에 전송하고 있습니다…";
-  try {
-    const sequenceAtStart = diagnosticLogSequence;
-    let rendererLog = "";
-    if (mode !== "winamp") {
-      const localLog = await native.readDiagnosticLog?.();
-      rendererLog = (localLog?.ok && localLog.content ? localLog.content : buildDiagnosticLog());
-      if (!rendererLog.trim()) throw new Error("Easy Music 로그가 비어 있습니다.");
-    }
-    const request = { mode, rendererLog, extraLog };
-    let result = await native.uploadDiagnostics(request);
-    if (result?.needsToken) {
-      const token = await promptForGitHubToken();
-      if (!token) {
-        if (status) status.textContent = "로그 전송을 취소했습니다.";
-        return;
-      }
-      const saved = await native.setGitHubToken(token);
-      if (!saved?.ok) throw new Error(saved?.error || "GitHub 토큰을 안전하게 저장하지 못했습니다.");
-      result = await native.uploadDiagnostics(request);
-    }
-    if (!result?.ok) throw new Error(result?.error || "GitHub 로그 전송에 실패했습니다.");
-    if (!Array.isArray(result.paths) || !result.paths.length) throw new Error("GitHub가 저장 경로를 반환하지 않았습니다. 빈 로그를 성공으로 처리하지 않았습니다.");
-    if (mode !== "winamp") lastAutoUploadedSequence = Math.max(lastAutoUploadedSequence, sequenceAtStart);
-    if (status) status.textContent = "저장 완료: " + result.paths.join(" · ");
-    void refreshDiagnosticStatus();
-    recordDiagnosticLog("INFO", reportTitle + " GitHub 전송 완료", result.paths.join(" | "));
-  } catch (error) {
-    if (status) status.textContent = "로그 전송 실패: " + (error?.message || String(error));
-    recordDiagnosticLog("ERROR", reportTitle + " GitHub 전송 실패", error?.stack || error?.message || String(error));
-  } finally {
-    if (button) button.disabled = false;
-  }
-}
-async function refreshDiagnosticStatus() {
-  const statusElement = $("diagnosticTokenStatus");
-  if (!window.easyMusicNative?.diagnosticsStatus) return;
-  try {
-    const status = await window.easyMusicNative.diagnosticsStatus();
-    if (!status?.ok) throw new Error(status?.error || "진단 상태를 확인하지 못했습니다.");
-    if (statusElement) {
-      statusElement.textContent = status.tokenConfigured
-        ? "로그 저장 준비 완료 · Easy Music " + status.rendererLogBytes + "B / WinAmp " + status.winampLogBytes + "B"
-        : "GitHub 토큰 미등록 · 로그는 PC에 저장 중이며 자동 전송은 최초 권한 등록 후 시작됩니다.";
-    }
-  } catch (error) {
-    if (statusElement) statusElement.textContent = "로그 상태 확인 실패: " + (error?.message || String(error));
-  }
-}
-let githubTokenPromptPromise=null;
-let githubTokenPromptResolve=null;
-function finishGithubTokenPrompt(value){
-  if(!githubTokenPromptResolve)return;
-  const resolve=githubTokenPromptResolve;
-  githubTokenPromptResolve=null;
-  githubTokenPromptPromise=null;
-  $("githubTokenModal")?.classList.add("hidden");
-  resolve(value);
-}
-function promptForGitHubToken(){
-  if(githubTokenPromptPromise)return githubTokenPromptPromise;
-  const modal=$("githubTokenModal"),input=$("githubTokenInput"),status=$("githubTokenPromptStatus");
-  if(!modal||!input)return Promise.resolve(null);
-  githubTokenPromptPromise=new Promise(resolve=>{githubTokenPromptResolve=resolve});
-  input.value="";
-  if(status)status.textContent="토큰은 이 PC의 Windows 안전 저장소에 암호화해 저장됩니다.";
-  modal.classList.remove("hidden");
-  window.setTimeout(()=>input.focus(),50);
-  return githubTokenPromptPromise;
-}
-$("githubTokenSave")?.addEventListener("click",()=>{
-  const value=$("githubTokenInput")?.value?.trim()||"";
-  if(!value){$("githubTokenPromptStatus").textContent="GitHub 토큰을 입력해 주세요.";return}
-  finishGithubTokenPrompt(value);
-});
-$("githubTokenCancel")?.addEventListener("click",()=>finishGithubTokenPrompt(null));
-$("githubTokenClose")?.addEventListener("click",()=>finishGithubTokenPrompt(null));
-$("githubTokenModal")?.addEventListener("click",event=>{
-  if(event.target===$("githubTokenModal"))finishGithubTokenPrompt(null);
-});
-$("githubTokenInput")?.addEventListener("keydown",event=>{
-  if(event.key==="Enter"){event.preventDefault();$("githubTokenSave")?.click()}
-  if(event.key==="Escape"){event.preventDefault();finishGithubTokenPrompt(null)}
-});
-async function uploadDiagnosticLog() {
-  return uploadLogReport({ buttonId: "uploadDiagnosticLog", statusId: "diagnosticUploadStatus", reportTitle: "Easy Music 진단 로그", mode: "easy-music" });
-}
-async function uploadWinampLog() {
-  return uploadLogReport({
-    buttonId: "uploadWinampLog",
-    statusId: "winampUploadStatus",
-    reportTitle: "WinAmp/WACUP 및 MP3 공급 로그",
-    mode: "winamp"
-  });
 }
 async function copyDiagnosticLog(statusId = "diagnosticCopyStatus") {
   const text = buildDiagnosticLog();
@@ -2092,8 +1937,6 @@ async function addSearchResults(mode="selected"){
   if(fresh.length)closeSongSearch();
 }
 function addSelectedSearchResults(){addSearchResults("selected")}
-$("uploadDiagnosticLog")?.addEventListener("click", uploadDiagnosticLog);
-$("uploadWinampLog")?.addEventListener("click", uploadWinampLog);
 $("copySongSearchDiagnosticLog")?.addEventListener("click", () => copyDiagnosticLog("songSearchDiagnosticCopyStatus"));
 async function prepareWinampPlaylistFile() {
   const native = window.easyMusicNative;
@@ -2220,11 +2063,4 @@ $("bulkContextMenu").addEventListener("click",event=>event.stopPropagation());
 window.addEventListener("click",event=>{if(!event.target.closest("#bulkContextMenu"))$("bulkContextMenu").classList.add("hidden")});
 
 
-// GitHub diagnostics are uploaded automatically in small batches. The first
-// upload is attempted after startup; subsequent batches run every 15 minutes.
-if (window.easyMusicNative?.uploadDiagnostics) {
-  void refreshDiagnosticStatus();
-  window.setTimeout(() => autoUploadDiagnosticLogs(), 60000);
-  window.setInterval(() => autoUploadDiagnosticLogs(), 15 * 60 * 1000);
-  window.addEventListener("pagehide", () => { autoUploadDiagnosticLogs(); });
-}
+// 진단 로그는 PC에만 저장하며 자동 외부 전송은 수행하지 않습니다.
