@@ -1,4 +1,4 @@
-name: Easy Music Windows x64 only # v2.28 build
+name: Easy Music Windows x64 only # v2.29 build
 on:
   push:
     branches: [main]
@@ -93,12 +93,12 @@ jobs:
         run: |
           $source = Get-ChildItem release -Filter '*win*.zip' | Select-Object -First 1
           if (-not $source) { throw 'Windows x64 ZIP was not generated.' }
-          Copy-Item $source.FullName Easy_Music_Windows_x64_v2.28.zip
+          Copy-Item $source.FullName Easy_Music_Windows_x64_v2.29.zip
       - name: Verify external Winamp bridge resource
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path Easy_Music_Windows_x64_v2.28.zip).Path)
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path Easy_Music_Windows_x64_v2.29.zip).Path)
           try {
             $oleHelper = $archive.Entries | Where-Object { $_.FullName.Replace('\\','/').EndsWith('resources/EasyMusicNativeDrag.exe') } | Select-Object -First 1
             if (-not $oleHelper -or $oleHelper.Length -lt 1000000) { throw 'Packaged Windows OLE drag helper is missing or unexpectedly small.' }
@@ -112,12 +112,12 @@ jobs:
       - name: Create SHA-256 checksum
         shell: pwsh
         run: |
-          $hash = (Get-FileHash Easy_Music_Windows_x64_v2.28.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'Easy_Music_Windows_x64_v2.28.zip.sha256'), "$hash  Easy_Music_Windows_x64_v2.28.zip`n", [System.Text.Encoding]::ASCII)
+          $hash = (Get-FileHash Easy_Music_Windows_x64_v2.29.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'Easy_Music_Windows_x64_v2.29.zip.sha256'), "$hash  Easy_Music_Windows_x64_v2.29.zip`n", [System.Text.Encoding]::ASCII)
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_Windows_x64_v2.28
+          name: Easy_Music_Windows_x64_v2.29
           path: |
-            Easy_Music_Windows_x64_v2.28.zip
-            Easy_Music_Windows_x64_v2.28.zip.sha256
+            Easy_Music_Windows_x64_v2.29.zip
+            Easy_Music_Windows_x64_v2.29.zip.sha256
           if-no-files-found: error
