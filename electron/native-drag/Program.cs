@@ -154,6 +154,8 @@ internal sealed class OleDragDataObject : System.Runtime.InteropServices.ComType
     private const int DV_E_FORMATETC = unchecked((int)0x80040064);
     private const int CF_HDROP = 15;
     private const int CF_UNICODETEXT = 13;
+    private const uint GMEM_MOVEABLE = 0x0002;
+    private const uint GMEM_ZEROINIT = 0x0040;
     private readonly string[] _files;
     private readonly string[] _urls;
     private readonly List<FormatEntry> _formats;
