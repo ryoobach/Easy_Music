@@ -1489,7 +1489,7 @@ function prepareWacupDragFromItems(items){
     if(!result?.ok)throw new Error(result?.error||"드래그용 MP3 준비 실패");
     winampDragReady.set(key,result);
     playerMessage("드래그 준비 완료: "+result.count+"곡. 곡 제목을 끌어 WACUP 또는 Easy Save에 놓으세요.");
-    recordDiagnosticLog("INFO","WACUP 드래그 MP3 준비 완료","준비="+result.count+"곡, 실패="+(result.failed?.length||0)+"곡, M3U="+result.path);
+    recordDiagnosticLog("INFO","WACUP 드래그 MP3 준비 완료","준비="+result.count+"곡, 실패="+(result.failed?.length||0)+"곡, MP3 파일="+(result.files?.length||0));
     return result;
   }).catch(error=>{
     const detail=String(error?.message||error);

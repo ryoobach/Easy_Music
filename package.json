@@ -33,6 +33,7 @@
       "manifest.json",
       "assets/**/*",
       "electron/**/*",
+      "!electron/native-drag/**/*",
       "!electron/yt-dlp.exe",
       "package.json"
     ],

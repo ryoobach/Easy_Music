@@ -2212,3 +2212,10 @@
 - CI에서 C# helper x64 self-contained publish 및 clipboard format self-test, Node 구문 검사, PowerShell 5.1 구문 검사, Electron ZIP 패키징, helper/bridge/yt-dlp/ffmpeg 포함 여부, SHA-256 및 artifact 업로드를 검사한다.
 - 실제 WACUP의 CF_HDROP 수신과 Easy Save의 URL 형식 수신은 사용자 PC에서 각각 드롭 테스트가 필요하다. CI 성공만으로 두 프로그램의 실기기 수신 성공을 단정하지 않는다.
 - 이번 버전은 직전 v2.27.0 Windows x64 빌드 성공 이후의 다음 후보 v2.28.0이다. 빌드 성공 전에는 성공 버전으로 확정하지 않는다.
+
+
+### v2.28 OLE 도우미 빌드 진단
+- 첫 Windows CI 시도에서 OLE 도우미의 .NET COM 인터페이스 구현 메서드 반환 형식 불일치가 컴파일 오류로 확인되었다.
+- `IDataObject.GetCanonicalFormatEtc` 및 `EnumDAdvise`, `IEnumFORMATETC.Reset`의 HRESULT 반환형을 Windows COM 계약에 맞게 수정했다.
+- 도우미의 C# 소스와 빌드 산출물이 Electron 앱 내부 ASAR에 중복 포함되지 않도록 패키지 제외 규칙을 추가했다.
+- 드래그 준비 로그는 더 이상 존재하지 않는 M3U 경로를 표시하지 않고 실제 MP3 파일 수를 기록한다.
