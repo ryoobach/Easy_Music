@@ -1,4 +1,4 @@
-name: Easy Music Windows x64 only # v2.27 build
+name: Easy Music Windows x64 only # v2.28 build
 on:
   push:
     branches: [main]
@@ -26,6 +26,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build and self-test Windows OLE drag helper
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet publish electron/native-drag/EasyMusicNativeDrag.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o electron/native-drag/publish
+          if ($LASTEXITCODE -ne 0) { throw 'Windows OLE drag helper publish failed.' }
+          $helper = 'electron/native-drag/publish/EasyMusicNativeDrag.exe'
+          if (!(Test-Path $helper)) { throw 'Windows OLE drag helper executable is missing.' }
+          $selfTest = & $helper --self-test
+          if ($LASTEXITCODE -ne 0) { throw "Windows OLE drag helper self-test failed: $selfTest" }
+          Write-Host $selfTest
       - name: Validate isolated browser launcher syntax
         shell: pwsh
         run: |
@@ -79,13 +93,15 @@ jobs:
         run: |
           $source = Get-ChildItem release -Filter '*win*.zip' | Select-Object -First 1
           if (-not $source) { throw 'Windows x64 ZIP was not generated.' }
-          Copy-Item $source.FullName Easy_Music_Windows_x64_v2.27.zip
+          Copy-Item $source.FullName Easy_Music_Windows_x64_v2.28.zip
       - name: Verify external Winamp bridge resource
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path Easy_Music_Windows_x64_v2.27.zip).Path)
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path Easy_Music_Windows_x64_v2.28.zip).Path)
           try {
+            $oleHelper = $archive.Entries | Where-Object { $_.FullName.Replace('\\','/').EndsWith('resources/EasyMusicNativeDrag.exe') } | Select-Object -First 1
+            if (-not $oleHelper -or $oleHelper.Length -lt 1000000) { throw 'Packaged Windows OLE drag helper is missing or unexpectedly small.' }
             $bridge = $archive.Entries | Where-Object { $_.FullName.Replace('\\','/').EndsWith('resources/winamp-ipc.ps1') } | Select-Object -First 1
             if (-not $bridge) { throw 'Packaged Winamp bridge resource is missing outside app.asar.' }
             $ytDlp = $archive.Entries | Where-Object { $_.FullName.Replace('\\','/').EndsWith('resources/yt-dlp.exe') } | Select-Object -First 1

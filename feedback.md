@@ -2199,3 +2199,16 @@
 - 제목 드래그 시작, OLE 드래그 진입/완료/취소, 수신 형식 및 전달 파일/URL 수를 각각 로그로 남긴다.
 - 기존 제목 단일 드래그 UX를 유지하되, WACUP과 Easy Save 각각에서 실제 수신 성공을 확인하기 전까지 완료로 안내하지 않는다.
 - 이 기록만으로 버전을 올리거나 빌드 성공으로 처리하지 않는다. 구현과 정적 검사, Windows x64 패키징이 끝난 뒤에도 실제 두 대상 프로그램의 실기기 확인은 별도 항목으로 남긴다.
+
+
+## 2026-12-06 — v2.28.0 Windows OLE 통합 드래그 구현
+### 수정 내용
+- v2.27에서 확인된 문제를 해결하기 위해 Electron의 파일 전용 `startDrag({files})` 방식 대신 Windows OLE `IDataObject` 기반 드래그 도우미를 추가한다.
+- 하나의 OLE 데이터 객체가 WACUP용 `CF_HDROP` 실제 MP3 경로와 Easy Save용 `UniformResourceLocatorW`, `CF_UNICODETEXT`, `text/uri-list` URL 형식을 함께 제공한다.
+- WACUP에는 MP3 캐시의 실제 파일만 전달하며 M3U 및 `.url` 바로가기를 혼합하지 않는다.
+- 제목 드래그에서 OLE 도우미를 실행하고, OLE 완료/취소 및 대상 프로그램이 요청한 데이터 형식을 앱 진단 로그에 기록한다.
+- Windows x64 전용 self-contained OLE helper를 Electron 패키지 리소스에 포함한다.
+### 검증 범위
+- CI에서 C# helper x64 self-contained publish 및 clipboard format self-test, Node 구문 검사, PowerShell 5.1 구문 검사, Electron ZIP 패키징, helper/bridge/yt-dlp/ffmpeg 포함 여부, SHA-256 및 artifact 업로드를 검사한다.
+- 실제 WACUP의 CF_HDROP 수신과 Easy Save의 URL 형식 수신은 사용자 PC에서 각각 드롭 테스트가 필요하다. CI 성공만으로 두 프로그램의 실기기 수신 성공을 단정하지 않는다.
+- 이번 버전은 직전 v2.27.0 Windows x64 빌드 성공 이후의 다음 후보 v2.28.0이다. 빌드 성공 전에는 성공 버전으로 확정하지 않는다.

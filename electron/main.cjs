@@ -17,6 +17,9 @@ const appRoot = path.resolve(__dirname, '..');
 const winampBridgePath = app.isPackaged
   ? path.join(process.resourcesPath, 'winamp-ipc.ps1')
   : path.join(__dirname, 'winamp-ipc.ps1');
+const nativeDragHelperPath = app.isPackaged
+  ? path.join(process.resourcesPath, 'EasyMusicNativeDrag.exe')
+  : path.join(__dirname, 'native-drag', 'publish', 'EasyMusicNativeDrag.exe');
 const youtubeAppReferer = 'https://com.ryoo.easymusic/';
 const invidiousInstances = [
   'https://invidious.nerdvpn.de',
@@ -315,50 +318,64 @@ ipcMain.handle('winamp:prepare-native-drag', async (_event, payload = {}) => {
       throw new Error('드래그할 MP3를 준비하지 못했습니다. ' + detail);
     }
     if (playlist.failed.length) appendWinampDiagnostic('드래그 준비 일부 실패: 준비=' + playlist.count + '곡, 실패=' + playlist.failed.length + '곡');
-    const dragDirectory = path.join(app.getPath('temp'), 'EasyMusic-Drag');
-    fs.mkdirSync(dragDirectory, { recursive: true });
-    const dragPath = path.join(dragDirectory, 'Easy_Music_Drag_' + Date.now() + '.m3u');
-    fs.writeFileSync(dragPath, playlist.content, 'utf8');
-    appendWinampDiagnostic('Winamp PL 드래그 파일 준비 완료: 곡=' + playlist.count + ', 실패=' + playlist.failed.length + ', 경로=' + dragPath);
-    const urlFiles=[];
-    for(let i=0;i<items.length;i++){
-      const id=String(items[i]?.id||'');
-      if(!/^[A-Za-z0-9_-]{11}$/.test(id))continue;
-      const urlPath=path.join(dragDirectory,'Easy_Music_URL_'+String(i+1).padStart(3,'0')+'_'+id+'.url');
-      fs.writeFileSync(urlPath,'[InternetShortcut]\r\nURL=https://www.youtube.com/watch?v='+id+'\r\n','ascii');
-      urlFiles.push(urlPath);
-    }
-    return { ok: true, count: playlist.count, path: dragPath, files:[dragPath,...urlFiles], failed: playlist.failed };
+    const files = playlist.prepared.map(item => item.path).filter(filePath => {
+      try { return fs.statSync(filePath).isFile() && path.extname(filePath).toLowerCase() === '.mp3'; } catch { return false; }
+    });
+    const urls = items.map(item => String(item?.id || '')).filter(id => /^[A-Za-z0-9_-]{11}$/.test(id))
+      .map(id => 'https://www.youtube.com/watch?v=' + id);
+    if (!files.length) throw new Error('드래그할 실제 MP3 파일이 준비되지 않았습니다.');
+    appendWinampDiagnostic('OLE 드래그 데이터 준비 완료: MP3=' + files.length + ', URL=' + urls.length + ', 실패=' + playlist.failed.length);
+    return { ok: true, count: files.length, files, urls, failed: playlist.failed };
   } catch (error) {
     appendWinampDiagnostic('Winamp PL 드래그 파일 준비 실패: ' + String(error.message || error));
     return { ok: false, error: String(error.message || error) };
   }
 });
 ipcMain.on('winamp:begin-native-drag', (event, payload = {}) => {
+  const sendResult = result => {
+    if (!event.sender.isDestroyed()) event.sender.send('winamp:native-drag-result', result);
+  };
   try {
-    const dragDirectory = path.resolve(app.getPath('temp'), 'EasyMusic-Drag');
-    const dragPath = path.resolve(String(payload.path || ''));
-    const requestedFiles = Array.isArray(payload.files) ? payload.files : [dragPath];
-    const dragFiles = [...new Set(requestedFiles.map(file => path.resolve(String(file || ''))))];
-    if (!dragPath.startsWith(dragDirectory + path.sep) || !dragFiles.length ||
-        dragFiles.some(file => !file.startsWith(dragDirectory + path.sep) || !fs.existsSync(file)) ||
-        !fs.existsSync(dragPath) || !dragPath.toLowerCase().endsWith('.m3u')) {
-      throw new Error('준비된 M3U/URL 드래그 파일을 찾을 수 없거나 허용된 폴더 밖의 경로입니다.');
+    if (process.platform !== 'win32') throw new Error('OLE 드래그는 Windows 데스크톱 앱에서만 사용할 수 있습니다.');
+    if (!fs.existsSync(nativeDragHelperPath)) throw new Error('Windows OLE 드래그 도우미가 패키지에 없습니다: ' + nativeDragHelperPath);
+    const cacheRoot = path.resolve(winampAudioCacheDirectory()) + path.sep;
+    const files = [...new Set((Array.isArray(payload.files) ? payload.files : []).map(value => path.resolve(String(value || ''))))];
+    const urls = [...new Set((Array.isArray(payload.urls) ? payload.urls : []).map(value => String(value || '')))];
+    if (!files.length && !urls.length) throw new Error('전달할 MP3 파일이나 URL이 없습니다.');
+    for (const file of files) {
+      if (!file.startsWith(cacheRoot) || path.extname(file).toLowerCase() !== '.mp3' || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+        throw new Error('허용된 음악 캐시의 MP3 파일이 아닙니다: ' + file);
+      }
     }
-    const iconCandidates = [
-      path.join(appRoot, 'assets', 'our-icon.png'),
-      path.join(appRoot, 'assets', 'app-icon.png'),
-      path.join(appRoot, 'assets', 'icon.ico')
-    ];
-    const validIconPath = iconCandidates.find(p => fs.existsSync(p));
-    const dragIcon = validIconPath ? nativeImage.createFromPath(validIconPath) : nativeImage.createEmpty();
-    if (event.sender.isDestroyed()) throw new Error('드래그를 시작할 앱 창이 이미 닫혔습니다.');
-    // Electron native drag must be initiated directly from the drag gesture.
-    event.sender.startDrag({ files: dragFiles, icon: dragIcon });
-    appendWinampDiagnostic('통합 곡 제목 드래그 시작 요청: M3U=' + dragPath + ', 파일=' + dragFiles.length);
+    for (const url of urls) {
+      if (!/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/.test(url)) {
+        throw new Error('허용되지 않은 YouTube URL 형식입니다.');
+      }
+    }
+    const payloadBase64 = Buffer.from(JSON.stringify({ files, urls }), 'utf8').toString('base64');
+    appendWinampDiagnostic('Windows OLE 드래그 시작: CF_HDROP MP3=' + files.length + ', UniformResourceLocatorW/CF_UNICODETEXT/text/uri-list URL=' + urls.length);
+    const child = spawn(nativeDragHelperPath, ['--payload', payloadBase64], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '', stderr = '';
+    child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');
+    child.stdout.on('data', chunk => { stdout = (stdout + chunk).slice(-12000); });
+    child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-12000); });
+    child.once('error', error => {
+      appendWinampDiagnostic('OLE 드래그 도우미 실행 실패: ' + String(error.message || error));
+      sendResult({ ok: false, error: String(error.message || error) });
+    });
+    child.once('close', (code, signal) => {
+      let result = null;
+      try { result = JSON.parse(stdout.trim().split(/\r?\n/).filter(Boolean).at(-1) || 'null'); } catch {}
+      if (result?.ok) {
+        appendWinampDiagnostic('OLE 드래그 완료: 결과=' + result.result + ', 효과=' + result.effect + ', 대상 요청 형식=' + JSON.stringify(result.requestedFormats || []));
+      } else {
+        appendWinampDiagnostic('OLE 드래그 종료/취소: exit=' + code + ', signal=' + signal + ', stderr=' + stderr + ', stdout=' + stdout);
+      }
+      sendResult(result || { ok: false, error: stderr || ('OLE 드래그가 완료되지 않았습니다. exit=' + code + ', signal=' + signal) });
+    });
   } catch (error) {
-    appendWinampDiagnostic('Winamp PL 네이티브 드래그 시작 실패: ' + String(error.message || error));
-    if (!event.sender.isDestroyed()) event.sender.send('winamp:native-drag-error', String(error.message || error));
+    appendWinampDiagnostic('Windows OLE 드래그 시작 실패: ' + String(error.message || error));
+    sendResult({ ok: false, error: String(error.message || error) });
   }
 });
 ipcMain.handle('easysave:start-url-drag', async (event, payload = {}) => {

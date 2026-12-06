@@ -1514,13 +1514,23 @@ function startWacupDragFromItems(items,event){
     return;
   }
   winampDragReady.delete(key);
-  native.winampBeginNativeDrag({path:prepared.path,files:prepared.files||[prepared.path]});
-  playerMessage(prepared.count+"곡의 드래그를 시작했습니다. WACUP 또는 Easy Save에 놓으세요.");
-  recordDiagnosticLog("INFO","통합 곡 제목 드래그 시작 요청","곡="+prepared.count+"곡, 파일="+(prepared.files?.length||1)+", M3U="+prepared.path);
+  native.winampBeginNativeDrag({files:prepared.files||[],urls:prepared.urls||[]});
+  playerMessage(prepared.count+"곡의 Windows OLE 드래그를 시작합니다. WACUP 또는 Easy Save에 놓으세요.");
+  recordDiagnosticLog("INFO","통합 OLE 곡 제목 드래그 요청","MP3="+(prepared.files?.length||0)+", URL="+(prepared.urls?.length||0));
 }
 window.easyMusicNative?.onWinampNativeDragError?.(message=>{
-  playerMessage("WACUP 드래그 실패: "+message);
-  recordDiagnosticLog("ERROR","WACUP 네이티브 드래그 시작 실패",message);
+  playerMessage("드래그 실패: "+message);
+  recordDiagnosticLog("ERROR","네이티브 드래그 시작 실패",message);
+});
+window.easyMusicNative?.onWinampNativeDragResult?.(result=>{
+  if(result?.ok){
+    playerMessage("드래그가 대상 프로그램에 전달되었습니다.");
+    recordDiagnosticLog("INFO","OLE 드래그 완료","결과="+result.result+", 대상 요청 형식="+JSON.stringify(result.requestedFormats||[]));
+  }else{
+    const message=String(result?.error||"대상 프로그램이 드롭을 수락하지 않았습니다.");
+    playerMessage("드래그 취소/실패: "+message);
+    recordDiagnosticLog("WARN","OLE 드래그 취소 또는 실패",message+"; 요청 형식="+JSON.stringify(result?.requestedFormats||[]));
+  }
 });
 function startEasySaveUrlDragFromItems(items,event){
   event.preventDefault();
