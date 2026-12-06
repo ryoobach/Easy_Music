@@ -227,10 +227,11 @@ internal sealed class OleDragDataObject : System.Runtime.InteropServices.ComType
         return 0;
     }
 
-    public void GetCanonicalFormatEtc(ref FORMATETC input, out FORMATETC output)
+    public int GetCanonicalFormatEtc(ref FORMATETC input, out FORMATETC output)
     {
         output = input;
         output.ptd = IntPtr.Zero;
+        return 0x00040130; // DATA_S_SAMEFORMATETC
     }
 
     public void SetData(ref FORMATETC format, ref STGMEDIUM medium, bool release) =>
@@ -252,10 +253,10 @@ internal sealed class OleDragDataObject : System.Runtime.InteropServices.ComType
     public void DUnadvise(int connection) =>
         throw new COMException("Advisory connections are not supported.", E_NOTIMPL);
 
-    public void EnumDAdvise(out IEnumSTATDATA enumAdvise)
+    public int EnumDAdvise(out IEnumSTATDATA enumAdvise)
     {
         enumAdvise = null!;
-        throw new COMException("Advisory connections are not supported.", E_NOTIMPL);
+        return E_NOTIMPL;
     }
 
     private FormatEntry? FindFormat(short formatId) =>
