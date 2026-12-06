@@ -2219,3 +2219,10 @@
 - `IDataObject.GetCanonicalFormatEtc` 및 `EnumDAdvise`, `IEnumFORMATETC.Reset`의 HRESULT 반환형을 Windows COM 계약에 맞게 수정했다.
 - 도우미의 C# 소스와 빌드 산출물이 Electron 앱 내부 ASAR에 중복 포함되지 않도록 패키지 제외 규칙을 추가했다.
 - 드래그 준비 로그는 더 이상 존재하지 않는 M3U 경로를 표시하지 않고 실제 MP3 파일 수를 기록한다.
+
+
+### v2.28 CI 패키징 검증 결과 및 체크섬 경로 수정
+- Windows OLE 도우미 x64 publish와 clipboard format self-test가 통과했다.
+- Node 구문 검사, PowerShell 5.1 브리지 검사, yt-dlp 실행 검사, Electron x64 ZIP 패키징 및 ZIP 내부 OLE 도우미/브리지/yt-dlp/ffmpeg 존재 검사가 통과했다.
+- 체크섬 단계에서 workflow의 일부 파일명만 v2.28로 변경되고 Get-FileHash 및 체크섬 파일 생성 경로에 v2.27 문자열이 남아 실패했다.
+- workflow의 모든 v2.27 파일명 참조를 v2.28로 일괄 수정했다. 이 실패는 기능 코드나 패키징 오류가 아니라 체크섬 단계의 이름 불일치다. 수정 후 새 run에서 체크섬 및 artifact 업로드까지 재검증한다.

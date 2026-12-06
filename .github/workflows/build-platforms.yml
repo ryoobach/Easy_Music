@@ -112,12 +112,12 @@ jobs:
       - name: Create SHA-256 checksum
         shell: pwsh
         run: |
-          $hash = (Get-FileHash Easy_Music_Windows_x64_v2.27.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'Easy_Music_Windows_x64_v2.27.zip.sha256'), "$hash  Easy_Music_Windows_x64_v2.27.zip`n", [System.Text.Encoding]::ASCII)
+          $hash = (Get-FileHash Easy_Music_Windows_x64_v2.28.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) 'Easy_Music_Windows_x64_v2.28.zip.sha256'), "$hash  Easy_Music_Windows_x64_v2.28.zip`n", [System.Text.Encoding]::ASCII)
       - uses: actions/upload-artifact@v4
         with:
-          name: Easy_Music_Windows_x64_v2.27
+          name: Easy_Music_Windows_x64_v2.28
           path: |
-            Easy_Music_Windows_x64_v2.27.zip
-            Easy_Music_Windows_x64_v2.27.zip.sha256
+            Easy_Music_Windows_x64_v2.28.zip
+            Easy_Music_Windows_x64_v2.28.zip.sha256
           if-no-files-found: error
