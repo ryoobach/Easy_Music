@@ -322,7 +322,7 @@ internal sealed class OleDragDataObject : System.Runtime.InteropServices.ComType
             _index = Math.Min(_formats.Length, _index + count);
             return _index < _formats.Length ? 0 : 1;
         }
-        public void Reset() => _index = 0;
+        public int Reset() { _index = 0; return 0; }
         public void Clone(out IEnumFORMATETC newEnum)
         {
             var clone = new FormatEnumerator(_formats) { _index = _index };
